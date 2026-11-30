@@ -37,7 +37,7 @@ const ROOF_STORY: StoryItem[] = roofJob ? [
 ] : [];
 const exteriorJob = visibleProjects().find((p) => p.slug === "st-louis-metro-siding-gutters-fascia" && p.state === "METRO");
 const EXTERIOR_STORY: StoryItem[] = exteriorJob ? [
-  { label: "Before", photo: exteriorJob.pairs[1]?.before, text: "The original beige vinyl siding, gutters and trim." },
+  { label: "Before", photo: exteriorJob.pairs[1]?.before, text: "The original beige vinyl siding." },
   { label: "Finished", photo: exteriorJob.pairs[1]?.after, text: "New dark gray siding, black gutters and downspouts, and window wraps." },
   { label: "Finished", photo: exteriorJob.extras?.[0], text: "The front, with board & batten siding and new fascia." },
 ] : [];
