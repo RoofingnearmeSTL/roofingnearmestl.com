@@ -6,18 +6,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { BRAND_PROMISE, INSURANCE, INSURANCE_SHORT, LEGAL_NAME, PHONES } from "@/lib/business";
+import { BRAND_PROMISE, INSURANCE, INSURANCE_SHORT, PHONES } from "@/lib/business";
 import { visibleProjects } from "@/lib/projects";
 import ProjectCard from "@/components/project-card";
 import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT } from "@/lib/free-inspection";
 import { IL_COMING_SOON } from "@/lib/pricing";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
-import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, FORM_ID, yellowButton } from "@/components/project-request";
+import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState, FORM_ID, yellowButton } from "@/components/project-request";
 
 export const metadata: Metadata = {
-  title: "Start Your Exterior Project | RoofingnearmeSTL",
-  description: "Roofing in Missouri. Siding, gutters, soffit, fascia and more in Missouri and Illinois. Tell us what your home needs and get a clear next step.",
+  title: "Free Inspection | RoofingnearmeSTL",
+  description: "Free inspection, clear photos, straight answers. Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.",
   alternates: { canonical: "/free-inspection" },
   // Ad landing page: kept out of search so it doesn't compete with the service and city pages.
   robots: { index: false, follow: true },
@@ -29,12 +29,20 @@ const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 const shownReviews = reviews.filter((r) => !(r.work === "roofing" && r.town?.state === "IL")).slice(0, 2);
 // One before & after pair beside the form (below it on phones), never a gallery in front of the form.
 const featuredProject = visibleProjects().find((p) => p.featured);
+// One real Missouri roof job as before, during and finished (Mike, Nov 30 2026). It is hidden once the visitor says the
+// property is in Illinois: they see the St. Louis Metro exterior job instead.
+const roofJob = visibleProjects().find((p) => p.slug === "missouri-roof-replacement" && p.state === "MO");
+const ROOF_STORY = roofJob ? [
+  { label: "Before", photo: roofJob.pairs[0]?.before, text: "The home as the job started. Hail and wind had damaged the old shingles." },
+  { label: "During", photo: roofJob.pairs[1]?.before, text: "With the old roof off, we can see the wood decking underneath." },
+  { label: "Finished", photo: roofJob.pairs[0]?.after, text: "New shingles, with a ridge cap and a vent along the peak." },
+] : [];
 const average = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : null;
 
 const STEPS = [
-  { title: "Tell us about your project.", text: "Pick your state and the service you need, and add your contact details. It takes about a minute." },
-  { title: "Get an assessment and straightforward options.", text: "We look at what your home needs, take photos as we go, and explain your options in plain words." },
-  { title: "Review your quote and arrange the work.", text: "You get a project-specific quote. Nothing is scheduled until you're ready and we've agreed a time." },
+  { title: "We look and take photos.", text: "We check what you asked about and photograph what we find." },
+  { title: "We show you what we found.", text: "What needs attention now, what can wait, and when a repair makes sense." },
+  { title: "You get your options.", text: "A written quote for your project. Nothing is scheduled until you're ready and we've agreed a time." },
 ];
 
 const FAQS: { q: string; a: string }[] = [
@@ -76,25 +84,18 @@ export default function FreeInspectionPage() {
         </header>
 
         <main>
-          <section className="px-4 pt-8 pb-12 sm:px-6 lg:pt-12">
+          <section className="px-4 pt-5 pb-12 sm:px-6 lg:pt-12">
             {/* Mobile: headline, short copy, then the form. Desktop: copy and media on the left, form on the right. */}
-            <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[1fr_minmax(0,30rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+            <div className="mx-auto grid max-w-6xl gap-4 lg:gap-8 lg:grid-cols-[1fr_minmax(0,30rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
               <div>
                 <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#1CA3D8]">RoofingnearmeSTL · St. Louis Metro Area</p>
-                <h1 className="mt-2 text-4xl font-black leading-tight tracking-tight sm:text-5xl">Your Next Exterior Project Starts Here.</h1>
-                <p className="mt-4 text-lg text-zinc-200">Tell us what your home needs. Get straightforward answers and a clear next step.</p>
-                <p className="mt-3 text-base font-bold text-white">{BRAND_PROMISE}</p>
-                {TWO_WEEK_START_CONFIRMED && <p className="mt-3 text-base text-zinc-200">{TWO_WEEK_START_TEXT}</p>}
-                <ul className="mt-5 flex flex-wrap gap-2 text-sm font-bold">
-                  <li className="rounded-full border border-[#1CA3D8]/60 px-3 py-1">Roofing in Missouri</li>
-                  <li className="rounded-full border border-[#1CA3D8]/60 px-3 py-1">Siding, gutters, soffit &amp; fascia in MO + IL</li>
-                  <li className="rounded-full border border-[#1CA3D8]/60 px-3 py-1">10-Year Workmanship Warranty</li>
-                  {average && <li className="rounded-full border border-[#1CA3D8]/60 px-3 py-1"><span className="text-[#FFD400]">★</span> {average} on Google</li>}
-                </ul>
+                <h1 className="mt-2 text-3xl font-black leading-tight tracking-tight sm:text-5xl">Free inspection. Clear photos. Straight answers.</h1>
+                <p className="mt-3 text-base text-zinc-200 sm:text-lg">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
+                <p className="mt-2 text-sm text-zinc-200">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
               </div>
 
               <div id={FORM_ID} className="scroll-mt-4 rounded-2xl border border-white/15 bg-zinc-900 p-5 shadow-xl sm:p-6 lg:row-span-2">
-                <h2 className="text-2xl font-extrabold">Start your project request</h2>
+                <h2 className="text-2xl font-extrabold">Request a free inspection</h2>
                 <p className="mt-1 mb-4 text-sm text-zinc-300">Tell us about the property first, then how to reach you.</p>
                 <ProjectRequest />
               </div>
@@ -110,9 +111,24 @@ export default function FreeInspectionPage() {
                     </ul>
                   </div>
                 )}
-                {featuredProject && (
+                {(roofJob || featuredProject) && (
                   <div>
-                    <ProjectCard project={featuredProject} tone="dark" />
+                    <ShowForState illinois={featuredProject?.state === "METRO" ? <ProjectCard project={featuredProject} tone="dark" /> : null}>
+                      {ROOF_STORY.length > 0 && ROOF_STORY.every((s) => s.photo) ? (
+                        <section aria-labelledby="roof-story" data-roof-story>
+                          <h2 id="roof-story" className="text-2xl font-extrabold">A real Missouri roof replacement</h2>
+                          <p className="mt-1 text-sm text-zinc-300">Our own job, photographed as it happened.</p>
+                          <div className="mt-4 space-y-5">
+                            {ROOF_STORY.map(({ label, photo, text }) => photo && (
+                              <figure key={label}>
+                                <Image src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} sizes="(min-width: 1024px) 36rem, 100vw" className="w-full rounded-xl" />
+                                <figcaption className="mt-2 text-sm text-zinc-200"><b className="text-[#1CA3D8]">{label}.</b> {text}</figcaption>
+                              </figure>
+                            ))}
+                          </div>
+                        </section>
+                      ) : featuredProject ? <ProjectCard project={featuredProject} tone="dark" /> : null}
+                    </ShowForState>
                     <p className="mt-2 text-sm"><a href="/our-work" target="_blank" rel="noopener" className="font-bold text-[#1CA3D8] underline">See more of our work</a> <span className="text-zinc-400">(opens in a new tab)</span></p>
                   </div>
                 )}
@@ -130,6 +146,8 @@ export default function FreeInspectionPage() {
                 </li>
               ))}
             </ol>
+            <p className="mt-5 font-bold text-white">{BRAND_PROMISE}</p>
+            {TWO_WEEK_START_CONFIRMED && <p className="mt-2 text-zinc-200">{TWO_WEEK_START_TEXT}</p>}
           </Section>
 
           <Section id="trust" eyebrow="Why homeowners choose us" title="Straight answers, backed up">
@@ -194,7 +212,7 @@ export default function FreeInspectionPage() {
           <section className="border-t border-white/10 px-4 py-14 text-center sm:px-6">
             <h2 className="text-3xl font-extrabold">Let&apos;s Talk About Your Project.</h2>
             <p className="mt-2 text-zinc-300">One short form, then a real person gets back to you.</p>
-            <a href={`#${FORM_ID}`} className={`${yellowButton} mt-6`}>Start My Project</a>
+            <a href={`#${FORM_ID}`} className={`${yellowButton} mt-6`}>Request a Free Inspection</a>
             <p className="mt-4 text-sm text-zinc-300">Or call Missouri <a href={PHONES.MO.href} className="font-bold text-[#1CA3D8]">{PHONES.MO.display}</a> · Illinois exterior <a href={PHONES.IL.href} className="font-bold text-[#1CA3D8]">{PHONES.IL.display}</a></p>
           </section>
         </main>
@@ -203,7 +221,7 @@ export default function FreeInspectionPage() {
           <div className="mx-auto flex max-w-6xl flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div>
               <p className="font-bold text-white">RoofingnearmeSTL</p>
-              <p>{LEGAL_NAME} · 421 Janice Dr, Waterloo, IL 62298</p>
+              <p>421 Janice Dr, Waterloo, IL 62298</p>
               <p>Roofing in Missouri · Siding, gutters, soffit &amp; fascia in MO + IL</p>
             </div>
             <nav aria-label="Company" className="flex flex-wrap gap-x-5 gap-y-2">

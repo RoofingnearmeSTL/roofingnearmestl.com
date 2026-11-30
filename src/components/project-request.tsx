@@ -725,7 +725,13 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
   );
 }
 
-// ── Sticky mobile bar for /free-inspection: Call (the selected state's number) + Start My Project ─────────────────
+// ── State-aware content for /free-inspection: Illinois visitors see `illinois`, everyone else the default ──────────
+export function ShowForState({ illinois, children }: { illinois: ReactNode; children: ReactNode }) {
+  const { state } = useContext(PageContext);
+  return <>{state === "IL" ? illinois : children}</>;
+}
+
+// ── Sticky mobile bar for /free-inspection: Call (the selected state's number) + Request Inspection ─────────────────
 export function ProjectStickyBar() {
   const { state, done } = useContext(PageContext);
   // Starts hidden, so it never flashes over the form before the first visibility check.
@@ -733,10 +739,25 @@ export function ProjectStickyBar() {
   useEffect(() => {
     const target = document.getElementById(FORM_ID);
     if (!target || typeof IntersectionObserver === "undefined") return;
-    // Hidden while the form is on screen, so it never covers fields, errors or the submit button.
-    const observer = new IntersectionObserver(([entry]) => setFormInView(entry.isIntersecting), { threshold: 0.05 });
-    observer.observe(target);
-    return () => observer.disconnect();
+    // The form starts on the first phone screen, so the bar stays there (the call button is in reach) until the visitor gets
+    // to the form: it reaches the top 40% of the screen, or one of its fields is in use while it is on screen. From then
+    // on the bar is hidden, so it never covers fields, errors or the submit button.
+    let reached = true;
+    let onScreen = true;
+    const update = () => setFormInView(reached || (onScreen && target.contains(document.activeElement)));
+    const later = () => setTimeout(update, 0); // after focusout, activeElement is not updated yet
+    const reachedObserver = new IntersectionObserver(([entry]) => { reached = entry.isIntersecting; update(); }, { rootMargin: "0px 0px -60% 0px" });
+    const screenObserver = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; update(); });
+    reachedObserver.observe(target);
+    screenObserver.observe(target);
+    target.addEventListener("focusin", update);
+    target.addEventListener("focusout", later);
+    return () => {
+      reachedObserver.disconnect();
+      screenObserver.disconnect();
+      target.removeEventListener("focusin", update);
+      target.removeEventListener("focusout", later);
+    };
   }, []);
   const phone = phoneFor(state);
   function startProject() {
@@ -754,7 +775,7 @@ export function ProjectStickyBar() {
             Call {phone.display}
           </a>
           <button type="button" onClick={startProject} tabIndex={formInView ? -1 : undefined} className={`${yellowButton} min-h-12 px-2 text-sm`}>
-            {done ? "View My Request" : "Start My Project"}
+            {done ? "View My Request" : "Request Inspection"}
           </button>
         </div>
       </nav>

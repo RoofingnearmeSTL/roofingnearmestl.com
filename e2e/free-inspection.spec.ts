@@ -56,8 +56,8 @@ test.beforeEach(async ({ page }) => {
 
 test("headline, supporting copy and no prices before a request is saved", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your Next Exterior Project Starts Here.");
-  await expect(page.getByText("Tell us what your home needs. Get straightforward answers and a clear next step.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free inspection. Clear photos. Straight answers.");
+  await expect(page.getByText("We show you what needs attention now, what can wait, and when a repair makes sense.")).toBeVisible();
   await expect(formArea(page)).not.toContainText(/\$\d/);
   await expect(page.locator("video")).toHaveCount(0); // no ad video yet: no empty player
 });
@@ -182,10 +182,39 @@ test("phone: the sticky bar calls the selected state's number and hides over the
   const bar = page.getByRole("navigation", { name: "Call or start your project" });
   await page.getByRole("heading", { name: "Good to know before you start" }).scrollIntoViewIfNeeded();
   await expect(bar.getByRole("link", { name: /314-202-7663/ })).toBeInViewport();
-  await bar.getByRole("button", { name: "Start My Project" }).click();
+  await bar.getByRole("button", { name: "Request Inspection" }).click();
   await expect(form).toBeInViewport();
   await expect(bar).not.toBeInViewport();
   await form.getByText("Illinois", { exact: true }).click();
   await page.getByRole("heading", { name: "Good to know before you start" }).scrollIntoViewIfNeeded();
   await expect(bar.getByRole("link", { name: /618-612-5192/ })).toBeInViewport();
+});
+
+for (const size of [{ width: 375, height: 812 }, { width: 360, height: 740 }]) {
+  test(`phone ${size.width}: the first question and the call bar are both on the first screen`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout only");
+    await page.setViewportSize(size);
+    const form = await open(page);
+    const bar = page.getByRole("navigation", { name: "Call or start your project" });
+    await expect(bar.getByRole("link", { name: /314-202-7663/ })).toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(400); // the bar slides in
+    const tile = (await form.getByText("Missouri", { exact: true }).boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(tile.y + tile.height).toBeLessThan(barBox.y); // the bar does not cover the first question
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width); // no sideways scroll
+    await form.getByText("Missouri", { exact: true }).click();
+    await expect(bar).not.toBeInViewport(); // out of the way once the form is in use
+  });
+}
+
+test("the Missouri roof job shows by default; Illinois visitors see the exterior job and no roof photos", async ({ page }) => {
+  const form = await open(page);
+  const story = page.locator("[data-roof-story]");
+  await expect(story.locator("img")).toHaveCount(3);
+  await expect(story).toContainText("Missouri");
+  await form.getByText("Illinois", { exact: true }).click();
+  await expect(story).toHaveCount(0);
+  await expect(page.locator('[data-project="st-louis-metro-siding-gutters-fascia"]')).toBeVisible();
+  await form.getByText("Missouri", { exact: true }).click();
+  await expect(story).toBeVisible();
 });

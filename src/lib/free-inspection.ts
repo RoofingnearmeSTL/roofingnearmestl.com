@@ -9,7 +9,7 @@ import { IL_LEAD_SERVICES } from "./business";
  */
 export const TWO_WEEK_START_CONFIRMED = true;
 export const TWO_WEEK_START_TEXT =
-  "Ready to move? Most projects start about two weeks after signing, depending on scope, materials and weather.";
+  "Most projects start about two weeks after signing, depending on scope, materials, and weather.";
 
 /** Cleanup practices Mike proposed; the section shows only once he confirms they are done on every job. */
 export const CLEANUP_CONFIRMED = false;
