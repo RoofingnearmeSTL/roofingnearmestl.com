@@ -251,3 +251,21 @@ test("the sticky bar calls the chosen state's number, through every switch", asy
     await expect(call).toContainText(shown);
   }
 });
+
+for (const [w, h] of [[360, 740], [375, 812]]) {
+  test(`first ${w}px screen: state and service fields stay together above the call bar, which leaves on scroll`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const form = await open(page);
+    const bar = page.locator('nav[aria-label="Call or start your project"]');
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    const state = (await form.locator("fieldset").first().boundingBox())!;
+    const service = (await form.getByLabel("Service needed").boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(service.y + service.height).toBeLessThanOrEqual(barBox.y);
+    expect(service.y - (state.y + state.height)).toBeLessThan(60);
+    await page.evaluate(() => window.scrollTo(0, 30));
+    await expect(bar).not.toBeInViewport();
+    await page.locator("#trust").scrollIntoViewIfNeeded();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+  });
+}

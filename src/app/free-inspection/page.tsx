@@ -96,10 +96,10 @@ export default function FreeInspectionPage() {
   return (
     <ProjectPageProvider>
       <div className="min-h-screen bg-black text-white">
-        <header className="border-b border-white/10 px-4 py-3 sm:px-6">
+        <header className="border-b border-white/10 px-4 py-2 sm:px-6 sm:py-3">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <Link href="/" aria-label="RoofingnearmeSTL home" className="flex items-center">
-              <Image src="/logo-white.png" alt="RoofingnearmeSTL" width={1400} height={1085} sizes="96px" priority className="h-14 w-auto sm:h-16" />
+              <Image src="/logo-white.png" alt="RoofingnearmeSTL" width={1400} height={1085} sizes="96px" priority className="h-12 w-auto sm:h-16" />
             </Link>
             <div className="text-right text-xs leading-tight sm:text-sm">
               <a href={PHONES.MO.href} className="block font-bold text-white hover:text-[#1CA3D8]">Missouri roofing &amp; exterior <span className="text-[#1CA3D8]">{PHONES.MO.display}</span></a>
@@ -109,27 +109,27 @@ export default function FreeInspectionPage() {
         </header>
 
         <main>
-          <section className="px-4 pt-5 pb-12 sm:px-6 lg:pt-12">
+          <section className="px-4 pt-3 pb-12 sm:px-6 lg:pt-12">
             {/* Mobile: headline, short copy, then the form. Desktop: copy and media on the left, form on the right. */}
             <div className="mx-auto grid max-w-6xl gap-4 lg:gap-8 lg:grid-cols-[1fr_minmax(0,30rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
               <div>
                 <p className="text-[0.7rem] font-bold uppercase tracking-[0.1em] text-[#1CA3D8] sm:text-sm sm:tracking-[0.14em]">RoofingnearmeSTL · St. Louis Metro Area</p>
-                <h1 className="mt-1 text-[1.65rem] font-black leading-[1.12] tracking-tight sm:mt-2 sm:text-5xl lg:text-[2.6rem]">{HEADLINE.split(/(?<=\.) /).map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="block">{line}</span></Fragment>)}</h1>
+                <h1 className="mt-1 text-[1.5rem] font-black leading-[1.15] tracking-tight sm:mt-2 sm:text-5xl lg:text-[2.6rem]">{HEADLINE.split(/(?<=\.) /).map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="block">{line}</span></Fragment>)}</h1>
                 {TWO_WEEK_START_CONFIRMED && (
                   <div data-start-line className="mt-2 sm:mt-4">
                     <p className="text-lg font-extrabold leading-snug text-[#FFD400] sm:text-[1.35rem]">{TWO_WEEK_START_TEXT}</p>
-                    <p className="text-sm text-zinc-100 sm:text-base">{TWO_WEEK_START_CONDITIONS}</p>
+                    <p className="text-base leading-snug text-zinc-100 sm:text-lg">{TWO_WEEK_START_CONDITIONS}</p>
                   </div>
                 )}
-                <p className="mt-2 text-[0.95rem] leading-snug text-zinc-200 sm:mt-4 sm:text-lg">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
-                <p className="mt-1 text-xs text-zinc-200 sm:mt-2 sm:text-sm">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
+                <p className="mt-2 text-base leading-snug text-zinc-200 sm:mt-4 sm:text-lg sm:leading-relaxed">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
+                <p className="mt-2 hidden text-base leading-relaxed text-zinc-200 sm:block">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
               </div>
 
               {/* Right column on desktop. Phones: the form comes straight after the headline, then what to expect, then photos. */}
               <div className="space-y-4 lg:row-span-2 lg:self-start">
                 <div id={FORM_ID} className="scroll-mt-4 rounded-2xl border border-white/15 bg-zinc-900 p-4 shadow-xl sm:p-6">
                   <h2 className="text-xl font-extrabold sm:text-2xl">Request a free inspection</h2>
-                  <p className="mb-2 text-xs sm:mt-1 sm:mb-4 sm:text-sm text-zinc-300">Tell us about the property first, then how to reach you.</p>
+                  <p className="mb-2 hidden text-sm sm:mt-1 sm:mb-4 sm:block sm:text-base text-zinc-300">Tell us about the property first, then how to reach you.</p>
                   <ProjectRequest />
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-zinc-900 p-5">

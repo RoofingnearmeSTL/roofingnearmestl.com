@@ -74,11 +74,11 @@ const getStoredRaw = () => {
 // ── Two looks: "dark" (/free-inspection: black, #1CA3D8, yellow buttons) and "light" (the rest of the site) ─────
 const THEMES = {
   dark: {
-    label: "block text-sm font-bold text-white",
+    label: "block text-base leading-snug font-bold text-white",
     input: "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-black placeholder:text-zinc-500 outline-none focus:border-[#1CA3D8] focus:ring-2 focus:ring-[#1CA3D8]/40",
     invalid: " border-red-500 ring-2 ring-red-500/40",
     error: "mt-1 text-sm font-semibold text-red-300",
-    hint: "mt-1 text-xs text-zinc-300",
+    hint: "mt-1 text-sm leading-snug text-zinc-300",
     star: "text-[#FFD400]",
     text: "text-white",
     muted: "text-zinc-300",
@@ -365,8 +365,8 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
   );
 
   return (
-    <form ref={formRef} noValidate={hydrated} onSubmit={onSubmit} className="space-y-3 sm:space-y-4" data-project-request="">
-      <p className={`text-xs ${t.muted}`}>Fields marked {star} are required.</p>
+    <form ref={formRef} noValidate={hydrated} onSubmit={onSubmit} className={tone === "dark" ? "space-y-3 sm:space-y-4" : "space-y-4"} data-project-request="">
+      <p className={`${tone === "dark" ? "text-sm" : "text-xs"} ${t.muted}`}>Fields marked {star} are required.</p>
 
       <fieldset {...aria("state")}>
         <legend className={t.label}>Where is the property? {star}</legend>
@@ -507,7 +507,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       <button type="submit" disabled={sending} className={`${t.submit} w-full py-4 text-base`}>
         {sending ? "Sending your request..." : submitLabel}
       </button>
-      <p className={`text-center text-xs ${t.muted}`}>We use your details only to respond to this request. We call during business hours as soon as your request comes in. <Link href="/privacy" className="underline">Privacy Policy</Link></p>
+      <p className={`text-center ${tone === "dark" ? "text-sm leading-relaxed" : "text-xs"} ${t.muted}`}>We use your details only to respond to this request. We call during business hours as soon as your request comes in. <Link href="/privacy" className="underline">Privacy Policy</Link></p>
       {footer}
     </form>
   );
@@ -736,22 +736,20 @@ export function ProjectStickyBar() {
   useEffect(() => {
     const target = document.getElementById(FORM_ID);
     if (!target || typeof IntersectionObserver === "undefined") return;
-    // The form starts on the first phone screen, so the bar stays there (the call button is in reach) until the visitor gets
-    // to the form: it reaches the top 40% of the screen, or one of its fields is in use while it is on screen. From then
-    // on the bar is hidden, so it never covers fields, errors or the submit button.
-    let reached = true;
+    // The form starts on the first phone screen, so the bar shows before any scrolling (the call button is in reach). It
+    // leaves as soon as the visitor scrolls into the form or uses a field, and comes back once the form is off screen, so
+    // it never covers fields, errors or the submit button while someone is filling the form in.
     let onScreen = true;
-    const update = () => setFormInView(reached || (onScreen && target.contains(document.activeElement)));
+    const update = () => setFormInView(onScreen && (window.scrollY > 8 || target.contains(document.activeElement)));
     const later = () => setTimeout(update, 0); // after focusout, activeElement is not updated yet
-    const reachedObserver = new IntersectionObserver(([entry]) => { reached = entry.isIntersecting; update(); }, { rootMargin: "0px 0px -60% 0px" });
     const screenObserver = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; update(); });
-    reachedObserver.observe(target);
     screenObserver.observe(target);
+    window.addEventListener("scroll", update, { passive: true });
     target.addEventListener("focusin", update);
     target.addEventListener("focusout", later);
     return () => {
-      reachedObserver.disconnect();
       screenObserver.disconnect();
+      window.removeEventListener("scroll", update);
       target.removeEventListener("focusin", update);
       target.removeEventListener("focusout", later);
     };
@@ -766,12 +764,12 @@ export function ProjectStickyBar() {
   return (
     <>
       <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))] md:hidden" />
-      <nav aria-label="Call or start your project" className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform md:hidden ${formInView ? "translate-y-full" : ""}`} aria-hidden={formInView || undefined}>
+      <nav aria-label="Call or start your project" className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] transition-transform md:hidden ${formInView ? "translate-y-full" : ""}`} aria-hidden={formInView || undefined}>
         <div className="grid grid-cols-2 gap-2">
-          <a href={phone.href} tabIndex={formInView ? -1 : undefined} className="flex min-h-12 items-center justify-center rounded-full border-2 border-[#1CA3D8] px-2 text-sm font-extrabold text-white">
+          <a href={phone.href} tabIndex={formInView ? -1 : undefined} className="flex min-h-12 items-center justify-center whitespace-nowrap rounded-full border-2 border-[#1CA3D8] px-1 text-sm font-extrabold text-white">
             Call {phone.display}
           </a>
-          <button type="button" onClick={startProject} tabIndex={formInView ? -1 : undefined} className={`${yellowButton} min-h-12 px-2 text-sm`}>
+          <button type="button" onClick={startProject} tabIndex={formInView ? -1 : undefined} className={`${yellowButton.replace("px-6", "px-1")} min-h-12 whitespace-nowrap text-[0.8rem]`}>
             {done ? "View My Request" : "Request Inspection"}
           </button>
         </div>
