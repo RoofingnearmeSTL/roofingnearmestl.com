@@ -365,7 +365,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
   );
 
   return (
-    <form ref={formRef} noValidate={hydrated} onSubmit={onSubmit} className="space-y-4" data-project-request="">
+    <form ref={formRef} noValidate={hydrated} onSubmit={onSubmit} className="space-y-3 sm:space-y-4" data-project-request="">
       <p className={`text-xs ${t.muted}`}>Fields marked {star} are required.</p>
 
       <fieldset {...aria("state")}>

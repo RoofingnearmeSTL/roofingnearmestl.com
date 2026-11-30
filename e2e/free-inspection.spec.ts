@@ -56,7 +56,11 @@ test.beforeEach(async ({ page }) => {
 
 test("headline, supporting copy and no prices before a request is saved", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free inspection. Clear photos. Straight answers.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free inspection. Clear photos. Straightforward answers.");
+  const start = page.locator("h1 + [data-start-line]");
+  await expect(start.locator("p").nth(0)).toHaveText("Most projects start about two weeks after signing");
+  await expect(start.locator("p").nth(1)).toHaveText("Depending on scope, materials, and weather");
+  await expect(page.getByText(/Most projects start/)).toHaveCount(1);
   await expect(page.getByText("We show you what needs attention now, what can wait, and when a repair makes sense.")).toBeVisible();
   await expect(formArea(page)).not.toContainText(/\$\d/);
   await expect(page.locator("video")).toHaveCount(0); // no ad video yet: no empty player

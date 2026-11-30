@@ -3,23 +3,26 @@
 // to the Missouri number. Prices come only from pricing.ts, as whole-roof totals, and only after a request is saved.
 // Unconfirmed claims (two-week starts, cleanup practices) and missing media (ad video, before/after photos) are switched
 // off in src/lib/free-inspection.ts and never shown.
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { BRAND_PROMISE, INSURANCE, INSURANCE_SHORT, PHONES } from "@/lib/business";
 import { visibleProjects, type Project, type ProjectPhoto } from "@/lib/projects";
-import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, FORM_ID, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT, yellowButton } from "@/lib/free-inspection";
+import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, FORM_ID, TWO_WEEK_START_CONDITIONS, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT, yellowButton } from "@/lib/free-inspection";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
 import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
 
 export const metadata: Metadata = {
   title: "Free Inspection | RoofingnearmeSTL",
-  description: "Free inspection, clear photos, straight answers. Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.",
+  description: "Free inspection, clear photos, straightforward answers. Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.",
   alternates: { canonical: "/free-inspection" },
   // Ad landing page: kept out of search so it doesn't compete with the service and city pages.
   robots: { index: false, follow: true },
 };
+
+const HEADLINE = "Free inspection. Clear photos. Straightforward answers.";
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
@@ -110,17 +113,23 @@ export default function FreeInspectionPage() {
             {/* Mobile: headline, short copy, then the form. Desktop: copy and media on the left, form on the right. */}
             <div className="mx-auto grid max-w-6xl gap-4 lg:gap-8 lg:grid-cols-[1fr_minmax(0,30rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
               <div>
-                <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#1CA3D8]">RoofingnearmeSTL · St. Louis Metro Area</p>
-                <h1 className="mt-2 text-3xl font-black leading-tight tracking-tight sm:text-5xl">Free inspection. Clear photos. Straight answers.</h1>
-                <p className="mt-3 text-base text-zinc-200 sm:text-lg">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
-                <p className="mt-2 text-sm text-zinc-200">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
+                <p className="text-[0.7rem] font-bold uppercase tracking-[0.1em] text-[#1CA3D8] sm:text-sm sm:tracking-[0.14em]">RoofingnearmeSTL · St. Louis Metro Area</p>
+                <h1 className="mt-1 text-[1.65rem] font-black leading-[1.12] tracking-tight sm:mt-2 sm:text-5xl lg:text-[2.6rem]">{HEADLINE.split(/(?<=\.) /).map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="block">{line}</span></Fragment>)}</h1>
+                {TWO_WEEK_START_CONFIRMED && (
+                  <div data-start-line className="mt-2 sm:mt-4">
+                    <p className="text-lg font-extrabold leading-snug text-[#FFD400] sm:text-[1.35rem]">{TWO_WEEK_START_TEXT}</p>
+                    <p className="text-sm text-zinc-100 sm:text-base">{TWO_WEEK_START_CONDITIONS}</p>
+                  </div>
+                )}
+                <p className="mt-2 text-[0.95rem] leading-snug text-zinc-200 sm:mt-4 sm:text-lg">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
+                <p className="mt-1 text-xs text-zinc-200 sm:mt-2 sm:text-sm">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
               </div>
 
               {/* Right column on desktop. Phones: the form comes straight after the headline, then what to expect, then photos. */}
               <div className="space-y-4 lg:row-span-2 lg:self-start">
-                <div id={FORM_ID} className="scroll-mt-4 rounded-2xl border border-white/15 bg-zinc-900 p-5 shadow-xl sm:p-6">
-                  <h2 className="text-2xl font-extrabold">Request a free inspection</h2>
-                  <p className="mt-1 mb-4 text-sm text-zinc-300">Tell us about the property first, then how to reach you.</p>
+                <div id={FORM_ID} className="scroll-mt-4 rounded-2xl border border-white/15 bg-zinc-900 p-4 shadow-xl sm:p-6">
+                  <h2 className="text-xl font-extrabold sm:text-2xl">Request a free inspection</h2>
+                  <p className="mb-2 text-xs sm:mt-1 sm:mb-4 sm:text-sm text-zinc-300">Tell us about the property first, then how to reach you.</p>
                   <ProjectRequest />
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-zinc-900 p-5">
@@ -154,7 +163,6 @@ export default function FreeInspectionPage() {
               ))}
             </ol>
             <p className="mt-5 font-bold text-white">{BRAND_PROMISE}</p>
-            {TWO_WEEK_START_CONFIRMED && <p className="mt-2 text-zinc-200">{TWO_WEEK_START_TEXT}</p>}
           </Section>
 
           <Section id="trust" eyebrow="Why homeowners choose us" title="Straight answers, backed up">
