@@ -1,5 +1,5 @@
 // /free-inspection: advertising landing page for exterior projects in Missouri and Illinois (Mike's brief, Nov 14 2026).
-// Rules: Missouri = roofing + exterior; Illinois = exterior only ("Roofing coming soon after IL license"). Roofing calls go
+// Rules: Missouri = roofing + exterior; Illinois = exterior only ("coming soon" wording left off here for now, Mike Nov 30 2026). Roofing calls go
 // to the Missouri number. Prices come only from pricing.ts, as whole-roof totals, and only after a request is saved.
 // Unconfirmed claims (two-week starts, cleanup practices) and missing media (ad video, before/after photos) are switched
 // off in src/lib/free-inspection.ts and never shown.
@@ -9,7 +9,6 @@ import Link from "next/link";
 import { BRAND_PROMISE, INSURANCE, INSURANCE_SHORT, PHONES } from "@/lib/business";
 import { visibleProjects, type Project, type ProjectPhoto } from "@/lib/projects";
 import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, FORM_ID, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT, yellowButton } from "@/lib/free-inspection";
-import { IL_COMING_SOON } from "@/lib/pricing";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
 import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
@@ -38,8 +37,8 @@ const ROOF_STORY: StoryItem[] = roofJob ? [
 const exteriorJob = visibleProjects().find((p) => p.slug === "st-louis-metro-siding-gutters-fascia" && p.state === "METRO");
 const EXTERIOR_STORY: StoryItem[] = exteriorJob ? [
   { label: "Before", photo: exteriorJob.pairs[1]?.before, text: "The original beige vinyl siding." },
-  { label: "Finished", photo: exteriorJob.pairs[1]?.after, text: "New dark gray siding, black gutters and downspouts, and window wraps." },
-  { label: "Finished", photo: exteriorJob.extras?.[0], text: "The front, with board & batten siding and new fascia." },
+  { label: "Finished", photo: exteriorJob.pairs[1]?.after, text: "Dark gray siding with black gutters and downspouts." },
+  { label: "Finished", photo: exteriorJob.extras?.[0], text: "Board & batten siding and black gutters on the front." },
 ] : [];
 const average = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : null;
 
@@ -50,7 +49,7 @@ const STEPS = [
 ];
 
 const FAQS: { q: string; a: string }[] = [
-  { q: "Which services do you offer in each state?", a: `Missouri: roofing, plus siding, gutters and downspouts, gutter cleaning and guards, soffit and fascia, trim wraps, porch and patio decks, house and siding soft washing, gable and wall vents, and Christmas lights. Illinois: the same exterior services, without roofing. ${IL_COMING_SOON}.` },
+  { q: "Which services do you offer in each state?", a: `Missouri: roofing, plus siding, gutters and downspouts, gutter cleaning and guards, soffit and fascia, trim wraps, porch and patio decks, house and siding soft washing, gable and wall vents, and Christmas lights. Illinois: the same exterior services, without roofing.` },
   { q: "What happens after I submit?", a: "Your request is saved and sent to our team right away. During business hours, we call as soon as your request comes in to talk through the project and arrange the next step." },
   { q: "How are appointments confirmed?", a: "We agree a time with you by phone or email. Nothing is booked until we've confirmed a time together." },
   { q: "Which projects qualify for a rough estimate?", a: "Only roof replacements on Missouri homes, in 3-Tab or 30-Year Architectural shingles, when you know your roof size. Clay, metal and slate are custom quotes. Other services get a project-specific quote after we review the details." },
@@ -77,7 +76,7 @@ function PhotoStory({ project, title, items }: { project: Project | undefined; t
   return (
     <section aria-label={title} data-project={project.slug} data-roof-story={project.work === "roofing" ? "" : undefined}>
       <h2 className="text-2xl font-extrabold">{title}</h2>
-      <p className="mt-1 text-sm text-zinc-300">Our own job, photographed as it happened.{project.state === "METRO" ? " St. Louis Metro." : ""}</p>
+      <p className="mt-1 text-sm text-zinc-300">{project.state === "METRO" ? "Our own job in the St. Louis Metro. We installed the siding, gutters, fascia and window wraps." : "Our own job, photographed as it happened."}</p>
       <div className="mt-4 grid gap-5 lg:grid-cols-2">
         {items.map(({ label, photo, text }, i) => photo && (
           <figure key={photo.src} className={i === 0 ? "lg:col-span-2" : undefined}>
@@ -203,7 +202,7 @@ export default function FreeInspectionPage() {
           )}
 
           <Section id="missouri-roofing" eyebrow="Missouri roofing" title="Shingle brands we install in Missouri">
-            <p className="max-w-3xl text-zinc-200">For Missouri roofing projects we install shingles from Owens Corning, CertainTeed, TAMKO and IKO. The manufacturer warranty applies to the materials we install. Roofing in Illinois: {IL_COMING_SOON}.</p>
+            <p className="max-w-3xl text-zinc-200">For Missouri roofing projects we install shingles from Owens Corning, CertainTeed, TAMKO and IKO. The manufacturer warranty applies to the materials we install.</p>
           </Section>
 
           <Section id="faq" eyebrow="Questions" title="Good to know before you start">

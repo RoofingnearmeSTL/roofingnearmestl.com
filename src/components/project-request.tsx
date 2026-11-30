@@ -379,7 +379,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
           ))}
         </div>
         <p className={t.hint}>{state === "IL"
-          ? <>Illinois: siding, gutters, soffit, fascia and other exterior work. {IL_COMING_SOON}.</>
+          ? <>Illinois: siding, gutters, soffit, fascia and other exterior work.{tone === "dark" ? "" : ` ${IL_COMING_SOON}.`}</>
           : "Missouri: roofing plus exterior work. Illinois: exterior work only."}</p>
         {fieldError("state")}
       </fieldset>

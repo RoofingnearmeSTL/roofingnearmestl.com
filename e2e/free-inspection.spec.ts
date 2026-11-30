@@ -127,13 +127,16 @@ test("I don't know my roof size: sends without a guess and gets the right messag
   await expect(formArea(page)).not.toContainText(/\$\d/);
 });
 
-test("Illinois offers exterior services only, with the approved roofing wording", async ({ page }) => {
+test("Illinois offers exterior services only", async ({ page }) => {
   const calls = await mock(page, { body: { ok: true, ref: "ref-3", area: "il", email: "sent" } });
   const form = await open(page);
   await form.getByText("Illinois", { exact: true }).click();
   const options = await form.getByLabel("Service needed").locator("option").allTextContents();
   expect(options.some((o) => /roof|leak/i.test(o))).toBe(false);
-  await expect(form.getByText(/Roofing coming soon after IL license/)).toBeVisible();
+  await expect(form.getByText("Illinois: siding, gutters, soffit, fascia and other exterior work.")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/coming soon/i);
+  await expect(page.getByText("Shingle brands we install in Missouri")).toBeVisible();
+  await expect(page.locator("#trust blockquote")).toHaveCount(2);
   await form.getByLabel("Service needed").selectOption("Siding");
   await expect(form.getByLabel("Roof size in squares")).toHaveCount(0);
   await contact(form);
@@ -227,4 +230,20 @@ test("the bottom inspection button is a yellow button that goes to the form", as
   await cta.click();
   await expect(page.locator("#project-form")).toBeInViewport();
   await expect(page.locator('a[href*="function"], [class*="function()"]')).toHaveCount(0);
+});
+
+test("the sticky bar calls the chosen state's number, through every switch", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "the bar is phone only");
+  const form = await open(page);
+  const bar = page.locator('nav[aria-label="Call or start your project"]');
+  const call = bar.locator("a");
+  await expect(call).toHaveAttribute("href", "tel:+13142027663"); // before choosing
+  for (const [state, tel, shown] of [["Missouri", "tel:+13142027663", "314-202-7663"], ["Illinois", "tel:+16186125192", "618-612-5192"], ["Missouri", "tel:+13142027663", "314-202-7663"], ["Illinois", "tel:+16186125192", "618-612-5192"]]) {
+    await form.getByText(state, { exact: true }).click();
+    await expect(bar).not.toBeInViewport();
+    await page.locator("#trust").scrollIntoViewIfNeeded();
+    await expect(bar).toBeInViewport();
+    await expect(call).toHaveAttribute("href", tel);
+    await expect(call).toContainText(shown);
+  }
 });
