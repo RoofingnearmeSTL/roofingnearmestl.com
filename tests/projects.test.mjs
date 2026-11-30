@@ -77,7 +77,7 @@ test('placeholders are an empty labelled frame, never a picture', () => {
 
 test('the landing page keeps the form first and opens Our Work in a new tab', () => {
   const page = read('src/app/free-inspection/page.tsx')
-  assert.ok(page.indexOf('<ProjectRequest />') < page.indexOf('<ProjectCard'), 'form comes before the project pair')
+  assert.ok(page.indexOf('<ProjectRequest />') < page.indexOf('<PhotoStory project'), 'form comes before the project photos')
   assert.match(page, /href="\/our-work" target="_blank"/)
   assert.match(page, /BRAND_PROMISE/)
 })

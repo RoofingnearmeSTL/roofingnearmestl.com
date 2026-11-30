@@ -218,3 +218,13 @@ test("the Missouri roof job shows by default; Illinois visitors see the exterior
   await form.getByText("Missouri", { exact: true }).click();
   await expect(story).toBeVisible();
 });
+
+test("the bottom inspection button is a yellow button that goes to the form", async ({ page }) => {
+  await open(page);
+  const cta = page.getByRole("link", { name: "Request a Free Inspection" });
+  await expect(cta).toHaveAttribute("href", "#project-form");
+  await expect(cta).toHaveCSS("background-color", "rgb(255, 212, 0)");
+  await cta.click();
+  await expect(page.locator("#project-form")).toBeInViewport();
+  await expect(page.locator('a[href*="function"], [class*="function()"]')).toHaveCount(0);
+});

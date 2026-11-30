@@ -16,7 +16,7 @@ import {
   ESTIMATE_OFFER_TEXT, ESTIMATE_SERVICE, ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, SUCCESS_MESSAGES,
   canShowNumber, roughEstimate, type EstimateInputs, type EstimateOutcome, type RoughEstimate,
 } from "@/lib/estimate-offer";
-import { MO_ROOFING_SERVICES, SERVICES_BY_STATE, issueChoices } from "@/lib/free-inspection";
+import { FORM_ID, yellowButton, MO_ROOFING_SERVICES, SERVICES_BY_STATE, issueChoices } from "@/lib/free-inspection";
 import { reportEngagement, reportLeadConversion } from "@/lib/lead-conversion";
 
 type PropertyState = "" | "MO" | "IL";
@@ -36,8 +36,6 @@ type StoredResult = {
 };
 
 const STORE_KEY = "project-request";
-/** /free-inspection's form box (sticky bar target). */
-export const FORM_ID = "project-form";
 const RESULT_ID = "project-request-result";
 /** The estimator boxes elsewhere on a page fill the form in with this event. */
 export const PREFILL_EVENT = "project-request:prefill";
@@ -74,7 +72,6 @@ const getStoredRaw = () => {
 };
 
 // ── Two looks: "dark" (/free-inspection: black, #1CA3D8, yellow buttons) and "light" (the rest of the site) ─────
-export const yellowButton = "inline-flex items-center justify-center rounded-full bg-[#FFD400] px-6 py-3 font-extrabold text-black shadow-md hover:bg-[#FFE04D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60";
 const THEMES = {
   dark: {
     label: "block text-sm font-bold text-white",

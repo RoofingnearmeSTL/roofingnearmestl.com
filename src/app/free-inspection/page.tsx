@@ -7,13 +7,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { BRAND_PROMISE, INSURANCE, INSURANCE_SHORT, PHONES } from "@/lib/business";
-import { visibleProjects } from "@/lib/projects";
-import ProjectCard from "@/components/project-card";
-import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT } from "@/lib/free-inspection";
+import { visibleProjects, type Project, type ProjectPhoto } from "@/lib/projects";
+import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, FORM_ID, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT, yellowButton } from "@/lib/free-inspection";
 import { IL_COMING_SOON } from "@/lib/pricing";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
-import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState, FORM_ID, yellowButton } from "@/components/project-request";
+import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
 
 export const metadata: Metadata = {
   title: "Free Inspection | RoofingnearmeSTL",
@@ -27,15 +26,20 @@ const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 // Real Google reviews only. A roofing review from an Illinois job stays off this page (it serves Illinois visitors too).
 const shownReviews = reviews.filter((r) => !(r.work === "roofing" && r.town?.state === "IL")).slice(0, 2);
-// One before & after pair beside the form (below it on phones), never a gallery in front of the form.
-const featuredProject = visibleProjects().find((p) => p.featured);
 // One real Missouri roof job as before, during and finished (Mike, Nov 30 2026). It is hidden once the visitor says the
 // property is in Illinois: they see the St. Louis Metro exterior job instead.
 const roofJob = visibleProjects().find((p) => p.slug === "missouri-roof-replacement" && p.state === "MO");
-const ROOF_STORY = roofJob ? [
+type StoryItem = { label: string; photo: ProjectPhoto | null | undefined; text: string };
+const ROOF_STORY: StoryItem[] = roofJob ? [
   { label: "Before", photo: roofJob.pairs[0]?.before, text: "The home as the job started. Hail and wind had damaged the old shingles." },
   { label: "During", photo: roofJob.pairs[1]?.before, text: "With the old roof off, we can see the wood decking underneath." },
   { label: "Finished", photo: roofJob.pairs[0]?.after, text: "New shingles, with a ridge cap and a vent along the peak." },
+] : [];
+const exteriorJob = visibleProjects().find((p) => p.slug === "st-louis-metro-siding-gutters-fascia" && p.state === "METRO");
+const EXTERIOR_STORY: StoryItem[] = exteriorJob ? [
+  { label: "Before", photo: exteriorJob.pairs[1]?.before, text: "The original beige vinyl siding, gutters and trim." },
+  { label: "Finished", photo: exteriorJob.pairs[1]?.after, text: "New dark gray siding, black gutters and downspouts, and window wraps." },
+  { label: "Finished", photo: exteriorJob.extras?.[0], text: "The front, with board & batten siding and new fascia." },
 ] : [];
 const average = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : null;
 
@@ -62,6 +66,25 @@ function Section({ id, title, eyebrow, children }: { id?: string; title: string;
         {eyebrow && <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#1CA3D8]">{eyebrow}</p>}
         <h2 className="mt-1 text-3xl font-extrabold text-white">{title}</h2>
         <div className="mt-6">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+/** Real photos of one job. Phones: one per row. Desktop: the first full width, the other two side by side. */
+function PhotoStory({ project, title, items }: { project: Project | undefined; title: string; items: StoryItem[] }) {
+  if (!project || items.length === 0 || items.some((item) => !item.photo)) return null;
+  return (
+    <section aria-label={title} data-project={project.slug} data-roof-story={project.work === "roofing" ? "" : undefined}>
+      <h2 className="text-2xl font-extrabold">{title}</h2>
+      <p className="mt-1 text-sm text-zinc-300">Our own job, photographed as it happened.{project.state === "METRO" ? " St. Louis Metro." : ""}</p>
+      <div className="mt-4 grid gap-5 lg:grid-cols-2">
+        {items.map(({ label, photo, text }, i) => photo && (
+          <figure key={photo.src} className={i === 0 ? "lg:col-span-2" : undefined}>
+            <Image src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} sizes={i === 0 ? "(min-width: 1024px) 36rem, 100vw" : "(min-width: 1024px) 18rem, 100vw"} className="aspect-[4/3] w-full rounded-xl object-cover" />
+            <figcaption className="mt-2 text-sm text-zinc-200"><b className="text-[#1CA3D8]">{label}.</b> {text}</figcaption>
+          </figure>
+        ))}
       </div>
     </section>
   );
@@ -94,44 +117,29 @@ export default function FreeInspectionPage() {
                 <p className="mt-2 text-sm text-zinc-200">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
               </div>
 
-              <div id={FORM_ID} className="scroll-mt-4 rounded-2xl border border-white/15 bg-zinc-900 p-5 shadow-xl sm:p-6 lg:row-span-2">
-                <h2 className="text-2xl font-extrabold">Request a free inspection</h2>
-                <p className="mt-1 mb-4 text-sm text-zinc-300">Tell us about the property first, then how to reach you.</p>
-                <ProjectRequest />
+              {/* Right column on desktop. Phones: the form comes straight after the headline, then what to expect, then photos. */}
+              <div className="space-y-4 lg:row-span-2 lg:self-start">
+                <div id={FORM_ID} className="scroll-mt-4 rounded-2xl border border-white/15 bg-zinc-900 p-5 shadow-xl sm:p-6">
+                  <h2 className="text-2xl font-extrabold">Request a free inspection</h2>
+                  <p className="mt-1 mb-4 text-sm text-zinc-300">Tell us about the property first, then how to reach you.</p>
+                  <ProjectRequest />
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-zinc-900 p-5">
+                  <p className="font-bold text-white">What to expect</p>
+                  <ul className="mt-3 space-y-2 text-sm text-zinc-200">
+                    <li>✓ A local team that answers your questions plainly</li>
+                    <li>✓ Photos of what we find, so you see what we see</li>
+                    <li>✓ A clear quote before anything is scheduled</li>
+                  </ul>
+                </div>
               </div>
 
               <div className="space-y-4 lg:self-start">
-                {AD_VIDEO ? <AdVideo video={AD_VIDEO} /> : (
-                  <div className="rounded-2xl border border-white/10 bg-zinc-900 p-5">
-                    <p className="font-bold text-white">What to expect</p>
-                    <ul className="mt-3 space-y-2 text-sm text-zinc-200">
-                      <li>✓ A local team that answers your questions plainly</li>
-                      <li>✓ Photos of what we find, so you see what we see</li>
-                      <li>✓ A clear quote before anything is scheduled</li>
-                    </ul>
-                  </div>
-                )}
-                {(roofJob || featuredProject) && (
-                  <div>
-                    <ShowForState illinois={featuredProject?.state === "METRO" ? <ProjectCard project={featuredProject} tone="dark" /> : null}>
-                      {ROOF_STORY.length > 0 && ROOF_STORY.every((s) => s.photo) ? (
-                        <section aria-labelledby="roof-story" data-roof-story>
-                          <h2 id="roof-story" className="text-2xl font-extrabold">A real Missouri roof replacement</h2>
-                          <p className="mt-1 text-sm text-zinc-300">Our own job, photographed as it happened.</p>
-                          <div className="mt-4 space-y-5">
-                            {ROOF_STORY.map(({ label, photo, text }) => photo && (
-                              <figure key={label}>
-                                <Image src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} sizes="(min-width: 1024px) 36rem, 100vw" className="w-full rounded-xl" />
-                                <figcaption className="mt-2 text-sm text-zinc-200"><b className="text-[#1CA3D8]">{label}.</b> {text}</figcaption>
-                              </figure>
-                            ))}
-                          </div>
-                        </section>
-                      ) : featuredProject ? <ProjectCard project={featuredProject} tone="dark" /> : null}
-                    </ShowForState>
-                    <p className="mt-2 text-sm"><a href="/our-work" target="_blank" rel="noopener" className="font-bold text-[#1CA3D8] underline">See more of our work</a> <span className="text-zinc-400">(opens in a new tab)</span></p>
-                  </div>
-                )}
+                {AD_VIDEO && <AdVideo video={AD_VIDEO} />}
+                <ShowForState illinois={<PhotoStory project={exteriorJob} title="A real siding and gutter project" items={EXTERIOR_STORY} />}>
+                  <PhotoStory project={roofJob} title="A real Missouri roof replacement" items={ROOF_STORY} />
+                </ShowForState>
+                <p className="text-sm"><a href="/our-work" target="_blank" rel="noopener" className="font-bold text-[#1CA3D8] underline">See more of our work</a> <span className="text-zinc-400">(opens in a new tab)</span></p>
               </div>
             </div>
           </section>
