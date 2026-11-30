@@ -3,13 +3,20 @@
 // in a pull request, after Mike confirms it in writing (see the PR for the exact questions).
 import { IL_LEAD_SERVICES } from "./business";
 
+// Kept here, not in the "use client" form file: a server page that imports a plain value from a client file gets an
+// error string instead, which broke the bottom button's link and styling.
+/** id of the form card on /free-inspection; buttons link to it. */
+export const FORM_ID = "project-form";
+export const yellowButton = "inline-flex items-center justify-center rounded-full bg-[#FFD400] px-6 py-3 font-extrabold text-black shadow-md hover:bg-[#FFE04D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60";
+
 /**
  * Two-week start: Mike confirmed in chat on Nov 15 2026 that projects start about two weeks after signing.
  * Always worded with its conditions (scope, materials, weather), never as a guarantee.
  */
 export const TWO_WEEK_START_CONFIRMED = true;
-export const TWO_WEEK_START_TEXT =
-  "Ready to move? Most projects start about two weeks after signing, depending on scope, materials and weather.";
+/** Shown directly under the headline: the start line, then its conditions right below it (never one without the other). */
+export const TWO_WEEK_START_TEXT = "Most projects start about two weeks after signing";
+export const TWO_WEEK_START_CONDITIONS = "Depending on scope, materials, and weather";
 
 /** Cleanup practices Mike proposed; the section shows only once he confirms they are done on every job. */
 export const CLEANUP_CONFIRMED = false;

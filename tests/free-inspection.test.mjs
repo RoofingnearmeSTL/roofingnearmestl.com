@@ -229,7 +229,7 @@ test('the page keeps unconfirmed claims and missing media switched off', () => {
   const config = read('src/lib/free-inspection.ts')
   // Two-week start confirmed by Mike Nov 15 2026; it must keep its conditions and never read as a guarantee.
   assert.match(config, /TWO_WEEK_START_CONFIRMED = true/)
-  assert.match(config, /TWO_WEEK_START_TEXT =\s*"[^"]*depending on scope, materials and weather/)
+  assert.match(config, /TWO_WEEK_START_CONDITIONS =\s*"Depending on scope, materials, and weather"/)
   assert.doesNotMatch(config, /guarantee[ds]? (a )?(start|two weeks)/i)
   assert.match(config, /CLEANUP_CONFIRMED = false/)
   assert.match(config, /AD_VIDEO:[^=]*= null/)
@@ -253,8 +253,11 @@ test('Illinois gets no roofing service choice; the page never hard-codes a price
 test('the page uses the brief wording and the right buttons', () => {
   const page = read('src/app/free-inspection/page.tsx')
   const form = read('src/components/project-request.tsx')
-  assert.ok(page.includes('Your Next Exterior Project Starts Here.'))
-  assert.ok(page.includes('Tell us what your home needs. Get straightforward answers and a clear next step.'))
+  assert.ok(page.includes('Free inspection. Clear photos. Straightforward answers.'))
+  assert.ok(page.includes('We show you what needs attention now, what can wait, and when a repair makes sense.'))
+  assert.ok(page.includes('Request a free inspection</h2>'))
+  assert.doesNotMatch(page, /LEGAL_NAME|\bLLC\b/) // customer-facing name is RoofingnearmeSTL only (Mike, Nov 30 2026)
+  assert.match(page, /<ShowForState illinois=/) // Illinois visitors never see the Missouri roof job
   assert.ok(page.includes("Let&apos;s Talk About Your Project."))
   assert.ok(form.includes('Get My Free Inspection →'))
   assert.ok(form.includes('Send Request &amp; Get Rough Estimate') || form.includes('Send Request & Get Rough Estimate'))

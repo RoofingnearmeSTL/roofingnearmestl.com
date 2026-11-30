@@ -24,7 +24,12 @@ export default defineConfig({
   timeout: 30_000,
   retries: local ? 0 : 1,
   reporter: local ? "list" : [["github"], ["list"]],
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
+  // Ad and analytics hosts resolve to nothing, so a mocked form submit can never reach Google Ads, GA4 or Meta.
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "retain-on-failure",
+    launchOptions: { args: ["--host-resolver-rules=" + ["googletagmanager.com", "google-analytics.com", "googleadservices.com", "doubleclick.net", "facebook.net", "facebook.com"].flatMap((h) => [`MAP ${h} ~NOTFOUND`, `MAP *.${h} ~NOTFOUND`]).join(",")] },
+  },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], ...(local ? { channel: "msedge" } : {}) } },
     { name: "phone", use: { ...devices["Pixel 7"], ...(local ? { channel: "msedge" } : {}) } },

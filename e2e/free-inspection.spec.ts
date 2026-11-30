@@ -56,8 +56,12 @@ test.beforeEach(async ({ page }) => {
 
 test("headline, supporting copy and no prices before a request is saved", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your Next Exterior Project Starts Here.");
-  await expect(page.getByText("Tell us what your home needs. Get straightforward answers and a clear next step.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free inspection. Clear photos. Straightforward answers.");
+  const start = page.locator("h1 + [data-start-line]");
+  await expect(start.locator("p").nth(0)).toHaveText("Most projects start about two weeks after signing");
+  await expect(start.locator("p").nth(1)).toHaveText("Depending on scope, materials, and weather");
+  await expect(page.getByText(/Most projects start/)).toHaveCount(1);
+  await expect(page.getByText("We show you what needs attention now, what can wait, and when a repair makes sense.")).toBeVisible();
   await expect(formArea(page)).not.toContainText(/\$\d/);
   await expect(page.locator("video")).toHaveCount(0); // no ad video yet: no empty player
 });
@@ -127,13 +131,16 @@ test("I don't know my roof size: sends without a guess and gets the right messag
   await expect(formArea(page)).not.toContainText(/\$\d/);
 });
 
-test("Illinois offers exterior services only, with the approved roofing wording", async ({ page }) => {
+test("Illinois offers exterior services only", async ({ page }) => {
   const calls = await mock(page, { body: { ok: true, ref: "ref-3", area: "il", email: "sent" } });
   const form = await open(page);
   await form.getByText("Illinois", { exact: true }).click();
   const options = await form.getByLabel("Service needed").locator("option").allTextContents();
   expect(options.some((o) => /roof|leak/i.test(o))).toBe(false);
-  await expect(form.getByText(/Roofing coming soon after IL license/)).toBeVisible();
+  await expect(form.getByText("Illinois: siding, gutters, soffit, fascia and other exterior work.")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/coming soon/i);
+  await expect(page.getByText("Shingle brands we install in Missouri")).toBeVisible();
+  await expect(page.locator("#trust blockquote")).toHaveCount(2);
   await form.getByLabel("Service needed").selectOption("Siding");
   await expect(form.getByLabel("Roof size in squares")).toHaveCount(0);
   await contact(form);
@@ -182,10 +189,86 @@ test("phone: the sticky bar calls the selected state's number and hides over the
   const bar = page.getByRole("navigation", { name: "Call or start your project" });
   await page.getByRole("heading", { name: "Good to know before you start" }).scrollIntoViewIfNeeded();
   await expect(bar.getByRole("link", { name: /314-202-7663/ })).toBeInViewport();
-  await bar.getByRole("button", { name: "Start My Project" }).click();
+  await bar.getByRole("button", { name: "Request Inspection" }).click();
   await expect(form).toBeInViewport();
   await expect(bar).not.toBeInViewport();
   await form.getByText("Illinois", { exact: true }).click();
   await page.getByRole("heading", { name: "Good to know before you start" }).scrollIntoViewIfNeeded();
   await expect(bar.getByRole("link", { name: /618-612-5192/ })).toBeInViewport();
+});
+
+test("the Missouri roof job shows by default; Illinois visitors see the exterior job and no roof photos", async ({ page }) => {
+  const form = await open(page);
+  const story = page.locator("[data-roof-story]");
+  await expect(story.locator("img")).toHaveCount(3);
+  await expect(story).toContainText("Missouri");
+  await form.getByText("Illinois", { exact: true }).click();
+  await expect(story).toHaveCount(0);
+  await expect(page.locator('[data-project="st-louis-metro-siding-gutters-fascia"]')).toBeVisible();
+  await form.getByText("Missouri", { exact: true }).click();
+  await expect(story).toBeVisible();
+});
+
+test("the bottom inspection button is a yellow button that goes to the form", async ({ page }) => {
+  await open(page);
+  const cta = page.getByRole("link", { name: "Request a Free Inspection" });
+  await expect(cta).toHaveAttribute("href", "#project-form");
+  await expect(cta).toHaveCSS("background-color", "rgb(255, 212, 0)");
+  await cta.click();
+  await expect(page.locator("#project-form")).toBeInViewport();
+  await expect(page.locator('a[href*="function"], [class*="function()"]')).toHaveCount(0);
+});
+
+test("the sticky bar calls the chosen state's number, through every switch", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "the bar is phone only");
+  const form = await open(page);
+  const bar = page.locator('nav[aria-label="Call or start your project"]');
+  const call = bar.locator("a");
+  await expect(call).toHaveAttribute("href", "tel:+13142027663"); // before choosing
+  for (const [state, tel, shown] of [["Missouri", "tel:+13142027663", "314-202-7663"], ["Illinois", "tel:+16186125192", "618-612-5192"], ["Missouri", "tel:+13142027663", "314-202-7663"], ["Illinois", "tel:+16186125192", "618-612-5192"]]) {
+    await form.getByText(state, { exact: true }).click();
+    await expect(bar).not.toBeInViewport();
+    await page.locator("#trust").scrollIntoViewIfNeeded();
+    await expect(bar).toBeInViewport();
+    await expect(call).toHaveAttribute("href", tel);
+    await expect(call).toContainText(shown);
+  }
+});
+
+for (const [w, h] of [[360, 740], [375, 812]]) for (const choice of ["", "Missouri", "Illinois"]) {
+  test(`${w}px ${choice || "nothing chosen"}: the call bar never touches a field, and returns after the form`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    const form = await open(page);
+    const bar = page.locator('nav[aria-label="Call or start your project"]');
+    if (choice) {
+      await form.getByText(choice, { exact: true }).click();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    }
+    const state = (await form.locator("fieldset").first().boundingBox())!;
+    const service = (await form.getByLabel("Service needed").boundingBox())!;
+    expect(service.y - (state.y + state.height)).toBeLessThan(60);
+    expect(service.y + service.height).toBeLessThanOrEqual(h);
+    const steps = Math.ceil((await page.evaluate(() => document.documentElement.scrollHeight)) / 150);
+    for (let i = 0; i < steps; i++) {
+      await page.evaluate((y) => window.scrollTo(0, y), i * 150);
+      await page.waitForTimeout(260);
+      const hit = await page.evaluate(() => {
+        const top = document.querySelector('nav[aria-label="Call or start your project"]')!.getBoundingClientRect().top;
+        if (top >= window.innerHeight - 2) return [];
+        return [...document.querySelectorAll('#project-form label, #project-form select, #project-form textarea, #project-form input:not([name="company"]), #project-form button')]
+          .filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > top + 1 && r.top < window.innerHeight; }).map((e) => e.outerHTML.slice(0, 60));
+      });
+      expect(hit, `at ${i * 150}px`).toEqual([]);
+    }
+    await page.locator("#trust").scrollIntoViewIfNeeded();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect(bar.locator("a")).toHaveAttribute("href", choice === "Illinois" ? "tel:+16186125192" : "tel:+13142027663");
+    for (const n of await page.locator('a[href^="tel:"]:visible').all()) expect((await n.boundingBox())!.height, "a phone number wraps").toBeLessThan(60);
+  });
+}
+
+test("the call bar shows on the first screen when it fits", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 395 });
+  await open(page);
+  await expect(page.locator('nav[aria-label="Call or start your project"]')).toBeInViewport({ ratio: 1 });
 });
