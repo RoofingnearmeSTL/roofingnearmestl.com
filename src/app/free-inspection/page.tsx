@@ -228,7 +228,7 @@ export default function FreeInspectionPage() {
             <h2 className="text-3xl font-extrabold">Let&apos;s Talk About Your Project.</h2>
             <p className="mt-2 text-zinc-300">One short form, then a real person gets back to you.</p>
             <a href={`#${FORM_ID}`} className={`${yellowButton} mt-6`}>Request a Free Inspection</a>
-            <p className="mt-4 text-sm text-zinc-300">Or call Missouri <a href={PHONES.MO.href} className="font-bold text-[#1CA3D8]">{PHONES.MO.display}</a> · Illinois exterior <a href={PHONES.IL.href} className="font-bold text-[#1CA3D8]">{PHONES.IL.display}</a></p>
+            <p className="mt-4 text-base leading-relaxed text-zinc-300">Or call Missouri <a href={PHONES.MO.href} className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.MO.display}</a> · Illinois exterior <a href={PHONES.IL.href} className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.IL.display}</a></p>
           </section>
         </main>
 

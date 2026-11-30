@@ -733,23 +733,33 @@ export function ProjectStickyBar() {
   const { state, done } = useContext(PageContext);
   // Starts hidden, so it never flashes over the form before the first visibility check.
   const [formInView, setFormInView] = useState(true);
+  const barRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const target = document.getElementById(FORM_ID);
     if (!target || typeof IntersectionObserver === "undefined") return;
-    // The form starts on the first phone screen, so the bar shows before any scrolling (the call button is in reach). It
-    // leaves as soon as the visitor scrolls into the form or uses a field, and comes back once the form is off screen, so
-    // it never covers fields, errors or the submit button while someone is filling the form in.
+    // The form starts on the first phone screen. There the bar shows only if it fits: it may not touch any field or
+    // label, so on a short phone it waits. It also leaves once the visitor scrolls into the form or uses a field, and is
+    // always back once the form is off screen. Both phone numbers stay at the top of the page.
     let onScreen = true;
-    const update = () => setFormInView(onScreen && (window.scrollY > 8 || target.contains(document.activeElement)));
+    const touchesField = () => {
+      const top = window.innerHeight - (barRef.current?.offsetHeight ?? 0);
+      return [...target.querySelectorAll('label, legend, select, textarea, button, input:not([name="company"])')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.height > 0 && r.bottom > top && r.top < window.innerHeight;
+      });
+    };
+    const update = () => setFormInView(onScreen && (window.scrollY > 8 || target.contains(document.activeElement) || touchesField()));
     const later = () => setTimeout(update, 0); // after focusout, activeElement is not updated yet
     const screenObserver = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; update(); });
     screenObserver.observe(target);
     window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
     target.addEventListener("focusin", update);
     target.addEventListener("focusout", later);
     return () => {
       screenObserver.disconnect();
       window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
       target.removeEventListener("focusin", update);
       target.removeEventListener("focusout", later);
     };
@@ -764,7 +774,7 @@ export function ProjectStickyBar() {
   return (
     <>
       <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))] md:hidden" />
-      <nav aria-label="Call or start your project" className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] transition-transform md:hidden ${formInView ? "translate-y-full" : ""}`} aria-hidden={formInView || undefined}>
+      <nav ref={barRef} aria-label="Call or start your project" className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] transition-transform md:hidden ${formInView ? "translate-y-full" : ""}`} aria-hidden={formInView || undefined}>
         <div className="grid grid-cols-2 gap-2">
           <a href={phone.href} tabIndex={formInView ? -1 : undefined} className="flex min-h-12 items-center justify-center whitespace-nowrap rounded-full border-2 border-[#1CA3D8] px-1 text-sm font-extrabold text-white">
             Call {phone.display}

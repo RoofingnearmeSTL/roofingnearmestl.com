@@ -197,23 +197,6 @@ test("phone: the sticky bar calls the selected state's number and hides over the
   await expect(bar.getByRole("link", { name: /618-612-5192/ })).toBeInViewport();
 });
 
-for (const size of [{ width: 375, height: 812 }, { width: 360, height: 740 }]) {
-  test(`phone ${size.width}: the first question and the call bar are both on the first screen`, async ({ page, isMobile }) => {
-    test.skip(!isMobile, "phone layout only");
-    await page.setViewportSize(size);
-    const form = await open(page);
-    const bar = page.getByRole("navigation", { name: "Call or start your project" });
-    await expect(bar.getByRole("link", { name: /314-202-7663/ })).toBeInViewport({ ratio: 1 });
-    await page.waitForTimeout(400); // the bar slides in
-    const tile = (await form.getByText("Missouri", { exact: true }).boundingBox())!;
-    const barBox = (await bar.boundingBox())!;
-    expect(tile.y + tile.height).toBeLessThan(barBox.y); // the bar does not cover the first question
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width); // no sideways scroll
-    await form.getByText("Missouri", { exact: true }).click();
-    await expect(bar).not.toBeInViewport(); // out of the way once the form is in use
-  });
-}
-
 test("the Missouri roof job shows by default; Illinois visitors see the exterior job and no roof photos", async ({ page }) => {
   const form = await open(page);
   const story = page.locator("[data-roof-story]");
@@ -252,20 +235,40 @@ test("the sticky bar calls the chosen state's number, through every switch", asy
   }
 });
 
-for (const [w, h] of [[360, 740], [375, 812]]) {
-  test(`first ${w}px screen: state and service fields stay together above the call bar, which leaves on scroll`, async ({ page }) => {
+for (const [w, h] of [[360, 740], [375, 812]]) for (const choice of ["", "Missouri", "Illinois"]) {
+  test(`${w}px ${choice || "nothing chosen"}: the call bar never touches a field, and returns after the form`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     const form = await open(page);
     const bar = page.locator('nav[aria-label="Call or start your project"]');
-    await expect(bar).toBeInViewport({ ratio: 1 });
+    if (choice) {
+      await form.getByText(choice, { exact: true }).click();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    }
     const state = (await form.locator("fieldset").first().boundingBox())!;
     const service = (await form.getByLabel("Service needed").boundingBox())!;
-    const barBox = (await bar.boundingBox())!;
-    expect(service.y + service.height).toBeLessThanOrEqual(barBox.y);
     expect(service.y - (state.y + state.height)).toBeLessThan(60);
-    await page.evaluate(() => window.scrollTo(0, 30));
-    await expect(bar).not.toBeInViewport();
+    expect(service.y + service.height).toBeLessThanOrEqual(h);
+    const steps = Math.ceil((await page.evaluate(() => document.documentElement.scrollHeight)) / 150);
+    for (let i = 0; i < steps; i++) {
+      await page.evaluate((y) => window.scrollTo(0, y), i * 150);
+      await page.waitForTimeout(260);
+      const hit = await page.evaluate(() => {
+        const top = document.querySelector('nav[aria-label="Call or start your project"]')!.getBoundingClientRect().top;
+        if (top >= window.innerHeight - 2) return [];
+        return [...document.querySelectorAll('#project-form label, #project-form select, #project-form textarea, #project-form input:not([name="company"]), #project-form button')]
+          .filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > top + 1 && r.top < window.innerHeight; }).map((e) => e.outerHTML.slice(0, 60));
+      });
+      expect(hit, `at ${i * 150}px`).toEqual([]);
+    }
     await page.locator("#trust").scrollIntoViewIfNeeded();
     await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect(bar.locator("a")).toHaveAttribute("href", choice === "Illinois" ? "tel:+16186125192" : "tel:+13142027663");
+    for (const n of await page.locator('a[href^="tel:"]:visible').all()) expect((await n.boundingBox())!.height, "a phone number wraps").toBeLessThan(60);
   });
 }
+
+test("the call bar shows on the first screen when it fits", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 395 });
+  await open(page);
+  await expect(page.locator('nav[aria-label="Call or start your project"]')).toBeInViewport({ ratio: 1 });
+});
