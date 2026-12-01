@@ -219,7 +219,7 @@ const corePages: SitePage[] = [
           "We're roofing contractors, not public adjusters, so we don't negotiate claims. What we provide is the documentation: a photo report that's yours to keep and share with your insurance carrier if you choose. If the claim is approved, we can do the work. If it isn't, many neighbors use our report for a second look.",
       },
       {
-        heading: "Local, not storm chasers",
+        heading: "A local crew",
         body:
           `We're a local crew from Waterloo, working across the St. Louis area. ${INSURANCE_SENTENCE}, and still here long after the storm crews leave town. Roof inspections and repairs are offered in Missouri; for Illinois homes we document and fix storm damage to siding, gutters, soffit and fascia.`,
       },
@@ -243,8 +243,8 @@ const corePages: SitePage[] = [
         "Many homeowners get a roof inspection first so they know whether there's real damage before they file. It's your decision, and our report is free either way.",
       ],
       [
-        "Are you a storm chaser?",
-        "No. We're a local crew based in Waterloo, working across the St. Louis area, and we'll be here long after the storm crews leave.",
+        "Are you a local company?",
+        "Yes. We're a local crew based in Waterloo, working across the St. Louis area, and we'll be here long after the storm crews leave.",
       ],
     ],
   },
@@ -491,7 +491,7 @@ export const homeFaqs: [question: string, answer: string][] = [
   ["Do I really need a full roof replacement?", "Don't Replace Yet! Free Photo-Documented Report - Shingle ID, damage evidence, and Repair vs Replace options. We document damage, we don't just sell roofs."],
   ["What's a Photo-Documented Shingle Report?", "We photograph every slope, identify your shingle, document granule loss, bruising, cracks, seal failure. You get photos + honest assessment."],
   ["My insurance denied my claim. Can you help?", "We're roofing contractors, not public adjusters - we don't negotiate claims. What we do provide is a Free Photo-Documented Report: Shingle ID + photos of what we see + Repair vs Replace options. It's yours to keep and share with your carrier if you choose. Many neighbors use it for a second look."],
-  ["Are you local or chasing storms?", `We're local, based in Waterloo, IL, and working across the St. Louis area. Not a storm chaser. ${INSURANCE_SENTENCE}. Local. Reliable. Protecting What Matters.`],
+  ["Are you a local company?", `Yes. We're local, based in Waterloo, IL, and working across the St. Louis area. ${INSURANCE_SENTENCE}. Local. Reliable. Protecting What Matters.`],
   ["How fast do you respond?", "During business hours, we call as soon as we receive your request to reach out with the right information to help you take the next step. Fill out what's needed and we look forward to talking soon and sharing your free photo-documented options. Same-day evaluations when available."],
   ["What warranty?", "10-Year Workmanship Warranty on our work, plus the manufacturer warranty on the materials we install. 5.0★ Google Reviews."],
   ["Do you offer emergency tarping?", "Yes, in Missouri. We offer 24/7 emergency roof repair and tarping across the St. Louis area in Missouri. Call 314-202-7663."],

@@ -77,9 +77,10 @@ test('placeholders are an empty labelled frame, never a picture', () => {
 
 test('the landing page keeps the form first and opens Our Work in a new tab', () => {
   const page = read('src/app/free-inspection/page.tsx')
-  assert.ok(page.indexOf('<ProjectRequest />') < page.indexOf('<PhotoStory project'), 'form comes before the project photos')
+  assert.ok(page.indexOf('<ProjectRequest />') < page.indexOf('<Gallery job='), 'form comes before the project photos')
   assert.match(page, /href="\/our-work" target="_blank"/)
-  assert.match(page, /BRAND_PROMISE/)
+  assert.match(page, /<IntakeProof tone="dark" \/>/)
+  assert.doesNotMatch(page, /storm chasers|BRAND_PROMISE/)
 })
 
 test('St. Louis Metro projects: universal for both states, exterior only, no town, all its filters', () => {
@@ -99,9 +100,12 @@ test('one real job fills the section: full-width showcase with every photo, no l
   assert.match(home, /<ProjectShowcase key=\{p\.slug\} project=\{p\} \/>/)
   assert.match(read('src/app/our-work/page.tsx'), /<ProjectShowcase project=\{p\}/)
   assert.doesNotMatch(read('src/app/our-work/project-gallery.tsx'), /md:grid-cols-2/, 'one job per row, full width')
-  const show = read('src/components/project-showcase.tsx')
-  assert.match(show, /project\.pairs\.flatMap\(\(pair\) => \(pair\.before/)
-  assert.match(show, /\.\.\.\(project\.extras \?\? \[\]\)/, 'extra after photos are included')
+  assert.match(read('src/components/project-showcase.tsx'), /<JobGallery job=/)
+  const g = read('src/lib/job-galleries.ts')
+  const order = [...g.matchAll(/\$\{(roof|metro)\}\/([\w-]+)\.jpg/g)].map((m) => m[2])
+  assert.deepEqual(order, ['before-1', 'during-1', 'during-3', 'during-4', 'during-2', 'after-2', 'after-3', 'after-1', 'before-1', 'before-2', 'after-1', 'after-2', 'after-front'], 'same order as the last page of the sample report, then the exterior job')
+  for (const m of g.matchAll(/\$\{(roof|metro)\}\/([\w-]+\.jpg)/g)) assert.ok(fs.existsSync(`public/projects/${m[1] === 'roof' ? 'missouri-roof-replacement' : 'st-louis-metro-siding-gutters-fascia'}/${m[2]}`), m[2])
+  assert.match(g, /These photos show a real roof replacement we completed\. Our sample report includes these same photos on its last page\./)
   const metro = lib.projects.find((p) => p.state === 'METRO')
   assert.equal(metro.pairs.length * 2 + metro.extras.length, 5, 'all 5 photos of the St. Louis Metro job')
 })
@@ -121,7 +125,23 @@ test('Missouri roof job: walkthrough with "During" photos, Missouri only, brands
   const after = { ...real().pairs[0].after, stage: 'During' }
   assert.throws(() => lib.assertProjectRules([real({ pairs: [{ ...real().pairs[0], after }] })]), /only a before photo/)
   assert.doesNotThrow(() => lib.assertProjectRules([real({ pairs: [{ ...real().pairs[0], before: { ...real().pairs[0].before, stage: 'During' } }] })]))
-  const show = read('src/components/project-showcase.tsx')
-  assert.match(show, /Before & during/)
-  assert.match(show, /During: "bg-\[#1CA3D8\] text-black"/)
+  assert.match(read('src/components/job-gallery.tsx'), /During: "bg-/)
+})
+
+test('Meet Mike and the sample report are at every intake form, labelled, with no roof offer wording on Illinois pages', () => {
+  for (const f of ['src/app/page.tsx', 'src/app/free-inspection/page.tsx', 'src/components/landing-page.tsx', 'src/app/blog/roof-replacement-cost-st-louis-mo/page.tsx']) {
+    const s = read(f)
+    assert.equal((s.match(/<ProjectRequest[ \n]/g) ?? []).length, 1, f)
+    assert.match(s, /<IntakeProof/, f)
+    assert.match(s, /<ReportLink/, f)
+    assert.ok(s.indexOf('<ProjectRequest') < s.indexOf('<IntakeProof'), f + ': the form comes first, then Meet Mike and the report')
+  }
+  const proof = read('src/components/intake-proof.tsx')
+  assert.ok(proof.indexOf('<MeetMike tone') < proof.indexOf('<ReportCard tone'), 'Meet Mike, then the report card')
+  assert.match(proof, /standard: "Roof inspection example"/)
+  const il = [...proof.matchAll(/illinois: "([^"]*)"/g)].map((m) => m[1]).join(' ')
+  assert.doesNotMatch(il, /roof/i)
+  assert.match(proof, /illinois: IL_REPORT_LABEL/)
+  assert.match(read('src/lib/site-media.ts'), /IL_REPORT_LABEL = "Example from roofing work in Missouri"/)
+  for (const f of ['src/lib/site-pages.ts', 'src/lib/business.ts', 'src/lib/questions.ts', 'src/lib/service-grid.ts', 'src/lib/service-areas.ts']) assert.doesNotMatch(read(f), /storm chas|chasing storms/i, f)
 })

@@ -197,21 +197,38 @@ test("phone: the sticky bar calls the selected state's number and hides over the
   await expect(bar.getByRole("link", { name: /618-612-5192/ })).toBeInViewport();
 });
 
-test("the Missouri roof job shows by default; Illinois visitors see the exterior job and no roof photos", async ({ page }) => {
+test("Meet Mike and the report sit with the form; galleries in order; Illinois keeps its own gallery and number", async ({ page }, info) => {
   const form = await open(page);
-  const story = page.locator("[data-roof-story]");
-  await expect(story.locator("img")).toHaveCount(3);
-  await expect(story).toContainText("Missouri");
+  const roof = page.locator('[data-job-gallery="missouri-roof-replacement"]');
+  const ext = page.locator('[data-job-gallery="st-louis-metro-siding-gutters-fascia"]');
+  await expect(roof.locator("img")).toHaveCount(8);
+  await expect(roof).toContainText("These photos show a real roof replacement we completed. Our sample report includes these same photos on its last page.");
+  await expect(page.locator("body")).not.toContainText(/storm chasers|made up|Not the home/i);
+  expect(await roof.locator("figure > p").allTextContents()).toEqual(["Home as the job started", "Old roof off, decking exposed", "Shingles off, felt and ridge opening", "Valley membrane down, old flashing removed", "Underlayment down, shingles loaded", "Lower roof finished", "Ridge cap and ridge vent", "Finished roof"]);
+  await expect(ext.locator("img")).toHaveCount(5);
+  const at = await page.evaluate(() => ["#project-form", "[data-meet-mike]", "[data-report-card]"].map((q) => document.querySelector(q)!.getBoundingClientRect()).map((r) => [r.left, r.top]));
+  if (info.project.name === "phone") {
+    await expect(page.locator("[data-report-link]")).toBeVisible();
+    expect(at[0][1] < at[1][1] && at[1][1] < at[2][1], "form, Meet Mike, report").toBe(true);
+  } else expect(Math.abs(at[1][1] - at[2][1]) < 2 && at[1][0] < at[2][0] && at[2][0] < at[0][0], "Meet Mike next to the report, both beside the form").toBe(true);
+  const card = page.locator("[data-report-card]");
+  await expect(card).toContainText("Roof inspection example");
+  await expect(card).toHaveAttribute("href", "/documents/roofingnearmestl-sample-roof-report.pdf");
   await form.getByText("Illinois", { exact: true }).click();
-  await expect(story).toHaveCount(0);
-  await expect(page.locator('[data-project="st-louis-metro-siding-gutters-fascia"]')).toBeVisible();
+  await expect(roof).toHaveCount(0);
+  await expect(ext.locator("img")).toHaveCount(5);
+  await expect(page.locator("[data-meet-mike]")).toBeVisible();
+  await expect(card).toContainText("Example from roofing work in Missouri");
+  await expect(page.locator("body")).not.toContainText("Roof inspection example");
+  await expect(page.locator("#how-it-works")).toContainText("Example from roofing work in Missouri");
   await form.getByText("Missouri", { exact: true }).click();
-  await expect(story).toBeVisible();
+  await expect(card).toContainText("Roof inspection example");
+  await expect(roof).toBeVisible();
 });
 
 test("the bottom inspection button is a yellow button that goes to the form", async ({ page }) => {
   await open(page);
-  const cta = page.getByRole("link", { name: "Request a Free Inspection" });
+  const cta = page.getByRole("link", { name: "Request a Free Inspection", exact: true });
   await expect(cta).toHaveAttribute("href", "#project-form");
   await expect(cta).toHaveCSS("background-color", "rgb(255, 212, 0)");
   await cta.click();
@@ -271,4 +288,42 @@ test("the call bar shows on the first screen when it fits", async ({ page }) => 
   await page.setViewportSize({ width: 360, height: 395 });
   await open(page);
   await expect(page.locator('nav[aria-label="Call or start your project"]')).toBeInViewport({ ratio: 1 });
+
+});
+
+test("Meet Mike loads nothing until tapped, then plays clear of the call bar", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith(".mp4")) loaded.push(r.url()); });
+  await open(page);
+  const play = page.locator("[data-meet-mike]").getByRole("button", { name: /Play video/ });
+  await play.scrollIntoViewIfNeeded();
+  expect(loaded).toEqual([]);
+  await play.click();
+  const video = page.locator("[data-meet-mike] video");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.3);
+  await page.waitForTimeout(700);
+  const box = (await video.boundingBox())!;
+  const bar = page.locator('nav[aria-label="Call or start your project"]');
+  const barTop = (await bar.boundingBox())?.y ?? Infinity;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(barTop);
+});
+
+for (const path of ["/", "/siding", "/roof-repair", "/roofing-kirkwood-mo", "/blog/roof-replacement-cost-st-louis-mo"]) {
+  test(`${path}: choosing Illinois relabels the report as a Missouri example`, async ({ page }) => {
+    await page.goto(path);
+    const form = page.locator("[data-project-request]");
+    const card = page.locator("[data-report-card]");
+    await form.getByText("Illinois", { exact: true }).click();
+    await expect(card).toContainText("Example from roofing work in Missouri");
+    await expect(page.locator("body")).not.toContainText("Roof inspection example");
+    await form.getByText("Missouri", { exact: true }).click();
+    await expect(card).toContainText("Roof inspection example");
+  });
+}
+
+test("an Illinois town page labels the report as a Missouri example", async ({ page }) => {
+  await page.goto("/siding-gutters-waterloo-il");
+  await expect(page.locator("[data-report-card]")).toContainText("Example from roofing work in Missouri");
+  await expect(page.locator("[data-intake-proof]")).not.toContainText(/roof inspection/i);
 });

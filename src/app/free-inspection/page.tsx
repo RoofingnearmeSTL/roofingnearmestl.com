@@ -7,9 +7,12 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { BRAND_PROMISE, INSURANCE, INSURANCE_SHORT, PHONES } from "@/lib/business";
-import { visibleProjects, type Project, type ProjectPhoto } from "@/lib/projects";
+import { INSURANCE, INSURANCE_SHORT, PHONES } from "@/lib/business";
+import JobGallery from "@/components/job-gallery";
+import { JOB_GALLERIES, type GalleryKey } from "@/lib/job-galleries";
 import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, FORM_ID, TWO_WEEK_START_CONDITIONS, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT, yellowButton } from "@/lib/free-inspection";
+import IntakeProof, { ReportLink } from "@/components/intake-proof";
+import { IL_REPORT_LABEL, SAMPLE_REPORT } from "@/lib/site-media";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
 import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
@@ -28,21 +31,6 @@ const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 // Real Google reviews only. A roofing review from an Illinois job stays off this page (it serves Illinois visitors too).
 const shownReviews = reviews.filter((r) => !(r.work === "roofing" && r.town?.state === "IL")).slice(0, 2);
-// One real Missouri roof job as before, during and finished (Mike, Nov 30 2026). It is hidden once the visitor says the
-// property is in Illinois: they see the St. Louis Metro exterior job instead.
-const roofJob = visibleProjects().find((p) => p.slug === "missouri-roof-replacement" && p.state === "MO");
-type StoryItem = { label: string; photo: ProjectPhoto | null | undefined; text: string };
-const ROOF_STORY: StoryItem[] = roofJob ? [
-  { label: "Before", photo: roofJob.pairs[0]?.before, text: "The home as the job started. Hail and wind had damaged the old shingles." },
-  { label: "During", photo: roofJob.pairs[1]?.before, text: "With the old roof off, we can see the wood decking underneath." },
-  { label: "Finished", photo: roofJob.pairs[0]?.after, text: "New shingles, with a ridge cap and a vent along the peak." },
-] : [];
-const exteriorJob = visibleProjects().find((p) => p.slug === "st-louis-metro-siding-gutters-fascia" && p.state === "METRO");
-const EXTERIOR_STORY: StoryItem[] = exteriorJob ? [
-  { label: "Before", photo: exteriorJob.pairs[1]?.before, text: "The original beige vinyl siding." },
-  { label: "Finished", photo: exteriorJob.pairs[1]?.after, text: "Dark gray siding with black gutters and downspouts." },
-  { label: "Finished", photo: exteriorJob.extras?.[0], text: "Board & batten siding and black gutters on the front." },
-] : [];
 const average = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : null;
 
 const STEPS = [
@@ -73,21 +61,24 @@ function Section({ id, title, eyebrow, children }: { id?: string; title: string;
   );
 }
 
-/** Real photos of one job. Phones: one per row. Desktop: the first full width, the other two side by side. */
-function PhotoStory({ project, title, items }: { project: Project | undefined; title: string; items: StoryItem[] }) {
-  if (!project || items.length === 0 || items.some((item) => !item.photo)) return null;
+const whatToExpect = (
+  <div className="rounded-2xl border border-white/10 bg-zinc-900 p-5">
+    <p className="font-bold text-white">What to expect</p>
+    <ul className="mt-3 space-y-2 text-base leading-relaxed text-zinc-200">
+      <li>✓ A local team that answers your questions plainly</li>
+      <li>✓ Photos of what we find, so you see what we see</li>
+      <li>✓ A clear quote before anything is scheduled</li>
+    </ul>
+  </div>
+);
+
+const requestButton = <a href={`#${FORM_ID}`} className={`${yellowButton} px-4 text-sm`}>Request a free inspection</a>;
+
+function Gallery({ job, columns }: { job: GalleryKey; columns?: 2 | 3 }) {
   return (
-    <section aria-label={title} data-project={project.slug} data-roof-story={project.work === "roofing" ? "" : undefined}>
-      <h2 className="text-2xl font-extrabold">{title}</h2>
-      <p className="mt-1 text-sm text-zinc-300">{project.state === "METRO" ? "Our own job in the St. Louis Metro. We installed the siding, gutters, fascia and window wraps." : "Our own job, photographed as it happened."}</p>
-      <div className="mt-4 grid gap-5 lg:grid-cols-2">
-        {items.map(({ label, photo, text }, i) => photo && (
-          <figure key={photo.src} className={i === 0 ? "lg:col-span-2" : undefined}>
-            <Image src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} sizes={i === 0 ? "(min-width: 1024px) 36rem, 100vw" : "(min-width: 1024px) 18rem, 100vw"} className="aspect-[4/3] w-full rounded-xl object-cover" />
-            <figcaption className="mt-2 text-sm text-zinc-200"><b className="text-[#1CA3D8]">{label}.</b> {text}</figcaption>
-          </figure>
-        ))}
-      </div>
+    <section aria-label={JOB_GALLERIES[job].title} data-project={job}>
+      <h2 className="mb-3 text-2xl font-extrabold">{JOB_GALLERIES[job].title}</h2>
+      <JobGallery job={job} tone="dark" columns={columns} action={requestButton} />
     </section>
   );
 }
@@ -125,30 +116,31 @@ export default function FreeInspectionPage() {
                 <p className="mt-2 hidden text-base leading-relaxed text-zinc-200 sm:block">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
               </div>
 
-              {/* Right column on desktop. Phones: the form comes straight after the headline, then what to expect, then photos. */}
+              {/* Right column on desktop. Phones: the form comes straight after the headline. */}
               <div className="space-y-4 lg:row-span-2 lg:self-start">
                 <div id={FORM_ID} className="scroll-mt-4 rounded-2xl border border-white/15 bg-zinc-900 p-4 shadow-xl sm:p-6">
                   <h2 className="text-xl font-extrabold sm:text-2xl">Request a free inspection</h2>
                   <p className="mb-2 hidden text-sm sm:mt-1 sm:mb-4 sm:block sm:text-base text-zinc-300">Tell us about the property first, then how to reach you.</p>
+                  <ReportLink tone="dark" />
                   <ProjectRequest />
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-zinc-900 p-5">
-                  <p className="font-bold text-white">What to expect</p>
-                  <ul className="mt-3 space-y-2 text-sm text-zinc-200">
-                    <li>✓ A local team that answers your questions plainly</li>
-                    <li>✓ Photos of what we find, so you see what we see</li>
-                    <li>✓ A clear quote before anything is scheduled</li>
-                  </ul>
-                </div>
+                <div className="hidden lg:block">{whatToExpect}</div>
               </div>
 
+              {/* Desktop: beside the form. Phones: straight after it. The report is labelled as a roof inspection example. */}
               <div className="space-y-4 lg:self-start">
                 {AD_VIDEO && <AdVideo video={AD_VIDEO} />}
-                <ShowForState illinois={<PhotoStory project={exteriorJob} title="A real siding and gutter project" items={EXTERIOR_STORY} />}>
-                  <PhotoStory project={roofJob} title="A real Missouri roof replacement" items={ROOF_STORY} />
-                </ShowForState>
-                <p className="text-sm"><a href="/our-work" target="_blank" rel="noopener" className="font-bold text-[#1CA3D8] underline">See more of our work</a> <span className="text-zinc-400">(opens in a new tab)</span></p>
+                <IntakeProof tone="dark" />
+                <div className="lg:hidden">{whatToExpect}</div>
               </div>
+            </div>
+
+            {/* Every approved photo of both jobs. Illinois: the exterior gallery only. */}
+            <div className="mx-auto mt-8 max-w-6xl space-y-12 lg:mt-12">
+              <ShowForState illinois={<Gallery job="st-louis-metro-siding-gutters-fascia" />}>
+                <div className="space-y-12"><Gallery job="missouri-roof-replacement" /><Gallery job="st-louis-metro-siding-gutters-fascia" /></div>
+              </ShowForState>
+              <p className="text-sm"><a href="/our-work" target="_blank" rel="noopener" className="font-bold text-[#1CA3D8] underline">See more of our work</a> <span className="text-zinc-400">(opens in a new tab)</span></p>
             </div>
           </section>
 
@@ -158,11 +150,11 @@ export default function FreeInspectionPage() {
                 <li key={step.title} className="rounded-2xl border border-white/10 bg-zinc-900 p-5">
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1CA3D8] font-black text-black">{i + 1}</span>
                   <p className="mt-3 font-extrabold">{step.title}</p>
-                  <p className="mt-1 text-sm text-zinc-300">{step.text}</p>
+                  <p className="mt-1 text-base leading-relaxed text-zinc-300">{step.text}</p>
+                  {i === 1 && <p className="mt-2 text-base"><a href={SAMPLE_REPORT} target="_blank" rel="noopener" className="font-bold text-[#1CA3D8] underline">View the sample roof report</a><span className="block text-sm"><ShowForState illinois={IL_REPORT_LABEL}>Roof inspection example</ShowForState></span></p>}
                 </li>
               ))}
             </ol>
-            <p className="mt-5 font-bold text-white">{BRAND_PROMISE}</p>
           </Section>
 
           <Section id="trust" eyebrow="Why homeowners choose us" title="Straight answers, backed up">

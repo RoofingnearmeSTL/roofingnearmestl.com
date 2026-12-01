@@ -10,12 +10,14 @@ import ReviewsSection from "@/components/reviews-section";
 import HomeProjects from "@/components/home-projects";
 import ServiceAreaDirectory from "@/components/service-area-directory";
 import CostFallback from "@/components/cost-fallback";
-import { EstimatePrompt, ProjectRequest } from "@/components/project-request";
+import { EstimatePrompt, ProjectPageProvider, ProjectRequest } from "@/components/project-request";
+import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import { INSURANCE_SHORT } from "@/lib/business";
 
 export default function Home() {
   // Server page: only the project request form (with the form-first rough estimate) runs in the browser.
   return (
+    <ProjectPageProvider>
     <div className="min-h-screen bg-white text-zinc-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd({ "@context": "https://schema.org", "@graph": [websiteSchema, businessSchema, faqSchema(homeFaqs)] })} />
       <EmergencyBar />
@@ -49,10 +51,12 @@ export default function Home() {
           <h2 className="text-black font-bold text-2xl leading-tight">Get Your Free Honest Evaluation in 30 Seconds</h2>
           <p className="text-zinc-600 text-sm mt-2 mb-6"><span className="text-brand-ink font-bold">★★★★★ 5.0 Google Reviews</span> - Why Your Neighbors Chose Us</p>
           
+          <div className="-mt-4 mb-4"><ReportLink /></div>
           <ProjectRequest tone="light" footer={<p className="text-xs text-zinc-500 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
+          <div className="mb-6"><IntakeProof /></div>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
             <div className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">5.0★</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide"><a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="underline">Google Rating</a></div></div>
@@ -125,5 +129,6 @@ export default function Home() {
 
       <BrandFooter />
     </div>
+    </ProjectPageProvider>
   );
 }
