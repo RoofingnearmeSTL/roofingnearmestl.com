@@ -98,11 +98,11 @@ const THEMES = {
     details: "border-zinc-700 text-white",
   },
   light: {
-    label: "block text-sm font-bold text-black",
+    label: "block text-base leading-snug font-bold text-black",
     input: "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-black placeholder:text-zinc-500 shadow-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20",
     invalid: " border-red-600 ring-2 ring-red-600/20",
     error: "mt-1 text-sm font-semibold text-red-700",
-    hint: "mt-1 text-xs text-zinc-600",
+    hint: "mt-1 text-sm leading-snug text-zinc-600",
     star: "text-red-600",
     text: "text-black",
     muted: "text-zinc-600",
@@ -366,13 +366,13 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
 
   return (
     <form ref={formRef} noValidate={hydrated} onSubmit={onSubmit} className={tone === "dark" ? "space-y-3 sm:space-y-4" : "space-y-4"} data-project-request="">
-      <p className={`${tone === "dark" ? "text-sm" : "text-xs"} ${t.muted}`}>Fields marked {star} are required.</p>
+      <p className={`text-sm ${t.muted}`}>Fields marked {star} are required.</p>
 
       <fieldset {...aria("state")}>
         <legend className={t.label}>Where is the property? {star}</legend>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {(["MO", "IL"] as const).map((s) => (
-            <label key={s} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold ${state === s ? t.tileOn : t.tileOff}`}>
+            <label key={s} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-base leading-snug font-bold ${state === s ? t.tileOn : t.tileOff}`}>
               <input type="radio" name="property_state" value={s} required checked={state === s} onChange={() => chooseState(s)} className={`h-5 w-5 ${t.accent}`} />
               {s === "MO" ? "Missouri" : "Illinois"}
             </label>
@@ -415,13 +415,13 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       )}
 
       {roofing && state === "MO" && !ilRoofing && (
-        <label className={`flex items-center gap-2 rounded-xl border border-red-400/60 px-3 py-3 text-sm font-bold ${t.text}`}>
+        <label className={`flex items-center gap-2 rounded-xl border border-red-400/60 px-3 py-3 text-base leading-snug font-bold ${t.text}`}>
           <input name="emergency" type="checkbox" className="h-5 w-5 accent-[#FFD400]" />
           Active leak? Need an emergency tarp now (Missouri)
         </label>
       )}
       {service && !roofing && (
-        <label className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold ${t.box} ${t.text}`}>
+        <label className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-base leading-snug font-bold ${t.box} ${t.text}`}>
           <input name="urgent" type="checkbox" className="h-5 w-5 accent-[#FFD400]" />
           Storm damage to siding, gutters or trim? Call me back fast
         </label>
@@ -441,7 +441,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
                 onChange={(e) => { setSize(e.target.value); setErrors((p) => ({ ...p, size: undefined })); }} className={`mt-1 w-full ${t.accent}`} />
             </div>
             <p className={t.hint}>1 square = 100 sq ft of roof surface. Roof area is not your home&apos;s floor area: slopes and overhangs usually make the roof larger than the floor plan. Entering your address does not measure your roof.</p>
-            <label className={`mt-2 flex items-center gap-2 text-sm font-bold ${t.text}`}>
+            <label className={`mt-2 flex items-center gap-2 text-base leading-snug font-bold ${t.text}`}>
               <input type="checkbox" checked={sizeUnknown} onChange={(e) => { setSizeUnknown(e.target.checked); setErrors((p) => ({ ...p, size: undefined, pitch: undefined, material: undefined })); }} className={`h-5 w-5 ${t.accent}`} />
               I don&apos;t know my roof size
             </label>
@@ -507,7 +507,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       <button type="submit" disabled={sending} className={`${t.submit} w-full py-4 text-base`}>
         {sending ? "Sending your request..." : submitLabel}
       </button>
-      <p className={`text-center ${tone === "dark" ? "text-sm leading-relaxed" : "text-xs"} ${t.muted}`}>We use your details only to respond to this request. We call during business hours as soon as your request comes in. <Link href="/privacy" className="underline">Privacy Policy</Link></p>
+      <p className={`text-center text-sm leading-relaxed ${t.muted}`}>We use your details only to respond to this request. We call during business hours as soon as your request comes in. <Link href="/privacy" className="underline">Privacy Policy</Link></p>
       {footer}
     </form>
   );
@@ -621,16 +621,16 @@ function EstimateBlock({ t, stored, initialEstimate }: { t: Theme; stored: Store
       <details className={`rounded-2xl border p-4 ${t.details}`}>
         <summary className="cursor-pointer font-bold">Adjust your estimate</summary>
         <div className="mt-3 space-y-3">
-          <label className="block text-sm font-bold">Roof size: {size} squares
+          <label className="block text-base leading-snug font-bold">Roof size: {size} squares
             <input type="range" min={SQ_MIN} max={SQ_MAX} step={1} value={size} onChange={(e) => setSize(Number(e.target.value))} className={`mt-2 w-full ${t.accent}`} aria-valuetext={`${size} squares`} />
           </label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-bold">Material
+            <label className="block text-base leading-snug font-bold">Material
               <select value={material} onChange={(e) => setMaterial(e.target.value as ShingleKey)} className={t.input}>
                 {SHINGLE_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
               </select>
             </label>
-            <label className="block text-sm font-bold">Roof pitch
+            <label className="block text-base leading-snug font-bold">Roof pitch
               <select value={pitch} onChange={(e) => setPitch(e.target.value as PitchKey)} className={t.input}>
                 {(Object.keys(PITCHES) as PitchKey[]).map((key) => <option key={key} value={key}>{PITCHES[key].label}</option>)}
               </select>
@@ -683,9 +683,9 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
       <Heading className="text-xl font-bold">Rough Roof Replacement Estimate</Heading>
       <p className="mt-1 text-sm text-zinc-600">Missouri roof replacement. Pick your roof size, material and pitch.</p>
       <div className="mt-4">
-        <label htmlFor={`${uid}-size`} className="flex items-baseline justify-between gap-3 text-sm font-bold">
+        <label htmlFor={`${uid}-size`} className="flex items-baseline justify-between gap-3 text-base leading-snug font-bold">
           <span>Roof size in squares</span>
-          {size && !unknown && <span className="text-xs font-semibold text-zinc-500">≈ {(Number(size) * 100 || 0).toLocaleString("en-US")} sq ft of roof</span>}
+          {size && !unknown && <span className="text-sm font-semibold text-zinc-600">≈ {(Number(size) * 100 || 0).toLocaleString("en-US")} sq ft of roof</span>}
         </label>
         <div className="mt-1 flex items-center gap-3">
           <input id={`${uid}-size`} type="number" inputMode="numeric" min={SQ_MIN} max={SQ_MAX} step={1} placeholder="e.g. 18" value={size} disabled={unknown}
@@ -693,20 +693,20 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
           <input type="range" aria-label="Roof size slider" min={SQ_MIN} max={SQ_MAX} step={1} value={size ? Number(size) || SQ_MIN : SQ_MIN} disabled={unknown}
             onChange={(e) => change({ size: e.target.value })} className="w-full accent-brand" />
         </div>
-        <p className="mt-1 text-xs text-zinc-500">1 square = 100 sq ft of roof surface (not your home&apos;s floor area). Range {SQ_MIN}-{SQ_MAX}.</p>
-        <label className="mt-2 flex items-center gap-2 text-sm font-bold">
+        <p className="mt-1 text-sm leading-snug text-zinc-600">1 square = 100 sq ft of roof surface (not your home&apos;s floor area). Range {SQ_MIN}-{SQ_MAX}.</p>
+        <label className="mt-2 flex items-center gap-2 text-base leading-snug font-bold">
           <input type="checkbox" checked={unknown} onChange={(e) => change({ unknown: e.target.checked })} className="h-5 w-5 accent-brand" />
           I don&apos;t know my roof size
         </label>
       </div>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="text-sm font-bold">Material
+        <label className="text-base leading-snug font-bold">Material
           <select value={material} onChange={(e) => change({ material: e.target.value as ShingleKey | "" })} className={select}>
             <option value="">Choose a material</option>
             {SHINGLE_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select>
         </label>
-        <label className="text-sm font-bold">Roof pitch
+        <label className="text-base leading-snug font-bold">Roof pitch
           <select value={pitch} disabled={custom} onChange={(e) => change({ pitch: e.target.value as PitchKey | "" })} className={select + " disabled:bg-zinc-200"}>
             <option value="">Choose a pitch</option>
             {(Object.keys(PITCHES) as PitchKey[]).map((key) => <option key={key} value={key}>{PITCHES[key].label}</option>)}
@@ -717,7 +717,7 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
         <p className="text-sm font-bold">{custom ? "Clay, metal and slate are custom quotes: we price them after looking at your roof." : unknown ? "No problem: we measure your roof and quote it properly. Send the request form to get started." : "Your price shows after you send the request form. It's saved, then shown here and emailed to you."}</p>
         <button type="button" onClick={goToForm} className="mt-3 rounded-full bg-brand-ink px-6 py-3 font-bold text-white shadow-md shadow-brand/20 hover:bg-brand-ink-dark">Continue to the Request Form</button>
       </div>
-      <p className="mt-2 text-xs text-zinc-500">Rough estimate only. Your free inspection sets the final price. {IL_COMING_SOON}.</p>
+      <p className="mt-2 text-sm leading-snug text-zinc-600">Rough estimate only. Your free inspection sets the final price. {IL_COMING_SOON}.</p>
     </div>
   );
 }
