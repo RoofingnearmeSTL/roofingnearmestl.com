@@ -53,10 +53,10 @@ async function callTool(name: unknown, args: unknown, ctx: Ctx): Promise<ToolRes
   const tool = typeof name === 'string' ? TOOLS.get(name) : undefined
   if (!tool) return { __unknownTool: true }
   const client = ctx.getClient()
-  if (!client) return textResult({ error: 'not_set_up', reason: 'supabase', hint: MIGRATION_HINT }, true)
+  if (!client && tool.needsDb !== false) return textResult({ error: 'not_set_up', reason: 'supabase', hint: MIGRATION_HINT }, true)
   const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
   try {
-    return textResult(await tool.run(client, a))
+    return textResult(await tool.run(client as SupabaseClient, a))
   } catch (e) {
     if (e instanceof MissingTableError) return textResult({ error: 'tables_not_set_up', hint: MIGRATION_HINT }, true)
     if (e instanceof StoreError) return textResult({ error: 'query_failed', code: e.code }, true)

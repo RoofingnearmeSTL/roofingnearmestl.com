@@ -76,14 +76,14 @@ test('initialize returns protocol 2024-11-05, serverInfo and tools capability', 
   assert.deepEqual(r.data.result.capabilities, { tools: {} })
 })
 
-test('tools/list returns all eight read-only tools with schemas', async () => {
+test('tools/list returns all ten read-only tools with schemas', async () => {
   const { call } = load()
   const r = await call(req({ jsonrpc: '2.0', id: 2, method: 'tools/list' }))
   assert.equal(r.status, 200)
   const names = r.data.result.tools.map((t) => t.name)
   assert.deepEqual(
     [...names].sort(),
-    ['brain_note', 'brain_recent', 'brain_search', 'business_snapshot', 'competitor_intel', 'leads_recent', 'metrics', 'recommendations_list'],
+    ['ad_metrics_summary', 'brain_note', 'brain_recent', 'brain_search', 'business_snapshot', 'competitor_analyze', 'competitor_intel', 'leads_recent', 'metrics', 'recommendations_list'],
   )
   for (const t of r.data.result.tools) {
     assert.equal(typeof t.description, 'string')
@@ -191,4 +191,142 @@ test('GET is 405 with an Allow header', async () => {
   const r = mod.GET()
   assert.equal(r.status, 405)
   assert.equal(r.headers.Allow, 'POST')
+})
+
+const callTool = (name, args, id = 50) => req({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } })
+const payloadOf = (r) => JSON.parse(r.data.result.content[0].text)
+
+function withFetch(impl, fn) {
+  const orig = globalThis.fetch
+  globalThis.fetch = impl
+  return Promise.resolve(fn()).finally(() => { globalThis.fetch = orig })
+}
+
+const SAMPLE_HTML = `<!doctype html><html><head><title>Acme Roofing &amp; Siding</title>
+<meta name="description" content="Free estimates in St. Louis">
+<script type="application/ld+json">{"@type":"RoofingContractor"}</script></head>
+<body><h1>St. Louis Roofers</h1><h2>Financing available</h2><h2>Our work</h2>
+<p>Call 314-555-1234 for a free estimate</p><p>Just a normal paragraph about nothing.</p>
+<a href="/about">About</a><a href="https://acme.test/contact">Contact</a><a href="https://other.example/x">Other</a><a href="tel:3145551234">Call</a></body></html>`
+
+function htmlResponse(html, init = {}) {
+  return new Response(html, { status: 200, headers: { 'content-type': 'text/html' }, ...init })
+}
+
+test('competitor_analyze extracts structure from one page and needs no database', async () => {
+  const calls = []
+  await withFetch(async (url, opts) => { calls.push([url, opts]); return htmlResponse(SAMPLE_HTML) }, async () => {
+    const { call } = load({ client: null })
+    const p = payloadOf(await call(callTool('competitor_analyze', { url: 'https://acme.test/' })))
+    assert.equal(p.ok, true)
+    assert.equal(p.final_url, 'https://acme.test/')
+    assert.equal(p.title, 'Acme Roofing & Siding')
+    assert.equal(p.meta_description, 'Free estimates in St. Louis')
+    assert.deepEqual(p.h1, ['St. Louis Roofers'])
+    assert.deepEqual(p.h2, ['Financing available', 'Our work'])
+    assert.equal(p.has_schema_jsonld, true)
+    assert.deepEqual(p.links, { internal: 2, external: 1 })
+    assert.ok(p.offer_lines.some((l) => /314-555-1234/.test(l)))
+    assert.ok(p.offer_lines.some((l) => /Financing/i.test(l)))
+    assert.ok(!p.offer_lines.some((l) => /normal paragraph/.test(l)))
+    assert.ok(p.word_count > 10)
+  })
+  assert.equal(calls.length, 1)
+  assert.match(calls[0][1].headers['user-agent'], /Mozilla\/5\.0/)
+  assert.ok(calls[0][1].signal)
+})
+
+test('competitor_analyze follows a redirect and reports the final URL', async () => {
+  let n = 0
+  await withFetch(async () => (n++ === 0 ? new Response(null, { status: 301, headers: { location: 'https://acme.test/home' } }) : htmlResponse(SAMPLE_HTML)), async () => {
+    const { call } = load({ client: null })
+    const p = payloadOf(await call(callTool('competitor_analyze', { url: 'http://acme.test' })))
+    assert.equal(p.ok, true)
+    assert.equal(p.final_url, 'https://acme.test/home')
+  })
+})
+
+test('competitor_analyze rejects non-http, private hosts and bad input without fetching', async () => {
+  let fetched = 0
+  await withFetch(async () => { fetched++; return htmlResponse('') }, async () => {
+    const { call } = load({ client: null })
+    for (const url of ['file:///etc/passwd', 'ftp://x.test/', 'http://localhost:3000/', 'http://127.0.0.1/', 'http://169.254.169.254/latest', 'http://192.168.1.5/', 'not a url', '']) {
+      const p = payloadOf(await call(callTool('competitor_analyze', { url })))
+      assert.equal(p.ok, false, url)
+      assert.match(p.error, /invalid_url/)
+    }
+  })
+  assert.equal(fetched, 0)
+})
+
+test('competitor_analyze returns {ok:false,error} on fetch failure, HTTP error and blocked redirect', async () => {
+  const { call } = load({ client: null })
+  await withFetch(async () => { throw new Error('boom') }, async () => {
+    const p = payloadOf(await call(callTool('competitor_analyze', { url: 'https://acme.test/' })))
+    assert.deepEqual(p, { ok: false, error: 'fetch_failed' })
+  })
+  await withFetch(async () => new Response('nope', { status: 404 }), async () => {
+    const p = payloadOf(await call(callTool('competitor_analyze', { url: 'https://acme.test/' })))
+    assert.equal(p.ok, false)
+    assert.equal(p.error, 'http_404')
+  })
+  await withFetch(async () => new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/admin' } }), async () => {
+    const p = payloadOf(await call(callTool('competitor_analyze', { url: 'https://acme.test/' })))
+    assert.deepEqual(p, { ok: false, error: 'redirect_blocked' })
+  })
+})
+
+test('competitor_analyze caps the response body at 2MB', async () => {
+  const big = '<html><head><title>Big</title></head><body>' + 'word '.repeat(600_000) + '</body></html>'
+  await withFetch(async () => htmlResponse(big), async () => {
+    const { call } = load({ client: null })
+    const p = payloadOf(await call(callTool('competitor_analyze', { url: 'https://acme.test/' })))
+    assert.equal(p.ok, true)
+    assert.equal(p.truncated, true)
+    assert.ok(p.word_count < 600_000)
+  })
+})
+
+test('ad_metrics_summary totals today and the last 7 days per source+metric (read-only, allow-listed columns)', async () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const { client, seen } = mockClient((ops) => {
+    if (ops.table === 'metrics_daily') {
+      return { error: null, data: [
+        { metric_date: today, source: 'google_ads', metric: 'clicks', value: 12 },
+        { metric_date: yesterday, source: 'google_ads', metric: 'clicks', value: 30 },
+        { metric_date: today, source: 'google_ads', metric: 'cost_usd', value: '40.5' },
+        { metric_date: yesterday, source: 'calls', metric: 'calls_answered', value: 3 },
+      ] }
+    }
+    return { data: [], error: null }
+  })
+  const { call } = load({ client })
+  const p = payloadOf(await call(callTool('ad_metrics_summary', {})))
+  assert.equal(p.today, today)
+  assert.deepEqual(p.summary, [
+    { source: 'calls', metric: 'calls_answered', today: 0, last_7_days: 3 },
+    { source: 'google_ads', metric: 'clicks', today: 12, last_7_days: 42 },
+    { source: 'google_ads', metric: 'cost_usd', today: 40.5, last_7_days: 40.5 },
+  ])
+  const op = seen.find((o) => o.table === 'metrics_daily')
+  assert.ok(!op.select.includes('*'))
+  assert.equal(op.filters.find((f) => f[0] === 'gte')[1], 'metric_date')
+  assert.ok(!op.filters.some((f) => f[0] === 'eq'))
+})
+
+test('ad_metrics_summary filters by a valid source and ignores an invalid one', async () => {
+  const { client, seen } = mockClient(() => ({ data: [], error: null }))
+  const { call } = load({ client })
+  const p = payloadOf(await call(callTool('ad_metrics_summary', { source: 'meta_ads' })))
+  assert.equal(p.source, 'meta_ads')
+  assert.deepEqual(seen.at(-1).filters.find((f) => f[0] === 'eq'), ['eq', 'source', 'meta_ads'])
+  await call(callTool('ad_metrics_summary', { source: 'x; drop table' }))
+  assert.ok(!seen.at(-1).filters.some((f) => f[0] === 'eq'))
+})
+
+test('ad_metrics_summary reports a missing table as a tool result', async () => {
+  const { client } = mockClient(() => ({ data: null, error: { code: 'PGRST205' } }))
+  const { call } = load({ client })
+  assert.equal(payloadOf(await call(callTool('ad_metrics_summary', {}))).error, 'tables_not_set_up')
 })
