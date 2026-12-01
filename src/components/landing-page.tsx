@@ -91,7 +91,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
             <p className="text-zinc-600 text-sm mt-2 mb-6">During business hours, we call as soon as we receive your request{roofing ? " with your free photo-documented options" : ""}.</p>
             <div className="-mt-4 mb-4"><ReportLink variant={model.scope === "il-exterior" ? "illinois" : "standard"} /></div>
             {/* Illinois pages start on Illinois (exterior only); Missouri roofing and city pages start on Missouri. */}
-            <ProjectRequest tone="light" defaultState={model.scope === "il-exterior" ? "IL" : roofing ? "MO" : ""} defaultService={model.defaultService} defaultCity={model.city} footer={<p className="text-xs text-zinc-500 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
+            <ProjectRequest tone="light" defaultState={model.scope === "il-exterior" ? "IL" : roofing ? "MO" : ""} defaultService={model.defaultService} defaultCity={model.city} footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
           </div>
 
           <div className="space-y-6 lg:col-start-1 lg:row-start-2">

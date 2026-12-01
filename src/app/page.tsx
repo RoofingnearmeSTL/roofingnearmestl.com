@@ -52,7 +52,7 @@ export default function Home() {
           <p className="text-zinc-600 text-sm mt-2 mb-6"><span className="text-brand-ink font-bold">★★★★★ 5.0 Google Reviews</span> - Why Your Neighbors Chose Us</p>
           
           <div className="-mt-4 mb-4"><ReportLink /></div>
-          <ProjectRequest tone="light" footer={<p className="text-xs text-zinc-500 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
+          <ProjectRequest tone="light" footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">

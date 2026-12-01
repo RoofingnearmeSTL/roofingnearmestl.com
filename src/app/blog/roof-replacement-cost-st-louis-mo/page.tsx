@@ -98,7 +98,7 @@ export default function RoofCostGuide() {
           <h2 className="text-2xl font-bold text-black">Get your rough estimate: free photo-documented inspection</h2>
           <p className="mt-2 mb-6 text-sm text-zinc-600">Missouri roofing. During business hours, we call as soon as your request comes in.</p>
           <div className="-mt-4 mb-4"><ReportLink /></div>
-          <ProjectRequest tone="light" defaultState="MO" defaultService="Roof Replacement" footer={<p className="text-xs text-zinc-500 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
+          <ProjectRequest tone="light" defaultState="MO" defaultService="Roof Replacement" footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
         </div>
           <IntakeProof />
         </div>

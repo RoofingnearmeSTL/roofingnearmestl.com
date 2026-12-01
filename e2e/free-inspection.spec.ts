@@ -327,3 +327,19 @@ test("an Illinois town page labels the report as a Missouri example", async ({ p
   await expect(page.locator("[data-report-card]")).toContainText("Example from roofing work in Missouri");
   await expect(page.locator("[data-intake-proof]")).not.toContainText(/roof inspection/i);
 });
+
+for (const path of ["/", "/free-inspection", "/siding", "/roof-replacement", "/roofing-kirkwood-mo", "/siding-gutters-waterloo-il", "/blog/roof-replacement-cost-st-louis-mo"]) {
+  test(`${path}: form labels are at least 16px and helper text at least 14px`, async ({ page }) => {
+    await page.goto(path);
+    const form = page.locator("[data-project-request]");
+    for (const [state, service] of [["Illinois", "Siding"], ["Missouri", "Roof Replacement"]]) {
+      await form.getByText(state, { exact: true }).click();
+      await form.getByLabel("Service needed").selectOption(service);
+      const small = await form.evaluate((f) => [...f.querySelectorAll("label, legend, p")].filter((e) => (e as HTMLElement).offsetParent && e.textContent!.trim()).map((e) => [e.tagName, parseFloat(getComputedStyle(e).fontSize), e.textContent!.trim().slice(0, 30)] as const).filter(([tag, px]) => px < (tag === "P" ? 14 : 16)));
+      expect(small, state).toEqual([]);
+      const out = await form.evaluate((f) => [...f.querySelectorAll("label, legend, p, select, input")].filter((e) => (e as HTMLElement).offsetParent && e.getBoundingClientRect().right > f.getBoundingClientRect().right + 1).length);
+      expect(out, "past the form edge").toBe(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+}
