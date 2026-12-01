@@ -5,29 +5,29 @@
 // Missouri roof replacement only. Illinois roofing gets no estimate until the Illinois roofing license.
 import { PITCHES, SHINGLE_OPTIONS, SQ_MAX, SQ_MIN, estimate, isCustom, type PitchKey, type ShingleKey } from "./pricing";
 
-/** The one service that can get an instant rough estimate. */
+/** The one service that can get an instant preliminary estimate. */
 export const ESTIMATE_SERVICE = "Roof Replacement";
 
-export const ROUGH_ESTIMATE_HEADLINE = "Your Rough Roof Replacement Estimate";
+export const ROUGH_ESTIMATE_HEADLINE = "Your Preliminary Roof Replacement Estimate";
 
 /** Shown beside every estimate on screen and in every estimate email (wording from Mike's brief). */
 export const ROUGH_ESTIMATE_NOTICE =
-  "This is a rough planning estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.";
+  "This is a preliminary estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.";
 
 /**
  * Written roof-price wording for pages, FAQs and llms.txt (Mike, Nov 15 2026): no dollar figures anywhere on the site;
- * a rough number only after a saved request. Same words everywhere so pages never disagree.
+ * a preliminary number only after a saved request. Same words everywhere so pages never disagree.
  */
 export const ROOF_PRICE_HOW =
   "Roof replacement prices are whole-roof totals based on your roof size, material and pitch: low pitch lands at the low end of our range, medium in the middle and steep at the high end. 3-tab costs less than 30-year architectural; premium, clay, metal and slate are custom quotes.";
 export const ROOF_PRICE_GET =
-  "To see a rough estimate for your roof, fill out the request form with your roof size, material and pitch: your estimate shows as soon as your request is saved, and we email you a copy. Your free inspection sets the final price.";
+  "To see a preliminary estimate, enter your roof size, material and pitch and submit the form: it shows on the page right away, and we email you a copy. Your free inspection sets the final price.";
 
 /** Shown before sending, only for an eligible Missouri roof replacement request. */
-export const ESTIMATE_OFFER_TEXT = "Submit your request to view a rough roof replacement estimate and receive a copy by email.";
+export const ESTIMATE_OFFER_TEXT = "Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.";
 
 export const SUCCESS_MESSAGES = {
-  estimate: "Your project request is received. Here's your rough estimate.",
+  estimate: "Your project request is received. Here's your preliminary estimate.",
   needsDetails: "Your project request is received. We'll contact you to arrange the next step and confirm the details needed for your quote.",
   exterior: "Your project request is received. We'll contact you to discuss the details and arrange the next step.",
 } as const;

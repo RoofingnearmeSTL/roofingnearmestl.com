@@ -38,13 +38,13 @@ export default function Home() {
         <HeroBackground />
         <div className="max-w-7xl mx-auto px-6 py-12 lg:py-16 grid lg:grid-cols-2 gap-10 items-start">
         <div className="lg:col-start-1 lg:row-start-1">
-          <div className="inline-flex bg-brand-light text-black border border-brand/20 px-4 py-1.5 rounded-full text-sm font-bold mb-4">✓ RoofingnearmeSTL · St. Louis Metro Area · Roofing in Missouri · Exteriors in MO &amp; IL</div>
+          <div className="inline-flex bg-brand-light text-black border border-brand/20 px-4 py-1.5 rounded-full text-sm font-bold mb-4">✓ RoofingnearmeSTL · St. Louis Metro Area</div>
           <h1 className="text-white tracking-tight leading-[1.1]">
             <span className="font-extrabold text-4xl sm:text-5xl">Don&apos;t Replace Yet!</span><br/>
             <span className="font-bold text-2xl sm:text-3xl">Get a Free Photo-Documented</span><br/>
             <span className="font-bold text-2xl sm:text-3xl">Roof Report.</span>
           </h1>
-          <p className="text-zinc-200 text-lg leading-relaxed mt-5">{"RoofingnearmeSTL is a local crew based in Waterloo, IL: roofing in the St. Louis area of Missouri, and siding, gutters, soffit and fascia on both sides of the river. During business hours, we call as soon as we receive your request — with the right information to help you take the next step. Fill out what's needed below and we look forward to talking soon and sharing your free photo-documented options."}</p>
+          <p className="text-zinc-200 text-lg leading-relaxed mt-5">{"RoofingnearmeSTL is a local crew based in Waterloo, IL. During business hours, we call as soon as we receive your request — with the right information to help you take the next step. Fill out what's needed below and we look forward to talking soon and sharing your free photo-documented options."}</p>
         </div>
 
         <div id="estimate" className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-light border-2 border-brand/30 rounded-2xl p-7 shadow-xl scroll-mt-40">

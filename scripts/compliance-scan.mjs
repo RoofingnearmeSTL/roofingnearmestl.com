@@ -28,11 +28,14 @@ const route = (p) => "/" + path.relative(dir, p).replace(/\\/g, "/").replace(/\.
 const text = (h) => h.replace(/<!-- -->/g, "").replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ")
   .replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " ");
 
-const allowed = /RoofingnearmeSTL|roofing coming soon after il license|roofing in illinois|do you do roofing in|roofing is (available|missouri only)[^.]*|roofing pricing shown for missouri only|roofing in missouri/gi;
+const allowed = /RoofingnearmeSTL|roofing in illinois|do you do roofing in|roofing is (available|missouri only)[^.]*|roofing pricing shown for missouri only|roofing in missouri/gi;
 const banned = /\broof(er|ers|ing company|ing contractor|ing services?| repair| replacement| inspection| leak|s? (repaired|replaced|inspected))|\b(re-?roof|tarp|tarping|shingles?)\b|replace (your|the) roof|new roof|free photo-documented (roof )?report/i;
 const neverClaim = /workers'? ?comp|\$2M Liability|GAF Certified|Owens Corning Preferred|BBB A\+|500\+ roofs/i;
 const perSquare = /\$[\d,]+\s*\/\s*SQ\b|per square(?! f)|Premium from/i;
 const writtenPrice = /\$\d[\d,]*\s*(-|–|to)\s*\$\d/i;
+
+// No license promises or "coming soon" roofing wording anywhere (Mike, Dec 1 2026): Illinois roofing is added only when he confirms it.
+const licensePromise = /roofing (is )?coming soon|license, which we expect|expect(ed)? (our |the )?(il|illinois) (roofing )?license|january 27/i;
 
 const errors = [];
 let pages = 0, ilPages = 0;
@@ -45,6 +48,8 @@ for (const f of files) {
   const all = text(h);
   const claim = all.match(neverClaim);
   if (claim) errors.push(`${r}: claim we may not make -> "${claim[0]}"`);
+  const promise = all.match(licensePromise);
+  if (promise) errors.push(`${r}: license promise or coming-soon roofing wording -> "${promise[0]}"`);
   const price = all.match(perSquare);
   if (price) errors.push(`${r}: per-square price shown -> "${price[0]}"`);
   // No written roof prices on pages (Mike, Nov 15 2026): a price range like "$5,400-$9,000" means one slipped back in.

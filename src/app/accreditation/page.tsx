@@ -3,7 +3,7 @@ import Link from "next/link";
 import ContentShell, { crumbSchema } from "@/components/content-shell";
 import { GOOGLE_BUSINESS_URL, SITE_URL, businessSchema, certifications } from "@/lib/site-pages";
 import { INSURANCE, LEGAL_NAME, PHONES } from "@/lib/business";
-import { IL_COMING_SOON, usd } from "@/lib/pricing";
+import { usd } from "@/lib/pricing";
 
 const title = "Insurance, Certifications & Licensing | RoofingnearmeSTL";
 const description = "RoofingnearmeSTL: $1M/$2M general liability insurance, BEI-certified inspector, 10-yr workmanship warranty. Roofing in MO; siding & gutters in MO and IL.";
@@ -79,7 +79,7 @@ export default function Accreditation() {
         <h2 className="text-2xl font-extrabold text-black">Where we work</h2>
         <ul className="mt-3 list-disc space-y-1 pl-6 text-zinc-700">
           <li><b>Missouri:</b> roofing (repair, replacement, storm damage, 24/7 emergency tarping), siding, gutters and downspouts, soffit and fascia.</li>
-          <li><b>Illinois:</b> siding, gutters and downspouts, soffit and fascia. {IL_COMING_SOON}.</li>
+          <li><b>Illinois:</b> siding, gutters and downspouts, soffit and fascia.</li>
         </ul>
       </section>
 

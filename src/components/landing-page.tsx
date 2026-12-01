@@ -54,7 +54,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
     <ProjectPageProvider>
     <div className="min-h-screen bg-white text-zinc-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(model.schema)} />
-      <EmergencyBar />
+      <EmergencyBar illinois={model.scope === "il-exterior"} />
       <BrandHeader />
 
       <div className="bg-[#f9fafb] border-b border-zinc-200 py-2">

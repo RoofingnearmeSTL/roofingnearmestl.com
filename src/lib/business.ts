@@ -65,3 +65,6 @@ export const INSURANCE_SENTENCE = "Fully insured with general liability coverage
  */
 export const BRAND_ORIGIN = "Born & raised in St. Louis.";
 export const BRAND_PROMISE = `${BRAND_ORIGIN} Straightforward answers, great communication, no waiting, no runarounds.`;
+
+/** The one service-area line, near the form on pages that serve both states (Mike, Dec 1 2026). */
+export const SERVICE_AREA_LINE = "Roofing in Missouri. Siding, gutters, soffit, fascia, and window wraps in Missouri and Illinois.";

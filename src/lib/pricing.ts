@@ -83,4 +83,3 @@ export const TABLE_SQUARES = [10, 12, 15, 18, 20, 24, 28, 32, 36, 40];
 
 // Shown wherever an Illinois property is selected or an Illinois page would mention roofing.
 export const IL_ROOFING_NOTE = "Roofing pricing shown for Missouri only - Illinois exterior pricing: Siding & Gutters - Roofing coming soon after IL license - Call for IL exterior quote";
-export const IL_COMING_SOON = "Roofing coming soon after IL license";

@@ -1,6 +1,5 @@
 // Q&A library (/questions/<slug>) written for Google AI Overviews and answer engines:
 // the direct answer comes first, in 40-60 words, then the detail. Roofing answers are Missouri-only.
-import { IL_COMING_SOON } from "./pricing";
 
 export type Question = {
   slug: string;
@@ -26,7 +25,7 @@ export const questions: Question[] = [
       { heading: "What homeowners policies usually cover", body: "Most policies cover sudden, accidental damage and exclude wear and tear. Coverage varies, so your policy wording decides:", bullets: ["Usually covered: hail damage, wind damage, a tree or limb falling on the roof", "Usually not covered: old age, granule loss from wear, poor maintenance, slow leaks that were ignored", "Sometimes limited: older roofs, cosmetic hail damage, or roofs with a separate wind/hail deductible"] },
       { heading: "Replacement cost vs actual cash value", body: "A replacement cost value (RCV) policy pays what it costs to replace the roof, minus your deductible; part of it may be paid after the work is done. An actual cash value (ACV) policy subtracts depreciation for the roof's age, so an older roof gets less. Check your declarations page to see which you have." },
       { heading: "What to do after a storm", body: "A simple order that protects you:", bullets: ["Stop more damage: if water is coming in, get the roof tarped (we offer 24/7 emergency tarping in Missouri)", "Take photos of anything you can see from the ground: dented gutters, shingles in the yard", "Get a photo-documented roof inspection so you know whether there's real damage", "If there is, call your insurance company and file the claim", "Meet the adjuster, then compare their estimate with what was documented"] },
-      { heading: "How we help, and what we don't do", body: "We're roofing contractors, not public adjusters, so we don't negotiate claims. We document the damage with a free photo report that's yours to keep and share with your carrier, and if the claim is approved we can do the work. Roofing is offered in Missouri; " + IL_COMING_SOON.toLowerCase() + "." },
+      { heading: "How we help, and what we don't do", body: "We're roofing contractors, not public adjusters, so we don't negotiate claims. We document the damage with a free photo report that's yours to keep and share with your carrier, and if the claim is approved we can do the work. Roofing is offered in Missouri." },
       { heading: "Good to know", body: "This is general information, not insurance or legal advice. Your policy, your insurer and the adjuster's findings decide what's paid." },
     ],
     related: [

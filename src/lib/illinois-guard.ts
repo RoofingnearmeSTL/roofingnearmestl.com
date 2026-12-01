@@ -8,7 +8,7 @@ export const IL_LICENSE_PENDING = "il_license_pending";
 
 /** Shown under the form before sending, so the homeowner knows up front. */
 export const ILLINOIS_ROOFING_NOTICE =
-  "Roofing in Illinois is pending our IL license, which we expect soon. Send your request anyway: we'll save it, call you, and help now with siding, gutters, soffit, fascia and other exterior work. Illinois line: 618-612-5192.";
+  "Roofing in Illinois is pending our IL license. Send your request anyway: we'll save it, call you, and help now with siding, gutters, soffit, fascia and other exterior work. Illinois line: 618-612-5192.";
 
 // Lead-form services that are roof work (everything except the exterior services).
 const ROOFING_SERVICES = new Set(["Roof Repair", "Roof Replacement", "Leak / Emergency", "Storm Damage / Insurance"]);

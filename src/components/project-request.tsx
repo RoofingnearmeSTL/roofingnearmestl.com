@@ -10,8 +10,8 @@ import { flushSync } from "react-dom";
 import { attributionFields, useLandingUtm } from "@/components/lead-form";
 import { contactFieldError, suggestEmail, type ContactField } from "@/lib/contact-check";
 import { ILLINOIS_ROOFING_NOTICE, isIllinoisRoofingRequest } from "@/lib/illinois-guard";
-import { PHONES } from "@/lib/business";
-import { IL_COMING_SOON, PITCHES, SHINGLE_OPTIONS, SQ_MAX, SQ_MIN, isCustom, usd, type PitchKey, type ShingleKey } from "@/lib/pricing";
+import { PHONES, SERVICE_AREA_LINE } from "@/lib/business";
+import { PITCHES, SHINGLE_OPTIONS, SQ_MAX, SQ_MIN, isCustom, usd, type PitchKey, type ShingleKey } from "@/lib/pricing";
 import {
   ESTIMATE_OFFER_TEXT, ESTIMATE_SERVICE, ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, SUCCESS_MESSAGES,
   canShowNumber, roughEstimate, type EstimateInputs, type EstimateOutcome, type RoughEstimate,
@@ -220,7 +220,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     pitch: pitch || null,
   };
   const numberPossible = showEstimator && !sizeUnknown && Number.isInteger(inputs.size) && canShowNumber(inputs);
-  const submitLabel = numberPossible ? "Send Request & Get Rough Estimate" : "Get My Free Inspection →";
+  const submitLabel = numberPossible ? "Get My Preliminary Estimate" : "Get My Free Inspection →";
 
   // Read the value right away: React clears e.currentTarget once the handler returns, before a state updater runs.
   function contactBlur(e: React.FocusEvent<HTMLInputElement>) {
@@ -378,9 +378,8 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
             </label>
           ))}
         </div>
-        <p className={t.hint}>{state === "IL"
-          ? <>Illinois: siding, gutters, soffit, fascia and other exterior work.{tone === "dark" ? "" : ` ${IL_COMING_SOON}.`}</>
-          : "Missouri: roofing plus exterior work. Illinois: exterior work only."}</p>
+        {/* Shared pages (no preset state) say what we do where, once. Missouri and Illinois pages already lead with it. */}
+        {!defaultState && <p className={t.hint}>{SERVICE_AREA_LINE}</p>}
         {fieldError("state")}
       </fieldset>
 
@@ -480,7 +479,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
         {contact("name", "Your name", { autoComplete: "name", maxLength: 100 })}
         {contact("phone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 30 })}
       </div>
-      {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "Your rough estimate copy is emailed here." : "We send your request details here.")}
+      {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "We email a copy of your preliminary estimate here." : "We send your request details here.")}
       {emailSuggestion && (
         <p className={`-mt-2 text-sm ${t.body}`}>
           Did you mean <strong>{emailSuggestion}</strong>?{" "}
@@ -518,7 +517,7 @@ function ResultPanel({ t, stored, initialEstimate }: { t: Theme; stored: StoredR
   const phone = stored.kind === "estimate" || stored.kind === "needs_details" || stored.kind === "custom_quote" ? PHONES.MO : phoneFor(stored.state);
   const message = stored.kind === "estimate" ? SUCCESS_MESSAGES.estimate
     : stored.kind === "needs_details" || stored.kind === "custom_quote" ? SUCCESS_MESSAGES.needsDetails
-      : stored.kind === "il_pending" ? "Your request is saved. Roofing in Illinois is pending our Illinois roofing license, so we don't quote, schedule or do roof work on Illinois homes yet."
+      : stored.kind === "il_pending" ? "Your request is saved. Roofing in Illinois is pending our Illinois roofing license, so we don't quote, schedule or do roof work on Illinois homes."
         : SUCCESS_MESSAGES.exterior;
   return (
     <div id={RESULT_ID} tabIndex={-1} role="status" className="space-y-4 outline-none">
@@ -527,7 +526,7 @@ function ResultPanel({ t, stored, initialEstimate }: { t: Theme; stored: StoredR
       {stored.kind === "estimate" && <EstimateBlock t={t} stored={stored} initialEstimate={initialEstimate} />}
       {stored.kind === "custom_quote" && <p className={`text-sm ${t.body}`}>{stored.materialLabel ?? "This material"} is a custom quote, so there&apos;s no instant number. We&apos;ll price it after looking at your roof.</p>}
       {stored.kind === "il_pending" && (
-        <p className={`text-sm ${t.body}`}>{IL_COMING_SOON}. We&apos;ll call you, and we can help now with siding, gutters, soffit, fascia and other exterior work. Water coming in? Call <a href={PHONES.IL.href} className={t.link}>{PHONES.IL.display}</a> and we&apos;ll point you to a licensed Illinois roofer.</p>
+        <p className={`text-sm ${t.body}`}>We&apos;ll call you, and we can help now with siding, gutters, soffit, fascia and other exterior work. Water coming in? Call <a href={PHONES.IL.href} className={t.link}>{PHONES.IL.display}</a> and we&apos;ll point you to a licensed Illinois roofer.</p>
       )}
       {stored.kind !== "il_pending" && (
         <p className={`text-sm ${t.body}`}>Nothing is booked yet: we&apos;ll contact you to agree a time that works. Need us sooner? Call <a href={phone.href} className={t.link}>{phone.display}</a>.</p>
@@ -680,7 +679,7 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
   const select = "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-3 font-medium text-black";
   return (
     <div className="rounded-2xl border-2 border-brand/25 bg-white p-6 text-black shadow-sm" data-estimate-boxes="">
-      <Heading className="text-xl font-bold">Rough Roof Replacement Estimate</Heading>
+      <Heading className="text-xl font-bold">Preliminary Roof Replacement Estimate</Heading>
       <p className="mt-1 text-sm text-zinc-600">Missouri roof replacement. Pick your roof size, material and pitch.</p>
       <div className="mt-4">
         <label htmlFor={`${uid}-size`} className="flex items-baseline justify-between gap-3 text-base leading-snug font-bold">
@@ -714,10 +713,10 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
         </label>
       </div>
       <div className="mt-4 rounded-xl border border-brand/20 bg-brand-light p-4 text-center">
-        <p className="text-sm font-bold">{custom ? "Clay, metal and slate are custom quotes: we price them after looking at your roof." : unknown ? "No problem: we measure your roof and quote it properly. Send the request form to get started." : "Your price shows after you send the request form. It's saved, then shown here and emailed to you."}</p>
+        <p className="text-sm font-bold">{custom ? "Clay, metal and slate are custom quotes: we price them after looking at your roof." : unknown ? "No problem: we measure your roof and quote it properly. Send the request form to get started." : "Your preliminary estimate shows on this page as soon as you submit the form, and we email you a copy."}</p>
         <button type="button" onClick={goToForm} className="mt-3 rounded-full bg-brand-ink px-6 py-3 font-bold text-white shadow-md shadow-brand/20 hover:bg-brand-ink-dark">Continue to the Request Form</button>
       </div>
-      <p className="mt-2 text-sm leading-snug text-zinc-600">Rough estimate only. Your free inspection sets the final price. {IL_COMING_SOON}.</p>
+      <p className="mt-2 text-sm leading-snug text-zinc-600">Preliminary estimate only. Your free inspection sets the final price.</p>
     </div>
   );
 }

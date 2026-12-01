@@ -10,7 +10,6 @@ import EstimateLink from "@/components/estimate-link";
 import { SERVICE_FILTERS, serviceFilters, visibleProjects } from "@/lib/projects";
 import { BRAND_PROMISE } from "@/lib/business";
 import { GOOGLE_BUSINESS_URL, SITE_URL, businessSchema } from "@/lib/site-pages";
-import { IL_COMING_SOON } from "@/lib/pricing";
 import ProjectGallery from "./project-gallery";
 
 const title = "Our Work: Before & After Projects | RoofingnearmeSTL";
@@ -42,7 +41,7 @@ export default function OurWork() {
     <ContentShell breadcrumbs={crumbs} schema={schema}>
       <h1 className="text-4xl font-black tracking-tight text-black">Our Work: Before &amp; After</h1>
       <p className="mt-3 text-lg text-zinc-700">{BRAND_PROMISE}</p>
-      <p className="mt-2 text-zinc-600">Every photo here is from our own jobs, shared with the homeowner&apos;s OK. Roofing projects are in Missouri; siding, gutters, soffit and fascia in Missouri and Illinois (Illinois roofing: {IL_COMING_SOON}).</p>
+      <p className="mt-2 text-zinc-600">Every photo here is from our own jobs, shared with the homeowner&apos;s OK. Roofing projects are in Missouri; siding, gutters, soffit and fascia in Missouri and Illinois.</p>
       <div className="mt-8">
         <ProjectGallery filters={[...filters]} cards={list.map((p) => ({ filters: serviceFilters(p), node: p.placeholder ? <ProjectCard project={p} /> : <ProjectShowcase project={p} /> }))} />
       </div>

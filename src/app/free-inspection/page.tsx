@@ -40,11 +40,11 @@ const STEPS = [
 ];
 
 const FAQS: { q: string; a: string }[] = [
-  { q: "Which services do you offer in each state?", a: `Missouri: roofing, plus siding, gutters and downspouts, gutter cleaning and guards, soffit and fascia, trim wraps, porch and patio decks, house and siding soft washing, gable and wall vents, and Christmas lights. Illinois: the same exterior services, without roofing.` },
+  { q: "Which services do you offer in each state?", a: `Missouri: roofing, plus siding, gutters and downspouts, gutter cleaning and guards, soffit and fascia, trim wraps, porch and patio decks, house and siding soft washing, gable and wall vents, and Christmas lights. Illinois: the same exterior services.` },
   { q: "What happens after I submit?", a: "Your request is saved and sent to our team right away. During business hours, we call as soon as your request comes in to talk through the project and arrange the next step." },
   { q: "How are appointments confirmed?", a: "We agree a time with you by phone or email. Nothing is booked until we've confirmed a time together." },
-  { q: "Which projects qualify for a rough estimate?", a: "Only roof replacements on Missouri homes, in 3-Tab or 30-Year Architectural shingles, when you know your roof size. Clay, metal and slate are custom quotes. Other services get a project-specific quote after we review the details." },
-  { q: "Why is the estimate only rough?", a: "It's based only on the roof size, material and pitch you enter. The real cost depends on verified roof measurements, roof condition, materials and project scope. Your inspection determines the final quote." },
+  { q: "Which projects qualify for a preliminary estimate?", a: "Only roof replacements on Missouri homes, in 3-Tab or 30-Year Architectural shingles, when you know your roof size. Clay, metal and slate are custom quotes. Other services get a project-specific quote after we review the details." },
+  { q: "Why is the estimate only preliminary?", a: "It's based only on the roof size, material and pitch you enter. The real cost depends on verified roof measurements, roof condition, materials and project scope. Your inspection determines the final quote." },
   { q: "What if I don't know my roof size?", a: "Check \"I don't know my roof size\" and send your request anyway. We won't guess a number for you: we measure the roof and then quote it. Roof area isn't the same as your home's floor area, because slopes and overhangs add surface." },
   { q: "How is a project-specific quote worked out?", a: "We look at the work in person, measure, check the condition of what's there, and price the materials and scope you choose. You get the quote before anything is scheduled." },
 ];
@@ -113,7 +113,6 @@ export default function FreeInspectionPage() {
                   </div>
                 )}
                 <p className="mt-2 text-base leading-snug text-zinc-200 sm:mt-4 sm:text-lg sm:leading-relaxed">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
-                <p className="mt-2 hidden text-base leading-relaxed text-zinc-200 sm:block">Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.</p>
               </div>
 
               {/* Right column on desktop. Phones: the form comes straight after the headline. */}

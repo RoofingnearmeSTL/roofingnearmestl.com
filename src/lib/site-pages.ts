@@ -1,6 +1,6 @@
 // Content for the service and city landing pages rendered by src/app/[slug]/page.tsx.
 // BUSINESS RULES (src/lib/business.ts): Missouri = roofing + siding + gutters + soffit/fascia.
-// Illinois = siding + gutters + soffit/fascia ONLY ("Roofing coming soon after IL license"). The checks at the
+// Illinois = siding + gutters + soffit/fascia ONLY. The checks at the
 // bottom of this file fail the build if an Illinois page offers roofing.
 // Only use claims the owner has confirmed: 5.0★ Google, 10-Yr Workmanship Warranty, 24/7 emergency
 // repair and tarping (Missouri), financing, metal installs, same-day evaluations when the schedule allows.
@@ -11,7 +11,6 @@
 // The wider St. Louis city pages are generated from src/lib/service-areas.ts.
 import { areaNames, buildAreaPages, regions, type RegionId } from "./service-areas";
 import { IL_LEAD_SERVICES, INSURANCE, INSURANCE_SENTENCE, LEGAL_NAME, PHONES } from "./business";
-import { IL_COMING_SOON } from "./pricing";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "./estimate-offer";
 
 /**
@@ -59,7 +58,7 @@ const corePages: SitePage[] = [
     navLabel: "Roof Replacement",
     title: "Roof Replacement in St. Louis, MO | RoofingnearmeSTL",
     description:
-      "Roof replacement in St. Louis, MO: instant cost estimate, free photo-documented inspection, 10-yr workmanship warranty. Call 314-202-7663.",
+      "Roof replacement in St. Louis, MO: instant preliminary estimate when you submit, free photo-documented inspection, 10-yr workmanship warranty. 314-202-7663.",
     eyebrow: "Roof Replacement",
     h1: "Roof Replacement in St. Louis, Missouri",
     intro:
@@ -95,13 +94,8 @@ const corePages: SitePage[] = [
           "Age alone doesn't decide it. We look for widespread granule loss, curling or cracked shingles, repeated leaks, soft decking, and storm damage across multiple slopes. If only one area is failing, a repair is often the better value, and we'll say so.",
       },
       {
-        heading: "Get a rough price before anyone visits",
+        heading: "Get a preliminary estimate before anyone visits",
         body: `${ROOF_PRICE_HOW} ${ROOF_PRICE_GET} Financing is available on retail projects.`,
-      },
-      {
-        heading: "Missouri roofing",
-        body:
-          `Roof replacement is available for homes in Missouri. In Illinois we offer siding, gutters, soffit and fascia; ${IL_COMING_SOON.toLowerCase()}.`,
       },
     ],
     faqs: [
@@ -144,7 +138,7 @@ const corePages: SitePage[] = [
       {
         heading: "Active leak? Call now",
         body:
-          "Water coming in today? Call 314-202-7663. We offer 24/7 emergency roof repair across the St. Louis area in Missouri, including emergency tarping to protect your home until a permanent repair can be made. (Roof work is Missouri only for now; in Illinois we handle siding, gutters, soffit and fascia.)",
+          "Water coming in today? Call 314-202-7663. We offer 24/7 emergency roof repair across the St. Louis area in Missouri, including emergency tarping to protect your home until a permanent repair can be made.",
       },
       {
         heading: "Common repairs we handle",
@@ -221,7 +215,7 @@ const corePages: SitePage[] = [
       {
         heading: "A local crew",
         body:
-          `We're a local crew from Waterloo, working across the St. Louis area. ${INSURANCE_SENTENCE}, and still here long after the storm crews leave town. Roof inspections and repairs are offered in Missouri; for Illinois homes we document and fix storm damage to siding, gutters, soffit and fascia.`,
+          `We're a local crew from Waterloo, working across the St. Louis area. ${INSURANCE_SENTENCE}, and still here long after the storm crews leave town.`,
       },
       {
         heading: "Protect your home right away",
@@ -285,7 +279,7 @@ const corePages: SitePage[] = [
       },
       {
         heading: "Missouri and Illinois",
-        body: `We repair and replace siding on both sides of the river, in Missouri and the Illinois Metro East. Roofing is Missouri only for now (${IL_COMING_SOON.toLowerCase()}). Financing is available on retail siding projects.`,
+        body: `We repair and replace siding on both sides of the river, in Missouri and the Illinois Metro East. Financing is available on retail siding projects.`,
       },
     ],
     faqs: [
@@ -345,7 +339,7 @@ const corePages: SitePage[] = [
       },
       {
         heading: "Missouri and Illinois",
-        body: `Gutters and downspouts are installed and repaired in both Missouri and the Illinois Metro East. Roofing is Missouri only for now (${IL_COMING_SOON.toLowerCase()}).`,
+        body: `Gutters and downspouts are installed and repaired in both Missouri and the Illinois Metro East.`,
       },
       {
         heading: "Dented gutters can mean hail damage",
@@ -410,7 +404,7 @@ const corePages: SitePage[] = [
       },
       {
         heading: "Missouri and Illinois",
-        body: `Soffit and fascia work is available in both Missouri and the Illinois Metro East. Roofing is Missouri only for now (${IL_COMING_SOON.toLowerCase()}).`,
+        body: `Soffit and fascia work is available in both Missouri and the Illinois Metro East.`,
       },
       {
         heading: "Part of a roof or gutter project",
@@ -459,12 +453,12 @@ for (const [index, page] of sitePages.entries()) {
 
 /**
  * Illinois pages may not offer roofing (no license yet). Fails the build if Illinois page text offers
- * roof work. Allowed: the brand name, "Roofing coming soon after IL license", and the "Roofing in Illinois" note.
+ * roof work. Allowed: the brand name and plain "Roofing in Missouri/Illinois" statements.
  */
 export function assertIllinoisExteriorOnly(where: string, scope: Scope, defaultService: string, texts: string[]) {
   if (scope !== "il-exterior") throw new Error(`Illinois page must be exterior-only: ${where}`);
   if (!IL_LEAD_SERVICES.includes(defaultService)) throw new Error(`Illinois page offers a non-exterior service: ${where}`);
-  const allowed = /RoofingnearmeSTL|roofing coming soon after il license|roofing in illinois|do you do roofing in|roofing is (available|missouri only)[^.]*/gi;
+  const allowed = /RoofingnearmeSTL|roofing in illinois|do you do roofing in|roofing is (available|missouri only)[^.]*/gi;
   const banned = /\broof(er|ers|ing company|ing contractor|ing services?| repair| replacement| inspection| leak|s? (repaired|replaced|inspected))|\b(re-?roof|tarp|tarping|shingles?)\b|replace (your|the) roof|new roof/i;
   for (const text of texts) {
     const hit = text.replace(allowed, "").match(banned);
@@ -495,7 +489,7 @@ export const homeFaqs: [question: string, answer: string][] = [
   ["How fast do you respond?", "During business hours, we call as soon as we receive your request to reach out with the right information to help you take the next step. Fill out what's needed and we look forward to talking soon and sharing your free photo-documented options. Same-day evaluations when available."],
   ["What warranty?", "10-Year Workmanship Warranty on our work, plus the manufacturer warranty on the materials we install. 5.0★ Google Reviews."],
   ["Do you offer emergency tarping?", "Yes, in Missouri. We offer 24/7 emergency roof repair and tarping across the St. Louis area in Missouri. Call 314-202-7663."],
-  ["What areas do you serve?", "We serve the St. Louis Metro Area on both sides of the river. Roofing: St. Louis and communities across St. Louis County, St. Charles County, Jefferson County and Franklin County in Missouri, including St. Charles, St. Peters, O'Fallon, Wentzville, Chesterfield, Kirkwood, Florissant, Arnold, Festus and Washington. Siding, gutters, soffit, fascia and other exterior work: those Missouri communities plus the Illinois Metro East, including Waterloo, Columbia, Belleville, O'Fallon, Fairview Heights, Edwardsville, Collinsville, Granite City and Alton. Illinois roofing is coming soon after our IL license."],
+  ["What areas do you serve?", "We serve the St. Louis Metro Area on both sides of the river. Roofing: St. Louis and communities across St. Louis County, St. Charles County, Jefferson County and Franklin County in Missouri, including St. Charles, St. Peters, O'Fallon, Wentzville, Chesterfield, Kirkwood, Florissant, Arnold, Festus and Washington. Siding, gutters, soffit, fascia and other exterior work: those Missouri communities plus the Illinois Metro East, including Waterloo, Columbia, Belleville, O'Fallon, Fairview Heights, Edwardsville, Collinsville, Granite City and Alton."],
   ["How much does a new roof cost?", `${ROOF_PRICE_HOW}
 
 ${ROOF_PRICE_GET}
