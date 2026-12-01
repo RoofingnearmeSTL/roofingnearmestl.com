@@ -13,6 +13,7 @@ import CostFallback from "@/components/cost-fallback";
 import { EstimatePrompt, ProjectPageProvider, ProjectRequest } from "@/components/project-request";
 import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import { INSURANCE_SHORT } from "@/lib/business";
+import { TWO_WEEK_START_CONDITIONS, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT } from "@/lib/free-inspection";
 
 export default function Home() {
   // Server page: only the project request form (with the form-first rough estimate) runs in the browser.
@@ -36,7 +37,7 @@ export default function Home() {
       <main id="main">
       <section className="relative isolate bg-black">
         <HeroBackground />
-        <div className="max-w-7xl mx-auto px-6 py-12 lg:py-16 grid lg:grid-cols-2 gap-10 items-start">
+        <div className="max-w-[90rem] mx-auto px-6 py-6 lg:py-12 grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-6 lg:gap-8 items-start">
         <div className="lg:col-start-1 lg:row-start-1">
           <div className="inline-flex bg-brand-light text-black border border-brand/20 px-4 py-1.5 rounded-full text-sm font-bold mb-4">✓ RoofingnearmeSTL · St. Louis Metro Area</div>
           <h1 className="text-white tracking-tight leading-[1.1]">
@@ -44,7 +45,13 @@ export default function Home() {
             <span className="font-bold text-2xl sm:text-3xl">Get a Free Photo-Documented</span><br/>
             <span className="font-bold text-2xl sm:text-3xl">Roof Report.</span>
           </h1>
-          <p className="text-zinc-200 text-lg leading-relaxed mt-5">{"RoofingnearmeSTL is a local crew based in Waterloo, IL. During business hours, we call as soon as we receive your request — with the right information to help you take the next step. Fill out what's needed below and we look forward to talking soon and sharing your free photo-documented options."}</p>
+          {TWO_WEEK_START_CONFIRMED && (
+            <div data-start-line className="mt-3">
+              <p className="text-lg font-extrabold leading-snug text-[#FFD400] sm:text-[1.35rem]">{TWO_WEEK_START_TEXT}</p>
+              <p className="text-base leading-snug text-zinc-100 sm:text-lg">{TWO_WEEK_START_CONDITIONS}</p>
+            </div>
+          )}
+          <p className="text-zinc-200 text-base sm:text-lg leading-snug sm:leading-relaxed mt-3 sm:mt-4">{"RoofingnearmeSTL is a local crew based in Waterloo, IL. During business hours, we call as soon as we receive your request — with the right information to help you take the next step. Fill out what's needed below and we look forward to talking soon and sharing your free photo-documented options."}</p>
         </div>
 
         <div id="estimate" className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-light border-2 border-brand/30 rounded-2xl p-7 shadow-xl scroll-mt-40">
@@ -56,7 +63,8 @@ export default function Home() {
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
-          <div className="mb-6"><IntakeProof /></div>
+          <IntakeProof wide />
+          <div className="mt-4 mb-6"><EstimatePrompt wide /></div>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
             <div className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">5.0★</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide"><a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="underline">Google Rating</a></div></div>
@@ -64,9 +72,6 @@ export default function Home() {
             <div className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">Same Day</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide">Free Honest Evaluation</div><div className="text-white/80 text-[9px] sm:text-[11px] mt-1">When our schedule allows</div></div>
           </div>
 
-          <div className="mt-10">
-            <EstimatePrompt />
-          </div>
         </div>
         </div>
       </section>

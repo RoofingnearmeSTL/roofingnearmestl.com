@@ -70,16 +70,16 @@ test("a Missouri roof replacement saves once, then shows the server's rough esti
   const calls = await mock(page, { body: { ok: true, ref: "ref-1", email: "sent", estimate: READY, estimate_token: "v1.test-token" } });
   const form = await open(page);
   await moReplacement(form);
-  await expect(form.getByText("Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.")).toBeVisible();
+  await expect(form.getByText("Submit your contact and roof details to see your free rough estimate. If we need more information, we’ll reach out.")).toBeVisible();
   await form.getByLabel("Roof size in squares").fill("20");
   await form.getByLabel("Material").selectOption("architectural");
   await form.getByLabel("Roof pitch").selectOption("steep");
   await contact(form);
   await expect(formArea(page)).not.toContainText(/\$\d/);
-  await form.getByRole("button", { name: "Get My Preliminary Estimate" }).click();
+  await form.getByRole("button", { name: "Get My Free Rough Estimate" }).click();
 
-  await expect(page.getByText("Your project request is received. Here's your preliminary estimate.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your Preliminary Roof Replacement Estimate" })).toBeVisible();
+  await expect(page.getByText("Your project request is received. Here's your free rough estimate.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Free Rough Estimate" })).toBeVisible();
   await expect(page.getByText("$15,000").first()).toBeVisible();
   await expect(page.getByText(/This is a preliminary estimate based on the information you entered/)).toBeVisible();
   await expect(page.getByText("A copy of this estimate was sent to the email address on your request.")).toBeVisible();
@@ -112,7 +112,7 @@ test("a failed save keeps every answer and shows no price", async ({ page }) => 
   await form.getByLabel("Material").selectOption("architectural");
   await form.getByLabel("Roof pitch").selectOption("steep");
   await contact(form);
-  await form.getByRole("button", { name: "Get My Preliminary Estimate" }).click();
+  await form.getByRole("button", { name: "Get My Free Rough Estimate" }).click();
   await expect(form.getByRole("alert")).toContainText("Your answers are still filled in");
   await expect(field(form, "address")).toHaveValue("123 Example St");
   await expect(form.getByLabel("Roof size in squares")).toHaveValue("20");
@@ -177,7 +177,7 @@ test("roof size is required unless the visitor says they don't know it", async (
   const form = await open(page);
   await moReplacement(form);
   await contact(form);
-  await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
+  await form.getByRole("button", { name: "Get My Free Rough Estimate" }).click();
   await expect(form.getByText(/Enter a whole number from 10 to 40/)).toBeVisible();
   await expect(form.getByLabel("Roof size in squares")).toBeFocused();
   expect(calls.lead).toHaveLength(0);

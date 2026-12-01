@@ -66,7 +66,7 @@ test("homepage: the estimator boxes carry size, material and pitch into the form
   await boxes.getByLabel("Roof size in squares").fill("18");
   await boxes.getByLabel("Material").selectOption("architectural");
   await boxes.getByLabel("Roof pitch").selectOption("medium");
-  await expect(boxes).toContainText("Your preliminary estimate shows on this page as soon as you submit the form");
+  await expect(boxes).toContainText("Submit your contact and roof details to see your free rough estimate. If we need more information, we’ll reach out.");
   await expect(boxes).not.toContainText(/\$\d/);
   await boxes.getByRole("button", { name: "Continue to the Request Form" }).click();
   await expect(form.locator('input[name="property_state"][value="MO"]')).toBeChecked();
@@ -76,7 +76,7 @@ test("homepage: the estimator boxes carry size, material and pitch into the form
   await expect(form.getByLabel("Roof pitch")).toHaveValue("medium");
   await contact(form);
   await expect(page.locator("#estimate")).not.toContainText(/\$\d/);
-  await form.getByRole("button", { name: "Get My Preliminary Estimate" }).click();
+  await form.getByRole("button", { name: "Get My Free Rough Estimate" }).click();
   await expect(page.getByText("$10,800").first()).toBeVisible();
   await expect(page.getByText(/This is a preliminary estimate/)).toBeVisible();
   expect(calls.lead[0].estimate_request).toEqual({ size: 18, material: "architectural", pitch: "medium" });
@@ -102,13 +102,13 @@ test("the roof replacement page starts on Missouri + Roof Replacement with the e
   await expect(form.getByLabel("Service needed")).toHaveValue("Roof Replacement");
   await expect(form.getByLabel("Roof size in squares")).toBeVisible();
   await expect(page.locator("#estimate")).not.toContainText(/\$\d/);
-  await expect(page.getByRole("heading", { name: "Preliminary Roof Replacement Estimate" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Free Rough Roof Replacement Estimate" })).toBeVisible();
 });
 
 test("the roof cost guide uses the same form", async ({ page }) => {
   const form = await open(page, "/blog/roof-replacement-cost-st-louis-mo");
   await expect(form.getByLabel("Service needed")).toHaveValue("Roof Replacement");
-  await expect(form.getByText("Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.")).toBeVisible();
+  await expect(form.getByText("Submit your contact and roof details to see your free rough estimate. If we need more information, we’ll reach out.")).toBeVisible();
 });
 
 test("a failed save keeps every answer and offers both phone numbers", async ({ page }) => {
@@ -164,4 +164,25 @@ test("an empty submit shows inline errors and sends nothing", async ({ page }) =
   await expect(form.getByText("This field is required").first()).toBeVisible();
   await expect(form.locator('input[name="property_state"]').first()).toBeFocused();
   expect(calls.lead).toHaveLength(0);
+});
+
+test("homepage: scheduling line by the headline, and the estimate explains what goes into the price", async ({ page }) => {
+  await mockLead(page, { ok: true, ref: "r-x", email: "sent", estimate_token: "v1.t", estimate: { status: "ready", estimate: { squares: 18, sizeLabel: "18 SQ", materialLabel: "30-Year Architectural", pitchLabel: "Medium Pitch", price: 10800, low: 8100, high: 13500 } } });
+  const form = await open(page, "/");
+  await expect(page.locator("[data-start-line]")).toContainText("Most projects start about two weeks after signing");
+  await expect(page.locator("[data-start-line]")).toContainText("Depending on scope, materials, and weather");
+  const submit = form.locator('button[type="submit"]');
+  await expect(submit).toContainText("Get My Free Inspection");
+  await form.getByText("Missouri", { exact: true }).click();
+  await form.getByLabel("Service needed").selectOption("Roof Repair");
+  await expect(submit).toContainText("Get My Free Inspection");
+  await form.getByLabel("Service needed").selectOption("Roof Replacement");
+  await expect(submit).toHaveText("Get My Free Rough Estimate");
+  await form.getByLabel("Roof size in squares").fill("18");
+  await form.getByLabel("Material").selectOption("architectural");
+  await form.getByLabel("Roof pitch").selectOption("medium");
+  await contact(form);
+  await submit.click();
+  await expect(page.locator("[data-price-factors]")).toContainText("What goes into your roof replacement price?");
+  await expect(page.locator("[data-price-factors]")).toContainText("If something can only be confirmed once the old roof is removed");
 });

@@ -8,6 +8,7 @@ import { PITCHES, SHINGLE_OPTIONS, SQ_MAX, SQ_MIN, estimate, isCustom, type Pitc
 /** The one service that can get an instant preliminary estimate. */
 export const ESTIMATE_SERVICE = "Roof Replacement";
 
+/** In the estimate emails (kept as is, Mike Dec 1 2026). The page uses SCREEN_ESTIMATE_HEADLINE. */
 export const ROUGH_ESTIMATE_HEADLINE = "Your Preliminary Roof Replacement Estimate";
 
 /** Shown beside every estimate on screen and in every estimate email (wording from Mike's brief). */
@@ -23,11 +24,19 @@ export const ROOF_PRICE_HOW =
 export const ROOF_PRICE_GET =
   "To see a preliminary estimate, enter your roof size, material and pitch and submit the form: it shows on the page right away, and we email you a copy. Your free inspection sets the final price.";
 
+/** On the page, beside the number (Mike, Dec 1 2026). */
+export const SCREEN_ESTIMATE_HEADLINE = "Your Free Rough Estimate";
+export const PRICE_FACTORS_HEADING = "What goes into your roof replacement price?";
+export const PRICE_FACTORS = [
+  "Your free rough estimate gives you a planning number based on the details you entered. Two homes in the St. Louis area can have similar roof sizes and different costs. Material choice, roof pitch and complexity, and the condition of the wood decking beneath the shingles can all affect the price. Applicable city and county permit and building code requirements, along with the manufacturer’s installation instructions, can affect what the job includes.",
+  "During your free on-site inspection, we’ll take photos, explain what we find, and walk you through what your home needs and what’s included in your quote before you decide. If something can only be confirmed once the old roof is removed, we’ll explain that up front.",
+] as const;
+
 /** Shown before sending, only for an eligible Missouri roof replacement request. */
-export const ESTIMATE_OFFER_TEXT = "Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.";
+export const ESTIMATE_OFFER_TEXT = "Submit your contact and roof details to see your free rough estimate. If we need more information, we’ll reach out.";
 
 export const SUCCESS_MESSAGES = {
-  estimate: "Your project request is received. Here's your preliminary estimate.",
+  estimate: "Your project request is received. Here's your free rough estimate.",
   needsDetails: "Your project request is received. We'll contact you to arrange the next step and confirm the details needed for your quote.",
   exterior: "Your project request is received. We'll contact you to discuss the details and arrange the next step.",
 } as const;
