@@ -58,7 +58,139 @@ export type ToolDef = {
   name: string
   description: string
   inputSchema: Record<string, unknown>
+  // false = the tool never touches the database, so the dispatcher must not refuse it when Supabase is unset.
+  needsDb?: boolean
   run: (client: SupabaseClient, args: Args) => Promise<unknown>
+}
+
+// ---- competitor_analyze helpers (single-page, on-demand; no crawling) ----
+const FETCH_TIMEOUT_MS = 10_000
+const MAX_BYTES = 2 * 1024 * 1024
+const MAX_REDIRECTS = 5
+const BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+const OFFER_RE = /(\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b|\bfree\b|financ|24\/7|\$\s?\d|warrant|estimate)/i
+
+// Refuse loopback / private / link-local hosts so this tool cannot be pointed at internal services (SSRF guard).
+function blockedHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '')
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.endsWith('.local')) return true
+  if (h === '::1' || h === '::' || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h)) return true
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])]
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  }
+  return false
+}
+
+function parseHttpUrl(raw: string): URL | null {
+  try {
+    const u = new URL(raw)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && !blockedHost(u.hostname) ? u : null
+  } catch {
+    return null
+  }
+}
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+}
+function textOf(html: string): string {
+  return decodeEntities(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
+}
+function tagTexts(html: string, tag: string, cap: number): string[] {
+  const out: string[] = []
+  const re = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, 'gi')
+  let m: RegExpExecArray | null
+  while ((m = re.exec(html)) && out.length < cap) {
+    const t = textOf(m[1]).slice(0, 200)
+    if (t) out.push(t)
+  }
+  return out
+}
+function metaDescription(html: string): string {
+  const tags = html.match(/<meta\b[^>]*>/gi) ?? []
+  for (const tag of tags) {
+    if (/\bname\s*=\s*["']description["']/i.test(tag)) {
+      const c = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag)
+      if (c) return decodeEntities(c[1] ?? c[2] ?? '').trim().slice(0, 400)
+    }
+  }
+  return ''
+}
+
+// Read at most MAX_BYTES of the body; reports whether it was cut off.
+async function readCapped(res: Response): Promise<{ text: string; truncated: boolean }> {
+  const reader = res.body?.getReader()
+  if (!reader) {
+    const t = await res.text()
+    return { text: t.slice(0, MAX_BYTES), truncated: t.length > MAX_BYTES }
+  }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  let truncated = false
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > MAX_BYTES) {
+      chunks.push(value.subarray(0, value.byteLength - (total - MAX_BYTES)))
+      truncated = true
+      await reader.cancel().catch(() => {})
+      break
+    }
+    chunks.push(value)
+  }
+  return { text: new TextDecoder().decode(Buffer.concat(chunks)), truncated }
+}
+
+export function analyzeHtml(html: string, finalUrl: URL) {
+  const title = tagTexts(html, 'title', 1)[0] ?? ''
+  const offers: string[] = []
+  const seen = new Set<string>()
+  const body = html.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, ' ')
+  for (const line of body.split(/<\/?(?:p|li|div|h[1-6]|a|button|span|td|section|br)\b[^>]*>/i)) {
+    const t = textOf(line)
+    if (t.length >= 4 && t.length <= 160 && OFFER_RE.test(t) && !seen.has(t)) {
+      seen.add(t)
+      offers.push(t)
+      if (offers.length >= 25) break
+    }
+  }
+  let internal = 0
+  let external = 0
+  const hrefRe = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+  let m: RegExpExecArray | null
+  while ((m = hrefRe.exec(body))) {
+    const href = (m[1] ?? m[2] ?? '').trim()
+    if (!href || /^(#|mailto:|tel:|javascript:|sms:)/i.test(href)) continue
+    try {
+      const u = new URL(href, finalUrl)
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') continue
+      if (u.hostname.replace(/^www\./, '') === finalUrl.hostname.replace(/^www\./, '')) internal++
+      else external++
+    } catch {
+      /* ignore unparseable href */
+    }
+  }
+  const words = textOf(body).split(' ').filter(Boolean).length
+  return {
+    title,
+    meta_description: metaDescription(html),
+    h1: tagTexts(html, 'h1', 20),
+    h2: tagTexts(html, 'h2', 40),
+    offer_lines: offers,
+    word_count: words,
+    has_schema_jsonld: /<script\b[^>]*type\s*=\s*["']application\/ld\+json["']/i.test(html),
+    links: { internal, external },
+  }
 }
 
 export const TOOL_DEFS: ToolDef[] = [
@@ -303,6 +435,100 @@ export const TOOL_DEFS: ToolDef[] = [
           value: typeof r.value === 'number' ? r.value : Number(r.value ?? 0),
         })),
       }
+    },
+  },
+  {
+    name: 'competitor_analyze',
+    description:
+      'Fetch ONE public web page server-side (http/https only, 10s timeout, 2MB cap) and analyze it: final URL, title, meta description, H1/H2 text, offer/CTA-looking lines (phone, free, financing, 24/7, $, warranty, estimate), word count, schema.org JSON-LD, and internal vs external link counts. Single page, no crawling.',
+    inputSchema: {
+      type: 'object',
+      properties: { url: { type: 'string', description: 'Full http(s) URL of the page to analyze.' } },
+      required: ['url'],
+      additionalProperties: false,
+    },
+    needsDb: false,
+    async run(_client, args) {
+      const raw = strArg(args.url, 2000)
+      let current = parseHttpUrl(raw)
+      if (!current) return { ok: false, error: 'invalid_url: only public http/https URLs are allowed' }
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
+      try {
+        let res: Response | null = null
+        for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+          res = await fetch(current.toString(), {
+            method: 'GET',
+            redirect: 'manual',
+            signal: ctrl.signal,
+            headers: { 'user-agent': BROWSER_UA, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' },
+          })
+          if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+            let next: URL | null = null
+            try {
+              next = parseHttpUrl(new URL(res.headers.get('location') as string, current).toString())
+            } catch {
+              next = null
+            }
+            if (!next) return { ok: false, error: 'redirect_blocked' }
+            current = next
+            res = null
+            continue
+          }
+          break
+        }
+        if (!res) return { ok: false, error: 'too_many_redirects' }
+        if (!res.ok) return { ok: false, error: `http_${res.status}`, final_url: current.toString() }
+        const { text, truncated } = await readCapped(res)
+        return { ok: true, final_url: current.toString(), status: res.status, truncated, ...analyzeHtml(text, current) }
+      } catch (e) {
+        const aborted = e instanceof Error && e.name === 'AbortError'
+        return { ok: false, error: aborted ? 'timeout' : 'fetch_failed' }
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+  },
+  {
+    name: 'ad_metrics_summary',
+    description:
+      'Tidy summary of metrics_daily: today\'s total and the last-7-days total for every source+metric (e.g. google_ads, meta_ads, calls, website). Optionally restrict to one source.',
+    inputSchema: {
+      type: 'object',
+      properties: { source: { type: 'string', description: 'e.g. google_ads, meta_ads, calls, website. Omit for all.' } },
+      additionalProperties: false,
+    },
+    async run(client, args) {
+      const source = matchArg(args.source, SOURCE_RE)
+      const today = new Date().toISOString().slice(0, 10)
+      const from = new Date(Date.now() - 6 * DAY).toISOString().slice(0, 10)
+      let q = client
+        .from('metrics_daily')
+        .select('metric_date,source,metric,value')
+        .gte('metric_date', from)
+        .order('metric_date', { ascending: false })
+        .limit(5000)
+      if (source) q = q.eq('source', source)
+      const res = await q
+      throwOn(res.error as DbErr, 'metrics_daily')
+      const rows = (res.data ?? []) as unknown as Row[]
+      const agg = new Map<string, { source: string; metric: string; today: number; last_7_days: number }>()
+      for (const r of rows) {
+        const s = typeof r.source === 'string' ? r.source : ''
+        const m = typeof r.metric === 'string' ? r.metric : ''
+        const v = typeof r.value === 'number' ? r.value : Number(r.value ?? 0)
+        if (!s || !m || !Number.isFinite(v)) continue
+        const key = `${s}\u0000${m}`
+        const e = agg.get(key) ?? { source: s, metric: m, today: 0, last_7_days: 0 }
+        e.last_7_days += v
+        if (r.metric_date === today) e.today += v
+        agg.set(key, e)
+      }
+      const round = (n: number) => Math.round(n * 100) / 100
+      const summary = [...agg.values()]
+        .sort((a, b) => a.source.localeCompare(b.source) || a.metric.localeCompare(b.metric))
+        .map((e) => ({ ...e, today: round(e.today), last_7_days: round(e.last_7_days) }))
+      return { source: source ?? null, today, window_start: from, summary }
     },
   },
   {
