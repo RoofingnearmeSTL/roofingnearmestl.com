@@ -70,18 +70,18 @@ test("a Missouri roof replacement saves once, then shows the server's rough esti
   const calls = await mock(page, { body: { ok: true, ref: "ref-1", email: "sent", estimate: READY, estimate_token: "v1.test-token" } });
   const form = await open(page);
   await moReplacement(form);
-  await expect(form.getByText("Submit your request to view a rough roof replacement estimate and receive a copy by email.")).toBeVisible();
+  await expect(form.getByText("Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.")).toBeVisible();
   await form.getByLabel("Roof size in squares").fill("20");
   await form.getByLabel("Material").selectOption("architectural");
   await form.getByLabel("Roof pitch").selectOption("steep");
   await contact(form);
   await expect(formArea(page)).not.toContainText(/\$\d/);
-  await form.getByRole("button", { name: "Send Request & Get Rough Estimate" }).click();
+  await form.getByRole("button", { name: "Get My Preliminary Estimate" }).click();
 
-  await expect(page.getByText("Your project request is received. Here's your rough estimate.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your Rough Roof Replacement Estimate" })).toBeVisible();
+  await expect(page.getByText("Your project request is received. Here's your preliminary estimate.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Preliminary Roof Replacement Estimate" })).toBeVisible();
   await expect(page.getByText("$15,000").first()).toBeVisible();
-  await expect(page.getByText(/This is a rough planning estimate based on the information you entered/)).toBeVisible();
+  await expect(page.getByText(/This is a preliminary estimate based on the information you entered/)).toBeVisible();
   await expect(page.getByText("A copy of this estimate was sent to the email address on your request.")).toBeVisible();
   expect(calls.lead).toHaveLength(1);
   const sent = calls.lead[0];
@@ -112,7 +112,7 @@ test("a failed save keeps every answer and shows no price", async ({ page }) => 
   await form.getByLabel("Material").selectOption("architectural");
   await form.getByLabel("Roof pitch").selectOption("steep");
   await contact(form);
-  await form.getByRole("button", { name: "Send Request & Get Rough Estimate" }).click();
+  await form.getByRole("button", { name: "Get My Preliminary Estimate" }).click();
   await expect(form.getByRole("alert")).toContainText("Your answers are still filled in");
   await expect(field(form, "address")).toHaveValue("123 Example St");
   await expect(form.getByLabel("Roof size in squares")).toHaveValue("20");
@@ -137,7 +137,7 @@ test("Illinois offers exterior services only", async ({ page }) => {
   await form.getByText("Illinois", { exact: true }).click();
   const options = await form.getByLabel("Service needed").locator("option").allTextContents();
   expect(options.some((o) => /roof|leak/i.test(o))).toBe(false);
-  await expect(form.getByText("Illinois: siding, gutters, soffit, fascia and other exterior work.")).toBeVisible();
+  await expect(form.getByText("Roofing in Missouri. Siding, gutters, soffit, fascia, and window wraps in Missouri and Illinois.")).toHaveCount(1);
   await expect(page.locator("body")).not.toContainText(/coming soon/i);
   await expect(page.getByText("Shingle brands we install in Missouri")).toBeVisible();
   await expect(page.locator("#trust blockquote")).toHaveCount(2);

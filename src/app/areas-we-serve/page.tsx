@@ -56,7 +56,7 @@ export default function AreasWeServePage() {
           <p className="text-center text-sm font-bold uppercase tracking-[0.14em] text-brand-ink">Areas We Serve</p>
           <h1 className="mt-2 text-center text-4xl font-black tracking-tight text-black sm:text-5xl">Serving the St. Louis Metro Area</h1>
           <p className="mx-auto mt-4 max-w-3xl text-center leading-relaxed text-zinc-600">
-            We&apos;re a local crew serving {cityPages.length} communities in {areaGroups.length} areas. <b>Missouri:</b> roof repair, roof replacement and storm damage inspections, plus siding, gutters, soffit and fascia. <b>Illinois:</b> siding, gutters, soffit, fascia, trim wraps, porch &amp; patio decks, house soft washing, gable vents and Christmas lights (roofing coming soon after IL license). Find your city below.
+            We&apos;re a local crew serving {cityPages.length} communities in {areaGroups.length} areas. <b>Missouri:</b> roof repair, roof replacement and storm damage inspections, plus siding, gutters, soffit and fascia. <b>Illinois:</b> siding, gutters, soffit, fascia, trim wraps, porch &amp; patio decks, house soft washing, gable vents and Christmas lights. Find your city below.
           </p>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <a href="tel:+16186125192" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Illinois: 618-612-5192</a>

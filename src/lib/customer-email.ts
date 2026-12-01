@@ -60,7 +60,7 @@ function estimateText(e: RoughEstimateEmail): string {
     `Roof size: ${e.sizeLabel}`,
     `Material: ${e.materialLabel}`,
     `Pitch: ${e.pitchLabel}`,
-    `Rough estimate: ${money(e.price)} for the whole roof (range ${money(e.low)} - ${money(e.high)})`,
+    `Preliminary estimate: ${money(e.price)} for the whole roof (range ${money(e.low)} - ${money(e.high)})`,
     `IMPORTANT: ${e.notice}`,
   ].join('\n')
 }
@@ -134,7 +134,7 @@ export function buildCustomerEmail(input: CustomerEmailInput): { subject: string
 
   // Illinois license note: small print, like a disclaimer (Mike, Oct 29).
   const licenseNote = ilLicensePending
-    ? "Roofing in Illinois is pending our Illinois roofing license, which we expect soon. Until then we don't quote, schedule or do roof work on Illinois homes. We've saved your request and will reach out when roofing opens for Illinois."
+    ? "Roofing in Illinois is pending our Illinois roofing license, so we don't quote, schedule or do roof work on Illinois homes. We've saved your request."
     : ''
   const footer = `RoofingnearmeSTL · 421 Janice Dr, Waterloo, IL 62298 · Illinois ${phones.IL} · Missouri ${phones.MO} · roofingnearmestl.com\n` +
     "You're getting this one email because you asked for an estimate at roofingnearmestl.com. If that wasn't you, reply and let us know."
@@ -170,13 +170,13 @@ export function buildCustomerEmail(input: CustomerEmailInput): { subject: string
   return { subject: withEstimate ? ESTIMATE_EMAIL_SUBJECT : CUSTOMER_EMAIL_SUBJECT, text, html }
 }
 
-export const ESTIMATE_EMAIL_SUBJECT = 'We got your request + your rough roof estimate - RoofingnearmeSTL'
-export const UPDATED_ESTIMATE_SUBJECT = 'Your updated rough roof estimate - RoofingnearmeSTL'
+export const ESTIMATE_EMAIL_SUBJECT = 'We got your request + your preliminary roof estimate - RoofingnearmeSTL'
+export const UPDATED_ESTIMATE_SUBJECT = 'Your updated preliminary roof estimate - RoofingnearmeSTL'
 
 /** "Email My Updated Estimate" on /free-inspection: only the new numbers, the notice and how to book. */
 export function buildEstimateUpdateEmail(input: { firstName: string; estimate: RoughEstimateEmail; moPhone: string; ilPhone: string }): { subject: string; text: string; html: string } {
   const hello = `Hi ${input.firstName || 'there'},`
-  const intro = 'Here is the updated rough estimate you asked for on roofingnearmestl.com.'
+  const intro = 'Here is the updated preliminary estimate you asked for on roofingnearmestl.com.'
   const book = `To arrange your free inspection, reply to this email or call ${input.moPhone}. Your inspection determines the final quote.`
   const footer = `RoofingnearmeSTL · 421 Janice Dr, Waterloo, IL 62298 · Illinois ${input.ilPhone} · Missouri ${input.moPhone} · roofingnearmestl.com\n` +
     "You're getting this because you asked for an updated estimate at roofingnearmestl.com. If that wasn't you, reply and let us know."

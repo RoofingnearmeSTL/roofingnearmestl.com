@@ -200,8 +200,8 @@ export async function POST(req: Request) {
           ['Pitch', leadValue(lead.roof_pitch)],
           ['Material', leadValue(lead.roof_material)],
           ...(propertyState ? [['Property State', propertyState === 'IL' ? 'Illinois' : 'Missouri']] : []),
-          ...(estimateOutcome ? [['Rough Estimate', serverEstimate
-            ? `$${serverEstimate.price.toLocaleString('en-US')} shown to the homeowner (range $${serverEstimate.low.toLocaleString('en-US')} - $${serverEstimate.high.toLocaleString('en-US')}). Rough only: measure before quoting.`
+          ...(estimateOutcome ? [['Preliminary Estimate', serverEstimate
+            ? `$${serverEstimate.price.toLocaleString('en-US')} shown to the homeowner (range $${serverEstimate.low.toLocaleString('en-US')} - $${serverEstimate.high.toLocaleString('en-US')}). Preliminary only: measure before quoting.`
             : estimateOutcome.status === 'custom_quote' ? 'None shown: custom quote material' : 'None shown: homeowner did not know the roof size']] : []),
           ['Message', leadValue(lead.message)],
           ['Source', sourceLabel],

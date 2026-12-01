@@ -18,7 +18,7 @@ test('thank-you page uses the link block and keeps its wording', () => {
   assert.match(page, /<IntroVideoLink/)
   assert.ok(page.includes('We&apos;ll call within 30 mins'))
   assert.ok(page.includes('You&apos;re All Set!'))
-  assert.ok(page.includes("Until then we don&apos;t quote, schedule or do roof work on Illinois homes."))
+  assert.ok(page.includes("so we don&apos;t quote, schedule or do roof work on Illinois homes."))
 })
 
 test('the link component has the exact label, safe rel and no iframe', () => {

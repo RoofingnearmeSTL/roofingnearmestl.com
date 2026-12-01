@@ -1192,12 +1192,12 @@ test('project request: a Missouri roof replacement is saved once, priced on the 
   // One customer email, carrying the same numbers and the notice; "sent" only because Resend accepted it.
   assert.equal(toCustomer(calls).length, 1)
   const customer = toCustomer(calls)[0]
-  assert.match(customer.subject, /rough roof estimate/)
+  assert.match(customer.subject, /preliminary roof estimate/)
   assert.ok(customer.text.includes(`$${expected.price.toLocaleString('en-US')}`))
   assert.ok(customer.text.includes(estimateOffer.ROUGH_ESTIMATE_NOTICE))
   assert.ok(customer.text.includes('314-202-7663'))
   assert.equal(response.data.email, 'sent')
-  assert.match(toOwner(calls)[0].text, /Rough Estimate: \$/)
+  assert.match(toOwner(calls)[0].text, /Preliminary Estimate: \$/)
   // The update token opens only on the server and carries the saved address, never readable in the response.
   const claims = estimateToken.openEstimateToken(response.data.estimate_token, tokenEnv)
   assert.equal(claims.email, 'pat@example.invalid')
@@ -1214,7 +1214,7 @@ test('project request: no roof size gives no number, and nothing is invented for
   assert.match(row.roof_size, /Not known/)
   assert.equal(row.roof_material, null)
   assert.equal(row.roof_pitch, null)
-  assert.doesNotMatch(toCustomer(calls)[0].text, /Rough estimate: \$/)
+  assert.doesNotMatch(toCustomer(calls)[0].text, /Preliminary estimate: \$/)
 })
 
 test('project request: clay, metal and slate stay custom quotes', async () => {
@@ -1231,7 +1231,7 @@ test('project request: Illinois never gets a roofing estimate (state picked, or 
     assert.equal(response.data.area, 'il-pending', JSON.stringify(extra))
     assert.equal(response.data.estimate, undefined)
     assert.equal(calls.inserts[0][0].status, 'il_license_pending')
-    assert.doesNotMatch(toCustomer(calls)[0].text, /Rough estimate/)
+    assert.doesNotMatch(toCustomer(calls)[0].text, /Preliminary estimate/)
   }
 })
 

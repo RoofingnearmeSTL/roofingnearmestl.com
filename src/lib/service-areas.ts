@@ -5,7 +5,6 @@
 // (siding, gutters, soffit & fascia) until the Illinois roofing license. See src/lib/business.ts.
 import type { SitePage } from "./site-pages";
 import { EXTERIOR_SERVICE_BULLETS, INSURANCE_SENTENCE, PHONES } from "./business";
-import { IL_COMING_SOON } from "./pricing";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "./estimate-offer";
 
 export type RegionId = "il-monroe-st-clair" | "il-madison" | "mo-st-charles" | "mo-west-county" | "mo-central-county" | "mo-north-county" | "mo-jefferson" | "mo-franklin";
@@ -367,12 +366,10 @@ function exteriorPage(area: Area, index: number, nameOf: (slug: string) => strin
         body: "One local crew for the outside of your home:",
         bullets: EXTERIOR_SERVICE_BULLETS,
       },
-      { heading: "Roofing in Illinois", body: `${IL_COMING_SOON}, which we expect soon. Today in ${city} we handle siding, gutters, soffit, fascia and the other exterior work above. Roofing is available for homes in Missouri.` },
       { heading: "Local, insured and accountable", body: `A local crew serving ${county} from our home base in Waterloo. ${INSURANCE_SENTENCE}, 5.0★ on Google, and our work is backed by a 10-Year Workmanship Warranty.` },
       { heading: `Fast response in ${city}`, body: `During business hours, we call as soon as your request comes in, and same-day estimates are available when our schedule allows. Call our Illinois line: ${phone}.` },
     ],
     faqs: [
-      [`Do you do roofing in ${place}?`, `Not yet. ${IL_COMING_SOON}. Today we repair and replace siding, gutters, downspouts, soffit and fascia in ${city}.`],
       [`Do you serve ${place}?`, `Yes, for siding, gutters, soffit and fascia. We work throughout ${city} and nearby ${nearby}.`],
       [`Can you fix storm-damaged siding or gutters in ${city}?`, "Yes. We photograph cracked or dented siding, damaged gutters and loose trim, then repair or replace what's needed. The photos are yours to keep and share with your insurance carrier."],
       [`Do you install new gutters and downspouts in ${city}?`, "Yes. We replace worn or undersized gutters, fix leaking seams and sagging runs, and re-route downspouts so water drains away from your foundation."],

@@ -66,7 +66,7 @@ test("homepage: the estimator boxes carry size, material and pitch into the form
   await boxes.getByLabel("Roof size in squares").fill("18");
   await boxes.getByLabel("Material").selectOption("architectural");
   await boxes.getByLabel("Roof pitch").selectOption("medium");
-  await expect(boxes).toContainText("Your price shows after you send the request form");
+  await expect(boxes).toContainText("Your preliminary estimate shows on this page as soon as you submit the form");
   await expect(boxes).not.toContainText(/\$\d/);
   await boxes.getByRole("button", { name: "Continue to the Request Form" }).click();
   await expect(form.locator('input[name="property_state"][value="MO"]')).toBeChecked();
@@ -76,9 +76,9 @@ test("homepage: the estimator boxes carry size, material and pitch into the form
   await expect(form.getByLabel("Roof pitch")).toHaveValue("medium");
   await contact(form);
   await expect(page.locator("#estimate")).not.toContainText(/\$\d/);
-  await form.getByRole("button", { name: "Send Request & Get Rough Estimate" }).click();
+  await form.getByRole("button", { name: "Get My Preliminary Estimate" }).click();
   await expect(page.getByText("$10,800").first()).toBeVisible();
-  await expect(page.getByText(/This is a rough planning estimate/)).toBeVisible();
+  await expect(page.getByText(/This is a preliminary estimate/)).toBeVisible();
   expect(calls.lead[0].estimate_request).toEqual({ size: 18, material: "architectural", pitch: "medium" });
 });
 
@@ -102,13 +102,13 @@ test("the roof replacement page starts on Missouri + Roof Replacement with the e
   await expect(form.getByLabel("Service needed")).toHaveValue("Roof Replacement");
   await expect(form.getByLabel("Roof size in squares")).toBeVisible();
   await expect(page.locator("#estimate")).not.toContainText(/\$\d/);
-  await expect(page.getByRole("heading", { name: "Rough Roof Replacement Estimate" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preliminary Roof Replacement Estimate" })).toBeVisible();
 });
 
 test("the roof cost guide uses the same form", async ({ page }) => {
   const form = await open(page, "/blog/roof-replacement-cost-st-louis-mo");
   await expect(form.getByLabel("Service needed")).toHaveValue("Roof Replacement");
-  await expect(form.getByText("Submit your request to view a rough roof replacement estimate and receive a copy by email.")).toBeVisible();
+  await expect(form.getByText("Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.")).toBeVisible();
 });
 
 test("a failed save keeps every answer and offers both phone numbers", async ({ page }) => {

@@ -68,10 +68,10 @@ test('only a Missouri roof replacement with nothing Illinois about it is eligibl
 })
 
 test('the notice and success wording match the brief word for word', () => {
-  assert.equal(offer.ROUGH_ESTIMATE_NOTICE, 'This is a rough planning estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.')
-  assert.equal(offer.ESTIMATE_OFFER_TEXT, 'Submit your request to view a rough roof replacement estimate and receive a copy by email.')
-  assert.equal(offer.ROUGH_ESTIMATE_HEADLINE, 'Your Rough Roof Replacement Estimate')
-  assert.equal(offer.SUCCESS_MESSAGES.estimate, "Your project request is received. Here's your rough estimate.")
+  assert.equal(offer.ROUGH_ESTIMATE_NOTICE, 'This is a preliminary estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.')
+  assert.equal(offer.ESTIMATE_OFFER_TEXT, 'Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.')
+  assert.equal(offer.ROUGH_ESTIMATE_HEADLINE, 'Your Preliminary Roof Replacement Estimate')
+  assert.equal(offer.SUCCESS_MESSAGES.estimate, "Your project request is received. Here's your preliminary estimate.")
 })
 
 // ── Sealed token ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ test('the confirmation email carries the estimate, the notice and the Missouri p
 
 test('an Illinois email never carries an estimate, even if one is passed in', () => {
   const mail = customerEmail.buildCustomerEmail({ ...base, illinois: true, ilLicensePending: true, roofing: false, roughEstimate: emailEstimate })
-  assert.doesNotMatch(mail.text, /Rough estimate/)
+  assert.doesNotMatch(mail.text, /Preliminary estimate/)
   assert.equal(mail.subject, customerEmail.CUSTOMER_EMAIL_SUBJECT)
 })
 
@@ -260,7 +260,7 @@ test('the page uses the brief wording and the right buttons', () => {
   assert.match(page, /<ShowForState illinois=/) // Illinois visitors never see the Missouri roof job
   assert.ok(page.includes("Let&apos;s Talk About Your Project."))
   assert.ok(form.includes('Get My Free Inspection →'))
-  assert.ok(form.includes('Send Request &amp; Get Rough Estimate') || form.includes('Send Request & Get Rough Estimate'))
+  assert.ok(form.includes('Get My Preliminary Estimate') || form.includes('Get My Preliminary Estimate'))
   assert.ok(form.includes('Email My Updated Estimate'))
   assert.ok(form.includes("I don&apos;t know my roof size"))
   assert.doesNotMatch(form, /defaultChecked|checked=\{true\}/) // no prechecked boxes

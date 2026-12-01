@@ -5,14 +5,14 @@ import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import { EstimatePrompt, ProjectPageProvider, ProjectRequest } from "@/components/project-request";
 import { SITE_URL, businessSchema, faqSchema } from "@/lib/site-pages";
 import { PHONES } from "@/lib/business";
-import { IL_COMING_SOON, PITCHES, type PitchKey } from "@/lib/pricing";
+import { PITCHES, type PitchKey } from "@/lib/pricing";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "@/lib/estimate-offer";
 
 // Since Nov 15 2026 (Mike): no dollar figures on the site. This guide explains what drives the cost; the visitor gets a
 // rough whole-roof number only after a saved request (estimator boxes + request form, src/components/project-request.tsx).
 const path = "/blog/roof-replacement-cost-st-louis-mo";
 const title = "2026 Roof Replacement Cost in St. Louis, MO | RoofingnearmeSTL";
-const description = "What a new roof costs in St. Louis depends on roof size, shingle and pitch. Enter yours and get a rough whole-roof estimate after you send a request.";
+const description = "What a new roof costs in St. Louis depends on roof size, shingle and pitch. Enter yours and see a preliminary whole-roof estimate when you submit.";
 const crumbs = [{ name: "Blog", href: "/blog" }, { name: "Roof Replacement Cost", href: path }];
 
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ const faqs: [string, string][] = [
   ["What if I don't know my roof size?", "Check \"I don't know my roof size\" and send your request anyway. We won't guess a number: we measure your roof and quote it properly."],
   ["Do you price clay, metal or slate online?", "No. Clay, metal and slate need an in-person look, so they're a custom quote. Call Mike to lock your price."],
   ["Do you offer financing?", "Yes. Financing is available for retail roof, siding and gutter projects. Ask during your free evaluation."],
-  ["Does this apply in Illinois?", `No. Roof replacement estimates are for roofing in the St. Louis area of Missouri. ${IL_COMING_SOON}; in Illinois we offer siding, gutters, soffit and fascia.`],
+  ["Does this apply in Illinois?", `Roof replacement estimates are for homes in the St. Louis area of Missouri. In Illinois we offer siding, gutters, soffit and fascia.`],
 ];
 
 const schema = {
@@ -62,7 +62,7 @@ export default function RoofCostGuide() {
         </p>
         <p className="mt-3 text-zinc-700">{ROOF_PRICE_GET}</p>
 
-        <h2 className="mt-10 text-2xl font-extrabold text-black">Get your own rough estimate</h2>
+        <h2 className="mt-10 text-2xl font-extrabold text-black">Get your own preliminary estimate</h2>
         <div className="mt-4"><EstimatePrompt headingLevel="h3" /></div>
 
         <h2 className="mt-10 text-2xl font-extrabold text-black">How pitch changes the price</h2>
@@ -83,7 +83,7 @@ export default function RoofCostGuide() {
         <p className="mt-2 text-zinc-700">These need an in-person look, so they&apos;re a custom quote, not an online price. <a href={PHONES.MO.href} className="font-bold text-brand-ink underline">Call Mike to lock your price: {PHONES.MO.display}</a>.</p>
 
         <h2 className="mt-10 text-2xl font-extrabold text-black">Where these estimates apply</h2>
-        <p className="mt-2 text-zinc-700">Roof replacement estimates are for roofing in the St. Louis area of Missouri. {IL_COMING_SOON}. In Illinois we offer <Link href="/siding" className="underline">siding</Link>, <Link href="/gutters-downspouts" className="underline">gutters</Link>, and <Link href="/soffit-fascia" className="underline">soffit &amp; fascia</Link>.</p>
+        <p className="mt-2 text-zinc-700">Roof replacement estimates are for homes in the St. Louis area of Missouri. In Illinois we offer <Link href="/siding" className="underline">siding</Link>, <Link href="/gutters-downspouts" className="underline">gutters</Link>, and <Link href="/soffit-fascia" className="underline">soffit &amp; fascia</Link>.</p>
 
         <h2 className="mt-10 text-2xl font-extrabold text-black">Roof cost FAQ</h2>
         <div className="mt-4 space-y-3">
@@ -95,7 +95,7 @@ export default function RoofCostGuide() {
         <ProjectPageProvider>
         <div className="mt-12 grid items-start gap-6 xl:-mx-32 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div id="estimate" className="scroll-mt-40 rounded-2xl border-2 border-brand/30 bg-brand-light p-7">
-          <h2 className="text-2xl font-bold text-black">Get your rough estimate: free photo-documented inspection</h2>
+          <h2 className="text-2xl font-bold text-black">Get your preliminary estimate: free photo-documented inspection</h2>
           <p className="mt-2 mb-6 text-sm text-zinc-600">Missouri roofing. During business hours, we call as soon as your request comes in.</p>
           <div className="-mt-4 mb-4"><ReportLink /></div>
           <ProjectRequest tone="light" defaultState="MO" defaultService="Roof Replacement" footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />

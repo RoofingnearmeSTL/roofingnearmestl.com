@@ -67,7 +67,7 @@ export default async function ThankYou({ searchParams }: { searchParams: Promise
           {/* Small print, like a disclaimer (Mike, Oct 29). */}
           {pending && (
             <p className="mt-8 text-xs leading-snug text-zinc-500">
-              Roofing in Illinois is pending our Illinois roofing license, which we expect soon. Until then we don&apos;t quote, schedule or do roof work on Illinois homes. We&apos;ve saved your request and will reach out when roofing opens for Illinois.
+              Roofing in Illinois is pending our Illinois roofing license, so we don&apos;t quote, schedule or do roof work on Illinois homes. We&apos;ve saved your request.
             </p>
           )}
         </div>

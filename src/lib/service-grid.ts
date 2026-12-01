@@ -2,7 +2,6 @@
 // BUSINESS RULE: roofing services are Missouri-only. Illinois cities get siding, gutters and soffit/fascia only,
 // never /services/roof-repair/waterloo-il. The checks at the bottom fail the build if that is ever broken.
 import { INSURANCE_SENTENCE, IL_LEAD_SERVICES, PHONES, offersRoofing, type State } from "./business";
-import { IL_COMING_SOON } from "./pricing";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "./estimate-offer";
 import { assertIllinoisExteriorOnly, cityPages, regionNote, type Scope, type SitePage } from "./site-pages";
 
@@ -34,11 +33,9 @@ export const IL_GRID_CITIES = ["waterloo", "columbia", "belleville", "ofallon", 
 // No dollar figures on pages (Mike, Nov 15 2026): a rough number only after a saved request.
 const priceSentence = `${ROOF_PRICE_HOW} ${ROOF_PRICE_GET}`;
 const trust = (where: string): Section => ({ heading: "Local, insured and accountable", body: `A local crew based in Waterloo, IL, serving ${where}. ${INSURANCE_SENTENCE}, 5.0★ on Google, and our work is backed by a 10-Year Workmanship Warranty.` });
-const ilNote = (city: string): Section => ({ heading: "Roofing in Illinois", body: `${IL_COMING_SOON}. Today in ${city} we repair and replace siding, gutters, downspouts, soffit and fascia.` });
 const callFaq = (c: City): Faq => [`Which number should I call in ${c.page.city}?`, c.state === "MO"
   ? `Call our Missouri line at ${PHONES.MO.display}. For an active leak, emergency tarping is available 24/7. Or request a free inspection online and we'll call as soon as it comes in during business hours.`
   : `Call our Illinois line at ${PHONES.IL.display}, or request a free estimate online and we'll call as soon as it comes in during business hours.`];
-const ilRoofFaq = (c: City): Faq => [`Do you do roofing in ${c.place}?`, `Not yet. ${IL_COMING_SOON}. Today we handle siding, gutters, downspouts, soffit and fascia in ${c.page.city}.`];
 const local = (c: City, heading: string): Section => ({ heading, body: c.page.sections[0].body });
 const region = (c: City): Section => ({ heading: c.state === "MO" ? `Roofs across ${c.page.county}` : `Homes across ${c.page.county}`, body: regionNote(c.page) });
 const fit = (long: string, short: string) => (long.length <= 66 ? long : short);
@@ -49,12 +46,12 @@ export const GRID_SERVICES: GridService[] = [
     key: "roof-replacement", label: "Roof Replacement", hub: "/roof-replacement", roofing: true, leadService: "Roof Replacement",
     title: (place) => fit(`Roof Replacement in ${place} | RoofingnearmeSTL`, `Roof Replacement, ${place}`),
     shortTitle: (place) => `Roof Replacement in ${place}`,
-    description: (place) => `Roof replacement in ${place}: instant cost estimate, free photo-documented inspection, 10-yr workmanship warranty. ${PHONES.MO.display}.`,
+    description: (place) => `Roof replacement in ${place}: instant preliminary estimate when you submit, free photo-documented inspection, 10-yr workmanship warranty. ${PHONES.MO.display}.`,
     h1: (place) => `Roof Replacement in ${place}`,
     intros: [
       (city) => `Thinking about a new roof in ${city}? We start with a free photo-documented inspection, show you every slope and give you a written price, so you know whether you need a full replacement or just a repair.`,
       (city, county) => `${city} homeowners across ${county} get the same straight answer from us: photos of what we found, a clear written price, and no pressure to replace a roof that still has life left.`,
-      (city) => `A roof replacement in ${city} is a big decision. Our free photo report, instant online estimate and 10-year workmanship warranty make it easy to check before you sign anything.`,
+      (city) => `A roof replacement in ${city} is a big decision. Our free photo report, instant preliminary estimate and 10-year workmanship warranty make it easy to check before you sign anything.`,
     ],
     sections: (c) => [
       { heading: `What a new roof costs in ${c.page.city}`, body: priceSentence },
@@ -139,13 +136,11 @@ export const GRID_SERVICES: GridService[] = [
       local(c, `Exteriors in ${c.page.city}: what we look for`),
       region(c),
       { heading: "Photos first, then options", body: "You get close-up photos of every problem area and honest repair vs replace options. If a storm damaged your siding, the photos are yours to keep and share with your insurance carrier." },
-      ilNote(c.page.city!),
       trust(`${c.page.city} and the Metro East`),
     ],
     faqs: (c) => [
       [`Can you repair just a few siding panels in ${c.page.city}?`, "Often, yes. Whether a repair blends in depends on your siding's age, color and what's still available. We'll show you photos and tell you honestly which makes more sense."],
       ["Does hail damage siding?", "Yes. Hail can crack, chip and dent siding, especially on the sides of the house facing the storm. Our photos document what we find."],
-      ilRoofFaq(c),
       callFaq(c),
     ],
   },
@@ -165,13 +160,11 @@ export const GRID_SERVICES: GridService[] = [
       local(c, `Exteriors in ${c.page.city}: what we look for`),
       region(c),
       { heading: "Why gutters matter", body: "Overflowing gutters push water behind the fascia, stain siding and pool next to your foundation. Fixing the gutters, downspouts and fascia together stops the problem at the source." },
-      ilNote(c.page.city!),
       trust(`${c.page.city} and the Metro East`),
     ],
     faqs: (c) => [
       [`How do I know if my gutters need replacing in ${c.page.city}?`, "Look for sagging, leaking seams, rust, gutters pulling away from the house, or water spilling over the sides in heavy rain. We'll tell you whether repairs or new gutters make more sense."],
       ["Can you move my downspouts away from my foundation?", "Yes. We can re-route downspouts and add extensions so water drains away from your home."],
-      ilRoofFaq(c),
       callFaq(c),
     ],
   },
@@ -191,13 +184,11 @@ export const GRID_SERVICES: GridService[] = [
       local(c, `Exteriors in ${c.page.city}: what we look for`),
       region(c),
       { heading: "Fix the cause, not just the board", body: "Rotted fascia is usually a symptom of overflowing gutters or water getting in at the eaves. We find the source, so your new soffit and fascia last." },
-      ilNote(c.page.city!),
       trust(`${c.page.city} and the Metro East`),
     ],
     faqs: (c) => [
       ["What's the difference between soffit and fascia?", "Fascia is the board along the edge of your roofline where the gutters attach. Soffit is the panel underneath the overhang that closes in the eaves and often has vents for your attic."],
       [`Can you replace just the damaged sections in ${c.page.city}?`, "Often, yes. We'll show you photos and recommend repairing sections or replacing the full run, whichever makes more sense."],
-      ilRoofFaq(c),
       callFaq(c),
     ],
   },
