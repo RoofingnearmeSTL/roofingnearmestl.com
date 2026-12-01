@@ -792,7 +792,11 @@ export function ProjectStickyBar() {
 export function AdVideo({ video }: { video: { src: string; poster: string; captions?: string; width: number; height: number; title: string } }) {
   const [playing, setPlaying] = useState(false);
   const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (playing) void ref.current?.play().catch(() => {}); }, [playing]);
+  useEffect(() => {
+    if (!playing) return;
+    void ref.current?.play().catch(() => {});
+    ref.current?.scrollIntoView({ block: "center" }); // clear of the phone call bar and the page header
+  }, [playing]);
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-900" style={{ aspectRatio: `${video.width} / ${video.height}` }}>
       {playing ? (
@@ -804,7 +808,7 @@ export function AdVideo({ video }: { video: { src: string; poster: string; capti
         <button type="button" onClick={() => setPlaying(true)} className="group absolute inset-0 h-full w-full" aria-label={`Play video: ${video.title}`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- small poster, dimensions reserved by the box */}
           <img src={video.poster} alt="" width={video.width} height={video.height} loading="lazy" className="h-full w-full object-cover" />
-          <span className="absolute inset-0 m-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#FFD400] text-2xl text-black shadow-lg group-hover:scale-105">▶</span>
+          <span className="absolute bottom-2 left-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#FFD400] text-xl text-black shadow-lg group-hover:scale-105">▶</span>
         </button>
       )}
     </div>

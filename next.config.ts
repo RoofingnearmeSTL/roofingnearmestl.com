@@ -25,7 +25,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     // Every page except BotID's own check path (it needs to run in a same-origin frame, which DENY would block).
-    return [{ source: "/((?!149e9513-01fa-4fb0-aad4-566afd725d1b).*)", headers: securityHeaders }];
+    return [
+      // The sample report is fictional: keep the PDF itself out of search.
+      { source: "/documents/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/((?!149e9513-01fa-4fb0-aad4-566afd725d1b).*)", headers: securityHeaders }];
   },
   async redirects() {
     return [

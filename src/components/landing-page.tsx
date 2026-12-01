@@ -4,11 +4,13 @@ import Link from "next/link";
 import BrandHeader from "@/components/brand-header";
 import BrandFooter from "@/components/brand-footer";
 import EmergencyBar from "@/components/emergency-bar";
-import { EstimatePrompt, ProjectRequest } from "@/components/project-request";
+import { EstimatePrompt, ProjectPageProvider, ProjectRequest } from "@/components/project-request";
 import HeroBackground from "@/components/hero-background";
 import ProcessSteps from "@/components/process-steps";
 import Certifications from "@/components/certifications";
 import CostFallback from "@/components/cost-fallback";
+import IntakeProof, { ReportLink } from "@/components/intake-proof";
+import SiteProof from "@/components/site-proof";
 import CityReviews from "@/components/city-reviews";
 import { INSURANCE_SHORT, PHONES } from "@/lib/business";
 import { jsonLd, type Scope, type SitePage } from "@/lib/site-pages";
@@ -31,6 +33,8 @@ export type LandingModel = {
   estimatorPlace?: string;
   /** City pages: show real Google reviews for this town ("Why Your Neighbors Chose Us"). */
   reviewsFor?: { city: string; state: "MO" | "IL" };
+  /** Key into PAGE_PHOTOS (site-media.ts). */
+  photoKey?: string;
   schema: object;
 };
 
@@ -38,7 +42,7 @@ const roofingScopes: Scope[] = ["roofing", "mo-all"];
 
 function heroCall(scope: Scope) {
   if (scope === "il-exterior") return { prompt: "Questions about siding, gutters, soffit or fascia? Call our Illinois line:", phones: [PHONES.IL] };
-  if (scope === "exterior") return { prompt: "Call for a free siding, gutter or soffit estimate:", phones: [PHONES.MO, PHONES.IL] };
+  if (scope === "exterior") return { prompt: "Call for a free siding, gutter, soffit or fascia estimate:", phones: [PHONES.MO, PHONES.IL] };
   return { prompt: "Active leak or storm damage? Call for 24/7 emergency tarping (Missouri):", phones: [PHONES.MO] };
 }
 
@@ -47,6 +51,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
   const call = heroCall(model.scope);
   const crumbs = model.breadcrumbs;
   return (
+    <ProjectPageProvider>
     <div className="min-h-screen bg-white text-zinc-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(model.schema)} />
       <EmergencyBar />
@@ -84,11 +89,13 @@ export default function LandingPage({ model }: { model: LandingModel }) {
           <div id="estimate" className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-light border-2 border-brand/30 rounded-2xl p-7 shadow-xl scroll-mt-40">
             <h2 className="text-black font-bold text-2xl leading-tight">Get Your Free Honest {roofing ? "Evaluation" : "Estimate"} in 30 Seconds</h2>
             <p className="text-zinc-600 text-sm mt-2 mb-6">During business hours, we call as soon as we receive your request{roofing ? " with your free photo-documented options" : ""}.</p>
+            <div className="-mt-4 mb-4"><ReportLink variant={model.scope === "il-exterior" ? "illinois" : "standard"} /></div>
             {/* Illinois pages start on Illinois (exterior only); Missouri roofing and city pages start on Missouri. */}
             <ProjectRequest tone="light" defaultState={model.scope === "il-exterior" ? "IL" : roofing ? "MO" : ""} defaultService={model.defaultService} defaultCity={model.city} footer={<p className="text-xs text-zinc-500 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
           </div>
 
-          <div className="lg:col-start-1 lg:row-start-2">
+          <div className="space-y-6 lg:col-start-1 lg:row-start-2">
+            <IntakeProof variant={model.scope === "il-exterior" ? "illinois" : "standard"} />
             <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
               {[["5.0★", "Google Rating"], ["10-Yr", "Workmanship Warranty"], ["Same Day", roofing ? "Free Honest Evaluation" : "Free Estimates"]].map(([value, label]) => (
                 <div key={label} className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">{value}</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide">{label}</div></div>
@@ -122,6 +129,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
       </section>
 
       {model.reviewsFor && <CityReviews city={model.reviewsFor.city} state={model.reviewsFor.state} />}
+      <SiteProof scope={model.scope} photoKey={model.photoKey} />
       <ProcessSteps variant={roofing ? "roofing" : "exterior"} />
       {roofing && <Certifications />}
 
@@ -155,5 +163,6 @@ export default function LandingPage({ model }: { model: LandingModel }) {
 
       <BrandFooter />
     </div>
+    </ProjectPageProvider>
   );
 }

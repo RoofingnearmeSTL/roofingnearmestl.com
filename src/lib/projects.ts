@@ -26,6 +26,8 @@ export type ProjectPhoto = {
   height: number;
   /** "During" = taken while the work was under way. Before slot only; shown with a "During" badge. */
   stage?: "During";
+  /** One plain line shown under the photo. */
+  caption?: string;
 };
 
 export type Project = {
@@ -67,19 +69,19 @@ export const projects: Project[] = [
     service: "Siding, Gutters, Fascia & Window Wraps",
     work: "exterior",
     state: "METRO",
-    problem: "Original beige vinyl siding, gutters and trim on a two-story home.",
-    solution: "New dark gray vinyl lap siding with board & batten on the front, new black gutters and downspouts, new fascia and window wraps.",
+    problem: "Original beige vinyl siding on a two-story home.",
+    solution: "We installed dark gray vinyl lap siding with board & batten on the front. We installed gutters, fascia and window wraps.",
     pairs: [
       {
-        before: { src: `${metro}/before-1.jpg`, alt: "Side of a two-story home with beige vinyl siding before the project", width: 1536, height: 1152 },
-        after: { src: `${metro}/after-1.jpg`, alt: "The same side of the home after new dark gray siding, black gutters and white fascia", width: 1152, height: 1536 },
+        before: { src: `${metro}/before-1.jpg`, alt: "Side of a two-story home with beige vinyl siding before the project", caption: "The original beige vinyl siding.", width: 1536, height: 1152 },
+        after: { src: `${metro}/after-1.jpg`, alt: "The same side of the home with dark gray siding, board & batten on the front, and black gutters and downspouts", caption: "The same side with dark gray siding.", width: 1152, height: 1536 },
       },
       {
-        before: { src: `${metro}/before-2.jpg`, alt: "Back of the home with beige siding and gable vents before the project", width: 1536, height: 1152 },
-        after: { src: `${metro}/after-2.jpg`, alt: "Back corner of the home after new dark gray siding, black gutters and downspouts, and window wraps", width: 1536, height: 1152 },
+        before: { src: `${metro}/before-2.jpg`, alt: "Back of the home with beige siding before the project", caption: "The original beige vinyl siding, from the back.", width: 1536, height: 1152 },
+        after: { src: `${metro}/after-2.jpg`, alt: "Back corner of the home with dark gray siding and black gutters and downspouts", caption: "The back corner with dark gray siding, black gutters and downspouts.", width: 1536, height: 1152 },
       },
     ],
-    extras: [{ src: `${metro}/after-front.jpg`, alt: "Front of the home after: board & batten siding, black gutters, new fascia and window wraps", width: 1170, height: 1565 }],
+    extras: [{ src: `${metro}/after-front.jpg`, alt: "Front of the home with board & batten siding and black gutters", caption: "Board & batten siding and black gutters on the front.", width: 1170, height: 1565 }],
     filters: ["Siding", "Gutters", "Soffit & Fascia"],
     permission: { photos: true, town: false },
     featured: true,
@@ -97,16 +99,16 @@ export const projects: Project[] = [
     solution: "Tore the old roof off down to the decking, then installed RhinoRoof synthetic underlayment, Owens Corning TruDefinition Duration shingles in Onyx Black, ridge cap and a ridge vent.",
     pairs: [
       {
-        before: { src: `${roof}/before-1.jpg`, alt: "Front of the two-story brick home as the job started, with the old roof still on", width: 1600, height: 1200 },
-        after: { src: `${roof}/after-1.jpg`, alt: "The finished roof from the top: new dark shingles with ridge cap and a ridge vent", width: 1600, height: 1200 },
+        before: { src: `${roof}/before-1.jpg`, alt: "Front of the two-story brick home as the job started, with the old roof still on", caption: "The home as the job started. Hail and wind had damaged the old shingles.", width: 1600, height: 1200 },
+        after: { src: `${roof}/after-1.jpg`, alt: "The finished roof from the top: new dark shingles with ridge cap and a ridge vent", caption: "New shingles, with a ridge cap and a vent along the peak.", width: 1600, height: 1200 },
       },
       {
-        before: { src: `${roof}/during-1.jpg`, alt: "Old shingles torn off down to the wood decking on the lower roof by the driveway", width: 1600, height: 1200, stage: "During" },
-        after: { src: `${roof}/after-2.jpg`, alt: "The same lower roof by the driveway finished with new Owens Corning shingles", width: 1600, height: 1200 },
+        before: { src: `${roof}/during-1.jpg`, alt: "Old shingles torn off down to the wood decking on the lower roof by the driveway", caption: "With the old roof off, we can see the wood decking underneath.", width: 1600, height: 1200, stage: "During" },
+        after: { src: `${roof}/after-2.jpg`, alt: "The same lower roof by the driveway finished with new Owens Corning shingles", caption: "The lower roof by the driveway, finished.", width: 1600, height: 1200 },
       },
       {
-        before: { src: `${roof}/during-2.jpg`, alt: "Synthetic underlayment down and Owens Corning Duration shingle bundles loaded along the ridge", width: 1600, height: 1200, stage: "During" },
-        after: { src: `${roof}/after-3.jpg`, alt: "The same ridge finished with ridge cap shingles over the ridge vent", width: 1600, height: 1200 },
+        before: { src: `${roof}/during-2.jpg`, alt: "Synthetic underlayment down and Owens Corning Duration shingle bundles loaded along the ridge", caption: "Underlayment goes on before shingles.", width: 1600, height: 1200, stage: "During" },
+        after: { src: `${roof}/after-3.jpg`, alt: "The same ridge finished with ridge cap shingles over the ridge vent", caption: "The ridge cap covers the peak and lets the attic vent.", width: 1600, height: 1200 },
       },
     ],
     permission: { photos: true, town: false },
