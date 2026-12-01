@@ -11,7 +11,7 @@ export const ESTIMATE_SERVICE = "Roof Replacement";
 /** In the estimate emails (kept as is, Mike Dec 1 2026). The page uses SCREEN_ESTIMATE_HEADLINE. */
 export const ROUGH_ESTIMATE_HEADLINE = "Your Preliminary Roof Replacement Estimate";
 
-/** Shown beside every estimate on screen and in every estimate email (wording from Mike's brief). */
+/** In every estimate email (kept as is, Mike Dec 1 2026). The page uses SCREEN_ESTIMATE_NOTICE. */
 export const ROUGH_ESTIMATE_NOTICE =
   "This is a preliminary estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.";
 
@@ -26,6 +26,8 @@ export const ROOF_PRICE_GET =
 
 /** On the page, beside the number (Mike, Dec 1 2026). */
 export const SCREEN_ESTIMATE_HEADLINE = "Your Free Rough Estimate";
+export const SCREEN_ESTIMATE_NOTICE =
+  "This is a free rough estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.";
 export const PRICE_FACTORS_HEADING = "What goes into your roof replacement price?";
 export const PRICE_FACTORS = [
   "Your free rough estimate gives you a planning number based on the details you entered. Two homes in the St. Louis area can have similar roof sizes and different costs. Material choice, roof pitch and complexity, and the condition of the wood decking beneath the shingles can all affect the price. Applicable city and county permit and building code requirements, along with the manufacturer’s installation instructions, can affect what the job includes.",

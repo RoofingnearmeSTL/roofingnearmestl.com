@@ -78,7 +78,7 @@ test("homepage: the estimator boxes carry size, material and pitch into the form
   await expect(page.locator("#estimate")).not.toContainText(/\$\d/);
   await form.getByRole("button", { name: "Get My Free Rough Estimate" }).click();
   await expect(page.getByText("$10,800").first()).toBeVisible();
-  await expect(page.getByText(/This is a preliminary estimate/)).toBeVisible();
+  await expect(page.getByText(/This is a free rough estimate/)).toBeVisible();
   expect(calls.lead[0].estimate_request).toEqual({ size: 18, material: "architectural", pitch: "medium" });
 });
 

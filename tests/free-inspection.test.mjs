@@ -68,6 +68,7 @@ test('only a Missouri roof replacement with nothing Illinois about it is eligibl
 })
 
 test('the notice and success wording match the brief word for word', () => {
+  assert.equal(offer.SCREEN_ESTIMATE_NOTICE, 'This is a free rough estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.')
   assert.equal(offer.ROUGH_ESTIMATE_NOTICE, 'This is a preliminary estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.')
   assert.equal(offer.ESTIMATE_OFFER_TEXT, 'Submit your contact and roof details to see your free rough estimate. If we need more information, we’ll reach out.')
   assert.equal(offer.ROUGH_ESTIMATE_HEADLINE, 'Your Preliminary Roof Replacement Estimate')

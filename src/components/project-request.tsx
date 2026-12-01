@@ -13,7 +13,7 @@ import { ILLINOIS_ROOFING_NOTICE, isIllinoisRoofingRequest } from "@/lib/illinoi
 import { PHONES, SERVICE_AREA_LINE } from "@/lib/business";
 import { PITCHES, SHINGLE_OPTIONS, SQ_MAX, SQ_MIN, isCustom, usd, type PitchKey, type ShingleKey } from "@/lib/pricing";
 import {
-  ESTIMATE_OFFER_TEXT, ESTIMATE_SERVICE, PRICE_FACTORS, PRICE_FACTORS_HEADING, SCREEN_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, SUCCESS_MESSAGES,
+  ESTIMATE_OFFER_TEXT, ESTIMATE_SERVICE, PRICE_FACTORS, PRICE_FACTORS_HEADING, SCREEN_ESTIMATE_HEADLINE, SCREEN_ESTIMATE_NOTICE, SUCCESS_MESSAGES,
   canShowNumber, roughEstimate, type EstimateInputs, type EstimateOutcome, type RoughEstimate,
 } from "@/lib/estimate-offer";
 import { FORM_ID, yellowButton, MO_ROOFING_SERVICES, SERVICES_BY_STATE, issueChoices } from "@/lib/free-inspection";
@@ -616,7 +616,7 @@ function EstimateBlock({ t, stored, initialEstimate }: { t: Theme; stored: Store
               <p className={`text-base font-bold ${t.text}`}>{outcome.status === "custom_quote" ? `${outcome.materialLabel} is a custom quote: no instant number.` : "Choose a size, material and pitch to see a number."}</p>
             )}
           </div>
-          <p className="rounded-xl bg-[#FFD400] p-3 text-sm font-bold leading-snug text-black">{ROUGH_ESTIMATE_NOTICE}</p>
+          <p className="rounded-xl bg-[#FFD400] p-3 text-sm font-bold leading-snug text-black">{SCREEN_ESTIMATE_NOTICE}</p>
           </div>
           <div data-price-factors className={`space-y-2 text-sm leading-relaxed ${t.body}`}>
             <h4 className={`text-base font-extrabold leading-snug ${t.text}`}>{PRICE_FACTORS_HEADING}</h4>

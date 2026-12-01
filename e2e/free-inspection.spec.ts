@@ -81,7 +81,7 @@ test("a Missouri roof replacement saves once, then shows the server's rough esti
   await expect(page.getByText("Your project request is received. Here's your free rough estimate.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your Free Rough Estimate" })).toBeVisible();
   await expect(page.getByText("$15,000").first()).toBeVisible();
-  await expect(page.getByText(/This is a preliminary estimate based on the information you entered/)).toBeVisible();
+  await expect(page.getByText(/This is a free rough estimate based on the information you entered/)).toBeVisible();
   await expect(page.getByText("A copy of this estimate was sent to the email address on your request.")).toBeVisible();
   expect(calls.lead).toHaveLength(1);
   const sent = calls.lead[0];
