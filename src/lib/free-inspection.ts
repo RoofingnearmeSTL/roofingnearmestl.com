@@ -17,6 +17,8 @@ export const TWO_WEEK_START_CONFIRMED = true;
 /** Shown directly under the headline: the start line, then its conditions right below it (never one without the other). */
 export const TWO_WEEK_START_TEXT = "Most projects start about two weeks after signing";
 export const TWO_WEEK_START_CONDITIONS = "Depending on scope, materials, and weather";
+/** One sentence with its conditions, shown beside the Meet Mike video on pages without the hero line (Mike, Dec 2 2026). */
+export const TWO_WEEK_START_SENTENCE = "Most projects start about two weeks after signing, depending on scope, materials, and weather.";
 
 /** Cleanup practices Mike proposed; the section shows only once he confirms they are done on every job. */
 export const CLEANUP_CONFIRMED = false;

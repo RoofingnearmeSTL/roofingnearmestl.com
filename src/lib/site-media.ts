@@ -7,7 +7,9 @@ export const SAMPLE_REPORT_PREVIEW = { src: "/documents/sample-roof-report-last-
 export const MEET_MIKE_TEXT = "I\u2019m Mike with RoofingnearmeSTL. I\u2019ll start by listening to what\u2019s going on with your home. After the inspection, I\u2019ll walk you through a report with photos, explain your options, and give you straightforward answers to your questions, great communication, no waiting, no runarounds.";
 /** The report's label wherever an Illinois visitor sees it (Mike, Nov 30 2026). */
 export const IL_REPORT_LABEL = "Example from roofing work in Missouri";
-export const MEET_MIKE = { src: "/video/meet-mike.mp4", poster: "/video/meet-mike-poster.webp", width: 1080, height: 1920, title: "Meet Mike from RoofingnearmeSTL" };
+/** The full Meet Mike Short from our YouTube channel (Mike, Dec 2 2026). Uncropped 9:16 with captions in the picture.
+ * The poster is a local copy of the Short's own cover, so nothing loads from YouTube until someone taps play. */
+export const MEET_MIKE = { youtubeId: "gFoph4Q7k_Q", poster: "/video/meet-mike-short-poster.webp", width: 1080, height: 1920, title: "Meet Mike from RoofingnearmeSTL" };
 
 const roof = "/projects/missouri-roof-replacement";
 export type TeachingPhoto = { src: string; width: number; height: number; label: string; alt: string; caption: string };

@@ -505,6 +505,9 @@ Final price depends on pitch, decking condition, tear-off layers, code related i
 
 export const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61592983316574";
 export const FACEBOOK_REVIEWS_URL = `${FACEBOOK_URL}&sk=reviews`;
+/** Review counts Mike gave on Dec 2 2026. Facebook shows "Not yet rated" until a page has more reviews, so we show the count, not stars. */
+export const GOOGLE_REVIEW_COUNT = 5;
+export const FACEBOOK_REVIEW_COUNT = 4;
 // Verified Google Business Profile (Maps listing by its Google ID) and its "Ask for reviews" link.
 // Vercel env vars can override these without a code change.
 export const GOOGLE_BUSINESS_URL = process.env.NEXT_PUBLIC_GOOGLE_BUSINESS_URL || "https://maps.google.com/?cid=14595866484134946559";
