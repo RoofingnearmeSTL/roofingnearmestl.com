@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import BrandHeader from "@/components/brand-header";
 import BrandFooter from "@/components/brand-footer";
+import { PhoneLink } from "@/components/phone-link";
 
 // Keep this page in step with what the site actually collects: the lead form (src/components/lead-form.tsx),
 // lead source tracking, the API route (Supabase, Resend, Twilio, the LEAD_WEBHOOK_URL n8n hook to RoofLink) and the tags in src/components/google-ads.tsx.
@@ -71,7 +72,7 @@ const sections: { heading: string; body: React.ReactNode }[] = [
   {
     heading: "Changes and contact",
     body: (
-      <p>If we change this policy, we&apos;ll update it on this page. Questions? Call RoofingnearmeSTL at <a className="font-bold text-brand-ink" href="tel:+16186125192">618-612-5192</a> (Illinois) or <a className="font-bold text-brand-ink" href="tel:+13142027663">314-202-7663</a> (Missouri).</p>
+      <p>If we change this policy, we&apos;ll update it on this page. Questions? Call RoofingnearmeSTL at <PhoneLink state="IL" className="font-bold text-brand-ink">618-612-5192</PhoneLink> (Illinois) or <PhoneLink state="MO" className="font-bold text-brand-ink">314-202-7663</PhoneLink> (Missouri).</p>
     ),
   },
 ];

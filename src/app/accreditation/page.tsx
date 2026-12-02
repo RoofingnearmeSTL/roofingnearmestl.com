@@ -4,6 +4,7 @@ import ContentShell, { crumbSchema } from "@/components/content-shell";
 import { GOOGLE_BUSINESS_URL, SITE_URL, businessSchema, certifications } from "@/lib/site-pages";
 import { INSURANCE, LEGAL_NAME, PHONES } from "@/lib/business";
 import { usd } from "@/lib/pricing";
+import { PhoneLink } from "@/components/phone-link";
 
 const title = "Insurance, Certifications & Licensing | RoofingnearmeSTL";
 const description = "RoofingnearmeSTL: $1M/$2M general liability insurance, BEI-certified inspector, 10-yr workmanship warranty. Roofing in MO; siding & gutters in MO and IL.";
@@ -57,7 +58,7 @@ export default function Accreditation() {
             ))}
           </tbody>
         </table>
-        <p className="mt-3 text-sm text-zinc-600">Need a certificate of insurance for your HOA, lender or records? Ask and we&apos;ll send a current copy: Missouri <a href={PHONES.MO.href} className="font-bold text-brand-ink underline">{PHONES.MO.display}</a> · Illinois <a href={PHONES.IL.href} className="font-bold text-brand-ink underline">{PHONES.IL.display}</a>.</p>
+        <p className="mt-3 text-sm text-zinc-600">Need a certificate of insurance for your HOA, lender or records? Ask and we&apos;ll send a current copy: Missouri <PhoneLink state="MO" className="font-bold text-brand-ink underline">{PHONES.MO.display}</PhoneLink> · Illinois <PhoneLink state="IL" className="font-bold text-brand-ink underline">{PHONES.IL.display}</PhoneLink>.</p>
       </section>
 
       <section className="mt-10">

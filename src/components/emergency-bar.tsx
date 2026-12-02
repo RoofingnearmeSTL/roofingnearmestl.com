@@ -1,10 +1,11 @@
 import Image from "next/image";
 import { PHONES } from "@/lib/business";
+import { PhoneLink } from "@/components/phone-link";
 
 // Emergency roofing is Missouri only; the Illinois line is for siding, gutters, soffit and fascia.
 export default function EmergencyBar({ illinois = false }: { illinois?: boolean }) {
-  const missouriLine = <><span>24/7 Emergency Roof Repair in Missouri:</span><a href={PHONES.MO.href} className="font-extrabold text-brand hover:text-white">{PHONES.MO.display}</a></>;
-  const illinoisLine = <><span>Illinois Siding &amp; Gutters:</span><a href={PHONES.IL.href} className="font-extrabold text-brand hover:text-white">{PHONES.IL.display}</a></>;
+  const missouriLine = <><span>24/7 Emergency Roof Repair in Missouri:</span><PhoneLink state="MO" className="font-extrabold text-brand hover:text-white">{PHONES.MO.display}</PhoneLink></>;
+  const illinoisLine = <><span>Illinois Siding &amp; Gutters:</span><PhoneLink state="IL" className="font-extrabold text-brand hover:text-white">{PHONES.IL.display}</PhoneLink></>;
   return <div className="bg-black px-4 py-2 text-center text-sm text-white">
     <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
       <Image src="/logo-white.png" alt="RoofingnearmeSTL" width={64} height={48} className="h-6 w-auto" />

@@ -6,6 +6,7 @@ import EmergencyBar from "@/components/emergency-bar";
 import { PHONES } from "@/lib/business";
 import { introVideoUrl } from "@/lib/customer-email";
 import IntroVideoLink from "@/components/intro-video-link";
+import { PhoneLink } from "@/components/phone-link";
 
 export const metadata: Metadata = {
   title: "Thank You | RoofingnearmeSTL",
@@ -44,7 +45,7 @@ export default async function ThankYou({ searchParams }: { searchParams: Promise
               <p className="mt-5 text-2xl font-bold">{urgent ? "We'll call you as soon as we can" : "Our local team will call you"}</p>
               <p className="mt-3 text-zinc-600">
                 {urgent
-                  ? <>Thanks for reaching out to RoofingnearmeSTL. Water coming in? Call us now at <a href={PHONES.IL.href} className="font-bold text-brand-ink">{PHONES.IL.display}</a> and we&apos;ll point you to a licensed Illinois roofer right away.</>
+                  ? <>Thanks for reaching out to RoofingnearmeSTL. Water coming in? Call us now at <PhoneLink state="IL" className="font-bold text-brand-ink">{PHONES.IL.display}</PhoneLink> and we&apos;ll point you to a licensed Illinois roofer right away.</>
                   : <>Thanks for choosing RoofingnearmeSTL. Your request is saved. If your roof needs work now, we&apos;ll point you to a licensed Illinois roofer, and we can help right away with siding, gutters, soffit, fascia and other exterior work.</>}
               </p>
             </>
@@ -61,7 +62,7 @@ export default async function ThankYou({ searchParams }: { searchParams: Promise
             <div className="border rounded-xl p-4">✓ Fully Insured</div>
             <div className="border rounded-xl p-4">✓ 10-Yr Workmanship Warranty</div>
           </div>
-          {illinois && <p className="mt-6 text-sm text-zinc-600">Illinois line: <a href={phone.href} className="font-bold text-brand-ink">{phone.display}</a></p>}
+          {illinois && <p className="mt-6 text-sm text-zinc-600">Illinois line: <PhoneLink state={illinois ? "IL" : "MO"} className="font-bold text-brand-ink">{phone.display}</PhoneLink></p>}
           {videoUrl && <IntroVideoLink url={videoUrl} />}
           <Link href="/" className="inline-block mt-8 bg-brand-ink text-white px-7 py-3 rounded-full font-bold shadow-md shadow-brand/20 hover:bg-brand-ink-dark">Back to Home</Link>
           {/* Small print, like a disclaimer (Mike, Oct 29). */}

@@ -7,6 +7,7 @@ import { SITE_URL, businessSchema, faqSchema } from "@/lib/site-pages";
 import { PHONES } from "@/lib/business";
 import { PITCHES, type PitchKey } from "@/lib/pricing";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "@/lib/estimate-offer";
+import { PhoneLink } from "@/components/phone-link";
 
 // Since Nov 15 2026 (Mike): no dollar figures on the site. This guide explains what drives the cost; the visitor gets a
 // rough whole-roof number only after a saved request (estimator boxes + request form, src/components/project-request.tsx).
@@ -80,7 +81,7 @@ export default function RoofCostGuide() {
         </ul>
 
         <h2 className="mt-10 text-2xl font-extrabold text-black">Clay, metal and slate</h2>
-        <p className="mt-2 text-zinc-700">These need an in-person look, so they&apos;re a custom quote, not an online price. <a href={PHONES.MO.href} className="font-bold text-brand-ink underline">Call Mike to lock your price: {PHONES.MO.display}</a>.</p>
+        <p className="mt-2 text-zinc-700">These need an in-person look, so they&apos;re a custom quote, not an online price. <PhoneLink state="MO" className="font-bold text-brand-ink underline">Call Mike to lock your price: {PHONES.MO.display}</PhoneLink>.</p>
 
         <h2 className="mt-10 text-2xl font-extrabold text-black">Where these estimates apply</h2>
         <p className="mt-2 text-zinc-700">Roof replacement estimates are for homes in the St. Louis area of Missouri. In Illinois we offer <Link href="/siding" className="underline">siding</Link>, <Link href="/gutters-downspouts" className="underline">gutters</Link>, and <Link href="/soffit-fascia" className="underline">soffit &amp; fascia</Link>.</p>

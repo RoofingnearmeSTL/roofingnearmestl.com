@@ -5,6 +5,7 @@ import EmergencyBar from "@/components/emergency-bar";
 import EstimateLink from "@/components/estimate-link";
 import ServiceAreaDirectory from "@/components/service-area-directory";
 import { SITE_URL, areaGroups, businessSchema, cityPages, jsonLd } from "@/lib/site-pages";
+import { PhoneLink } from "@/components/phone-link";
 
 const title = "Areas We Serve: St. Louis Roofing & Metro East Exteriors";
 const description = `Roofing in ${cityPages.filter((page) => page.state === "MO").length} Missouri communities around St. Louis, plus siding, gutters, soffit & fascia in ${cityPages.filter((page) => page.state === "IL").length} Illinois Metro East towns.`;
@@ -59,8 +60,8 @@ export default function AreasWeServePage() {
             We&apos;re a local crew serving {cityPages.length} communities in {areaGroups.length} areas. <b>Missouri:</b> roof repair, roof replacement and storm damage inspections, plus siding, gutters, soffit and fascia. <b>Illinois:</b> siding, gutters, soffit, fascia, trim wraps, porch &amp; patio decks, house soft washing, gable vents and Christmas lights. Find your city below.
           </p>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-            <a href="tel:+16186125192" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Illinois: 618-612-5192</a>
-            <a href="tel:+13142027663" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Missouri: 314-202-7663</a>
+            <PhoneLink state="IL" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Illinois: 618-612-5192</PhoneLink>
+            <PhoneLink state="MO" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Missouri: 314-202-7663</PhoneLink>
             <EstimateLink className="rounded-full bg-brand-ink px-6 py-3 text-center font-bold text-white hover:bg-brand-ink-dark">Free Photo-Documented Report</EstimateLink>
           </div>
           <div className="mt-12"><ServiceAreaDirectory /></div>
