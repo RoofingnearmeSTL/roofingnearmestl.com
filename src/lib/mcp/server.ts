@@ -1,24 +1,40 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MissingTableError, StoreError } from '../data-store/errors'
-import { MIGRATION_HINT, TOOLS, toolList } from './tools'
+import { getSkill, listSkills, SKILL_NAME_RE } from '../data-store/skills-store'
+import { MIGRATION_HINT, TOOLS, mcpToolList, toolList } from './tools'
+import { HARD_RULES, ToolInputError, type ToolCtx } from './tools-shared'
 
 // Minimal, stateless, Streamable-HTTP-compatible MCP server over JSON-RPC 2.0. Hand-rolled (no dependency) so it is
-// easy to vet in a public repo. The route handler (src/app/api/mcp/route.ts) owns HTTP concerns; this module is the
-// pure logic: a constant-time bearer check and a single-message dispatcher. Everything is read-only.
+// easy to vet in a public repo. The route handler (src/app/api/mcp/route.ts) owns HTTP concerns and authentication
+// (bearer token or OAuth, WP-C); this module is the pure logic: a constant-time bearer check and a single-message
+// dispatcher for tools (read and brain write), prompts (one per saved skill) and the initialize instructions.
 
 // The cockpit chat panel and tests call these directly (same dispatcher the HTTP route uses).
 export { toolList }
 
 export const PROTOCOL_VERSION = '2024-11-05'
-export const SERVER_INFO = { name: 'roofingnearmestl-brain', version: '1.0.0' } as const
+// Newest first. initialize answers with the client's version when we support it, otherwise with PROTOCOL_VERSION.
+export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const
+export const SERVER_INFO = { name: 'roofingnearmestl-brain', version: '2.0.0' } as const
+
+// Sent in the initialize result so every client (Claude, ChatGPT, Gemini, Perplexity) starts by loading the memory.
+export const SERVER_INSTRUCTIONS = [
+  'This is the business brain for Roofing Near Me STL (Mike\'s roofing company in the St. Louis area).',
+  'ALWAYS call context_pack first in every conversation: it returns the saved company facts, decisions, pending changes, preferences, answered site facts and what the work queue is waiting on.',
+  'When Mike states a fact, makes a decision, asks for a change or says how he likes things done, save it with memory_save (kind fact, decision, pending_change or preference) so the next chat knows it. When he says "remember this as a skill", use skill_save; run a saved skill with skill_get (they are also available as prompts).',
+  'Work items live in one queue: queue_list to see it, queue_add to add to it, queue_answer_fact when Mike supplies a missing fact, queue_decide when he says yes or no to a decision. Items marked lane auto ship by themselves; do not promise a ship date.',
+  'Save reports and research into department folders with file_save (folder_list shows the folders). report_latest, rankings_local, keyword_ideas and autoship_status read the current numbers.',
+  'Rules you must follow:',
+  ...HARD_RULES.map((r) => `- ${r}`),
+].join('\n')
 
 export type JsonRpcId = string | number | null
 export type RpcResponse =
   | { jsonrpc: '2.0'; id: JsonRpcId; result: unknown }
   | { jsonrpc: '2.0'; id: JsonRpcId; error: { code: number; message: string; data?: unknown } }
 
-export type Ctx = { getClient: () => SupabaseClient | null }
+export type Ctx = { getClient: () => SupabaseClient | null; env?: Record<string, string | undefined>; fetchImpl?: typeof fetch }
 
 // Constant-time bearer comparison. Denies when the configured token is unset/empty (never open by default). SHA-256
 // digests keep the compare constant-time regardless of input length, and the raw token is never logged or returned.
@@ -59,11 +75,48 @@ export async function callTool(name: unknown, args: unknown, ctx: Ctx): Promise<
   if (!client && tool.needsDb !== false) return textResult({ error: 'not_set_up', reason: 'supabase', hint: MIGRATION_HINT }, true)
   const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
   try {
-    return textResult(await tool.run(client as SupabaseClient, a))
+    const toolCtx: ToolCtx = { env: ctx.env ?? process.env, fetchImpl: ctx.fetchImpl }
+    return textResult(await tool.run(client as SupabaseClient, a, toolCtx))
   } catch (e) {
+    if (e instanceof ToolInputError) return textResult({ error: 'invalid_input', reason: e.reason }, true)
+    if (e instanceof StoreError && /^(bad_|too_large)/.test(e.code)) return textResult({ error: 'invalid_input', reason: e.code }, true)
     if (e instanceof MissingTableError) return textResult({ error: 'tables_not_set_up', hint: MIGRATION_HINT }, true)
     if (e instanceof StoreError) return textResult({ error: 'query_failed', code: e.code }, true)
     return textResult({ error: 'unexpected' }, true)
+  }
+}
+
+// ---- prompts: one per saved skill (T-02) ----
+const PROMPT_ARG = { name: 'input', description: 'Anything specific for this run (optional).', required: false }
+
+async function promptsList(ctx: Ctx): Promise<{ name: string; description: string; arguments: unknown[] }[]> {
+  const client = ctx.getClient()
+  if (!client) return []
+  try {
+    return (await listSkills(client)).map((s) => ({ name: s.name, description: (s.description || s.when_to_use || s.name).slice(0, 300), arguments: [PROMPT_ARG] }))
+  } catch {
+    return [] // tables not set up or a query failure: an empty menu, never a protocol error
+  }
+}
+
+async function promptGet(name: unknown, args: unknown, ctx: Ctx): Promise<{ description: string; messages: unknown[] } | null> {
+  const client = ctx.getClient()
+  if (!client || typeof name !== 'string' || !SKILL_NAME_RE.test(name)) return null
+  try {
+    const skill = await getSkill(client, name)
+    if (!skill) return null
+    const extra = args && typeof args === 'object' && typeof (args as Record<string, unknown>).input === 'string' ? ((args as Record<string, unknown>).input as string).trim().slice(0, 2000) : ''
+    const text = [
+      `Run the saved skill "${skill.name}" for Roofing Near Me STL.`,
+      ...(skill.when_to_use ? [`When to use it: ${skill.when_to_use}`] : []),
+      'Start by calling context_pack, then follow these steps using the available tools. Follow the rules in the server instructions.',
+      '',
+      skill.steps,
+      ...(extra ? ['', `Extra input for this run: ${extra}`] : []),
+    ].join('\n')
+    return { description: skill.description || skill.name, messages: [{ role: 'user', content: { type: 'text', text } }] }
+  } catch {
+    return null
   }
 }
 
@@ -85,12 +138,21 @@ export async function handleMessage(msg: unknown, ctx: Ctx): Promise<RpcResponse
   if (isNotification) return null
 
   switch (method) {
-    case 'initialize':
-      return result(id, { protocolVersion: PROTOCOL_VERSION, serverInfo: SERVER_INFO, capabilities: { tools: {} } })
+    case 'initialize': {
+      const asked = typeof params.protocolVersion === 'string' ? params.protocolVersion : ''
+      const version = (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(asked) ? asked : PROTOCOL_VERSION
+      return result(id, { protocolVersion: version, serverInfo: SERVER_INFO, capabilities: { tools: {}, prompts: {} }, instructions: SERVER_INSTRUCTIONS })
+    }
     case 'ping':
       return result(id, {})
     case 'tools/list':
-      return result(id, { tools: toolList() })
+      return result(id, { tools: mcpToolList() })
+    case 'prompts/list':
+      return result(id, { prompts: await promptsList(ctx) })
+    case 'prompts/get': {
+      const p = await promptGet(params.name, params.arguments, ctx)
+      return p ? result(id, p) : error(id, -32602, `Unknown prompt: ${String(params.name)}`)
+    }
     case 'tools/call': {
       const out = await callTool(params.name, params.arguments, ctx)
       if (out && typeof out === 'object' && '__unknownTool' in out) {

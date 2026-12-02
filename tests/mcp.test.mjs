@@ -73,18 +73,19 @@ test('initialize returns protocol 2024-11-05, serverInfo and tools capability', 
   assert.equal(r.status, 200)
   assert.equal(r.data.result.protocolVersion, '2024-11-05')
   assert.ok(r.data.result.serverInfo.name)
-  assert.deepEqual(r.data.result.capabilities, { tools: {} })
+  assert.deepEqual(r.data.result.capabilities, { tools: {}, prompts: {} })
+  assert.match(r.data.result.instructions, /context_pack/)
 })
 
-test('tools/list returns all ten read-only tools with schemas', async () => {
+test('tools/list still returns the ten original read-only tools (plus the brain tools) with schemas', async () => {
   const { call } = load()
   const r = await call(req({ jsonrpc: '2.0', id: 2, method: 'tools/list' }))
   assert.equal(r.status, 200)
   const names = r.data.result.tools.map((t) => t.name)
-  assert.deepEqual(
-    [...names].sort(),
-    ['ad_metrics_summary', 'brain_note', 'brain_recent', 'brain_search', 'business_snapshot', 'competitor_analyze', 'competitor_intel', 'leads_recent', 'metrics', 'recommendations_list'],
-  )
+  for (const n of ['ad_metrics_summary', 'brain_note', 'brain_recent', 'brain_search', 'business_snapshot', 'competitor_analyze', 'competitor_intel', 'leads_recent', 'metrics', 'recommendations_list']) {
+    assert.ok(names.includes(n), `missing ${n}`)
+  }
+  assert.ok(names.includes('context_pack') && names.includes('queue_add'))
   for (const t of r.data.result.tools) {
     assert.equal(typeof t.description, 'string')
     assert.equal(t.inputSchema.type, 'object')
