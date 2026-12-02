@@ -1,0 +1,108 @@
+# After a merge to main: wait for the Vercel production deployment, smoke it, (optionally) promote it, watch the live site for
+# two hours, and roll back if it breaks (promote the previous deployment, then open a revert PR). Two rollbacks in seven days
+# pause autoship (scripts/autoship/pick.mjs).
+#   AUTOSHIP_PROMOTE = auto    (default) Vercel makes the new deployment live by itself; we verify and can roll back.
+#   AUTOSHIP_PROMOTE = staged  the Vercel project must have "Auto-assign custom production domains" OFF; we smoke the
+#                              deployment and promote it ourselves. This then applies to EVERY merge to main.
+# Runs only for autoship commits ("autoship(ID): ...") unless AUTOSHIP_PROMOTE is "staged". Docs: docs/autoship.md.
+name: Autoship release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: autoship-release
+  cancel-in-progress: false
+
+env:
+  AUTOSHIP: ${{ vars.AUTOSHIP || 'shadow' }}
+  AUTOSHIP_PROMOTE: ${{ vars.AUTOSHIP_PROMOTE || 'auto' }}
+
+jobs:
+  release:
+    name: Verify, promote, watch, roll back
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    if: ${{ (vars.AUTOSHIP || 'shadow') != 'off' && (startsWith(github.event.head_commit.message, 'autoship') || vars.AUTOSHIP_PROMOTE == 'staged') }}
+    env:
+      COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      SHA: ${{ github.sha }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      AUTOSHIP_SUPABASE_URL: ${{ secrets.AUTOSHIP_SUPABASE_URL }}
+      AUTOSHIP_SUPABASE_SERVICE_KEY: ${{ secrets.AUTOSHIP_SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: Which change is this
+        id: who
+        run: |
+          FIRST=$(printf '%s' "$COMMIT_MESSAGE" | head -n1)
+          if [[ "$FIRST" =~ ^autoship\(([A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})\):\ revert ]]; then echo "kind=revert" >> "$GITHUB_OUTPUT"; echo "id=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          elif [[ "$FIRST" =~ ^autoship\(([A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})\): ]]; then echo "kind=autoship" >> "$GITHUB_OUTPUT"; echo "id=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          else echo "kind=other" >> "$GITHUB_OUTPUT"; echo "id=" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Wait for the production deployment of this commit
+        id: wait
+        run: node scripts/autoship/release.mjs wait --target production --sha "$SHA"
+      - name: Smoke the new deployment before it is promoted
+        if: steps.wait.outputs.url != ''
+        run: node scripts/autoship/release.mjs smoke --url "${{ steps.wait.outputs.url }}"
+      - name: Promote (staged mode only)
+        if: steps.wait.outputs.url != '' && env.AUTOSHIP_PROMOTE == 'staged'
+        run: node scripts/autoship/release.mjs promote --id "${{ steps.wait.outputs.deployment_id }}"
+      - name: Record the merge
+        if: steps.who.outputs.kind == 'autoship'
+        env:
+          WHO: ${{ steps.who.outputs.id }}
+        run: node scripts/autoship/record.mjs --queue-id "$WHO" --state merged --runtime shipped --detail "merged and deployed"
+
+      - name: Watch the live site for two hours
+        id: watch
+        if: steps.who.outputs.kind == 'autoship' && steps.wait.outputs.url != ''
+        continue-on-error: true
+        run: node scripts/autoship/release.mjs watch --minutes 120 --interval 600
+
+      - name: Roll back production (promote the previous deployment)
+        id: rollback
+        if: steps.watch.outcome == 'failure'
+        run: node scripts/autoship/release.mjs rollback --current "${{ steps.wait.outputs.deployment_id }}"
+      - name: App token for the revert PR
+        id: app
+        if: always() && steps.watch.outcome == 'failure'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.AUTOSHIP_APP_ID }}
+          private-key: ${{ secrets.AUTOSHIP_APP_PRIVATE_KEY }}
+      - name: Open the revert PR
+        if: always() && steps.watch.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          WHO: ${{ steps.who.outputs.id }}
+        run: node scripts/autoship/revert.mjs --sha "$SHA" --queue-id "$WHO" --reason "live-site check failed within two hours"
+      - name: Record the rollback
+        if: always() && steps.watch.outcome == 'failure'
+        env:
+          WHO: ${{ steps.who.outputs.id }}
+        run: node scripts/autoship/record.mjs --queue-id "$WHO" --state rolled_back --runtime rolled_back --detail "rolled back after a failed live-site check"
+      - name: Record success
+        if: steps.who.outputs.kind == 'autoship' && steps.watch.outcome == 'success'
+        env:
+          WHO: ${{ steps.who.outputs.id }}
+        run: node scripts/autoship/record.mjs --queue-id "$WHO" --state promoted --runtime shipped --detail "watched two hours, healthy"
