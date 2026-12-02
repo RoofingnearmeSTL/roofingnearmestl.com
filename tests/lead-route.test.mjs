@@ -519,7 +519,7 @@ test('one Google Ads lead conversion: the live form after the save, never a /tha
   // The project request form (homepage and every form page) reports it once the server answers ok, on the same page.
   const form = fs.readFileSync('src/components/project-request.tsx', 'utf8')
   assert.match(form, /if \(!res\.ok \|\| !data\.ok\) throw new Error\("not saved"\)/)
-  assert.match(form, /reportLeadConversion\(typeof data\.ref === "string" \? data\.ref : crypto\.randomUUID\(\), ilPending \|\| data\.suspected === true, "Project request"\)/)
+  assert.match(form, /reportLeadConversion\(typeof data\.ref === "string" \? data\.ref : crypto\.randomUUID\(\), ilPending \|\| data\.suspected === true, "Project request",\s*\{ email: text\("email"\), phone: text\("phone"\), name: text\("name"\), zip: text\("zip"\) \}\)/)
   assert.doesNotMatch(form, /router\.push|\/thank-you/, 'no redirect: the inline "Request received" message stays')
   assert.match(fs.readFileSync('src/app/page.tsx', 'utf8'), /<ProjectRequest /)
   // Google Ads + Meta are skipped for a pending or suspected lead; the request id is the transaction id (no double count).

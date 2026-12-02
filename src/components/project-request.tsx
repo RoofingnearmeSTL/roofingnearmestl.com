@@ -342,7 +342,11 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       setSubmitted({ stored, estimate: outcome?.status === "ready" ? outcome.estimate : null });
       // One lead conversion per saved request, here and never again (a refresh restores the result without it).
       // License-pending Illinois roofing and suspected bots are not ad conversions.
-      reportLeadConversion(typeof data.ref === "string" ? data.ref : crypto.randomUUID(), ilPending || data.suspected === true, "Project request");
+      // The contact details go to the Google tag only for enhanced conversions (hashed in the browser, never for a
+      // license-pending or suspected request).
+      const text = (key: string) => String(fd.get(key) ?? "");
+      reportLeadConversion(typeof data.ref === "string" ? data.ref : crypto.randomUUID(), ilPending || data.suspected === true, "Project request",
+        { email: text("email"), phone: text("phone"), name: text("name"), zip: text("zip") });
       if (kind === "estimate") reportEngagement("estimate_view", "first");
       requestAnimationFrame(() => document.getElementById(RESULT_ID)?.focus());
     } catch {
