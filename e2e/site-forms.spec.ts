@@ -29,10 +29,16 @@ async function open(page: Page, path: string, options?: { referer?: string }) {
 }
 
 const field = (form: Locator, name: string) => form.locator(`[name="${name}"]`);
+// Step 2 (email, address, city, notes) is an optional section that starts closed.
+async function openMore(form: Locator) {
+  const more = form.locator("details[data-more-details]");
+  if (!(await more.evaluate((el) => (el as HTMLDetailsElement).open))) await more.locator("summary").click();
+}
 
 async function contact(form: Locator, zip = "63122", city = "Kirkwood") {
   await field(form, "name").fill("Test Homeowner");
   await field(form, "phone").fill("314-555-2368");
+  await openMore(form);
   await field(form, "email").fill("pat@example.com");
   await field(form, "address").fill("123 Example St");
   await field(form, "city").fill(city);
@@ -125,6 +131,53 @@ test("a failed save keeps every answer and offers both phone numbers", async ({ 
   await expect(field(form, "address")).toHaveValue("123 Example St");
 });
 
+test("two steps: state, service, name, phone and ZIP are enough, and step 2 starts closed (Dec 1)", async ({ page }) => {
+  const calls = await mockLead(page, { ok: true, ref: "r-short", email: "not_sent" });
+  const form = await open(page, "/");
+  const more = form.locator("details[data-more-details]");
+  await expect(more).not.toHaveAttribute("open", "");
+  await expect(field(form, "email")).toBeHidden();
+  await expect(field(form, "email")).not.toHaveAttribute("required", "");
+  await expect(field(form, "address")).not.toHaveAttribute("required", "");
+  await expect(field(form, "city")).not.toHaveAttribute("required", "");
+  await form.getByText("Missouri", { exact: true }).click();
+  await form.getByLabel("Service needed").selectOption("Gutters / Downspouts");
+  await field(form, "name").fill("Test Homeowner");
+  await field(form, "phone").fill("314-555-2368");
+  await field(form, "zip").fill("63122");
+  await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
+  await expect(page.getByText(/Your project request is received/)).toBeVisible();
+  expect(calls.lead).toHaveLength(1);
+  expect(calls.lead[0]).toMatchObject({ form: "project-request", completion: "quick", property_state: "MO", service_type: "Gutters / Downspouts", zip: "63122" });
+});
+
+test("a mistyped email in step 2 opens the section, shows the error and sends nothing", async ({ page }) => {
+  const calls = await mockLead(page, { ok: true, ref: "r-bad", email: "sent" });
+  const form = await open(page, "/");
+  await form.getByText("Missouri", { exact: true }).click();
+  await form.getByLabel("Service needed").selectOption("Siding");
+  await contact(form);
+  await field(form, "email").fill("pat-at-example");
+  await form.locator("details[data-more-details] summary").click(); // close it again
+  await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
+  await expect(form.locator("details[data-more-details]")).toHaveAttribute("open", "");
+  await expect(form.getByText("Please enter a valid email address")).toBeVisible();
+  await expect(field(form, "email")).toBeFocused();
+  expect(calls.lead).toHaveLength(0);
+});
+
+test("a full request (step 2 filled in) is not marked quick", async ({ page }) => {
+  const calls = await mockLead(page, { ok: true, ref: "r-full", email: "sent" });
+  const form = await open(page, "/");
+  await form.getByText("Missouri", { exact: true }).click();
+  await form.getByLabel("Service needed").selectOption("Siding");
+  await contact(form);
+  await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
+  await expect(page.getByText(/Your project request is received/)).toBeVisible();
+  expect(calls.lead[0]).not.toHaveProperty("completion");
+  expect(calls.lead[0]).toMatchObject({ email: "pat@example.com", address: "123 Example St", city: "Kirkwood" });
+});
+
 test("an email typo gets a suggestion that is applied only when tapped", async ({ page }) => {
   const calls = await mockLead(page, { ok: true, ref: "r-typo", email: "sent" });
   const form = await open(page, "/");
@@ -160,8 +213,10 @@ test("an empty submit shows inline errors and sends nothing", async ({ page }) =
   const form = await open(page, "/");
   await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
   await expect(form.getByText("Choose the state the property is in.")).toBeVisible();
-  await expect(form.getByText("Please enter a valid email address")).toBeVisible();
-  await expect(form.getByText("This field is required").first()).toBeVisible();
+  await expect(form.getByText("Please enter a valid 10-digit phone number")).toBeVisible();
+  await expect(form.getByText("This field is required").first()).toBeVisible(); // the ZIP
+  // Step 2 is optional: an empty email is not an error (Dec 1 two-step form).
+  await expect(form.getByText("Please enter a valid email address")).toHaveCount(0);
   await expect(form.locator('input[name="property_state"]').first()).toBeFocused();
   expect(calls.lead).toHaveLength(0);
 });

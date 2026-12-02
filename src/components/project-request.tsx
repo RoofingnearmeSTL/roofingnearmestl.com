@@ -4,6 +4,9 @@
 // then (Missouri roof replacement only) the rough-estimate inputs, then contact details. Prices appear only after the
 // request is saved, and only from the server's answer. Same endpoint, checks, attribution, spam trap and lead delivery
 // as before. Used on the homepage, every service and city page, the roof cost guide and /free-inspection.
+// Two steps (Mike, Dec 1 2026: "8 fields vs 3-4"): step 1 needs only the state, service, name, phone and ZIP (plus the
+// estimate inputs for a Missouri roof replacement); step 2 (email, street address, city, issue, roof age, notes) is an
+// optional section. One request either way; a request sent with no step-2 contact details is marked completion=quick.
 import Link from "next/link";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -126,7 +129,11 @@ type Tone = keyof typeof THEMES;
 type Theme = (typeof THEMES)[Tone];
 
 type FieldName = "state" | "service" | "size" | "material" | "pitch" | ContactField;
-const CONTACT_FIELDS: ContactField[] = ["name", "phone", "email", "address", "city", "zip"];
+const CONTACT_FIELDS: ContactField[] = ["name", "phone", "zip", "email", "address", "city"];
+/** Step 2: optional. An empty value is fine; an email that is given must still look like an email. */
+const OPTIONAL_CONTACT: ContactField[] = ["email", "address", "city"];
+const contactError = (field: ContactField, value: string) =>
+  OPTIONAL_CONTACT.includes(field) && !String(value ?? "").trim() ? undefined : contactFieldError(field, value);
 const ROOF_AGES = ["<5 years", "5-10 years", "10-15 years", "15-20 years", "20+ years", "Not sure"];
 
 export function ProjectRequest({ tone = "dark", defaultState = "", defaultService = "", defaultCity = "", footer }: {
@@ -166,6 +173,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
   const [submitted, setSubmitted] = useState<{ stored: StoredResult; estimate: RoughEstimate | null } | null>(null);
   const shownAt = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const moreRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => { shownAt.current = Date.now(); }, []);
 
   const result = submitted ?? (restored ? { stored: restored, estimate: null } : null);
@@ -201,7 +209,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       setErrors({});
       if (detail.silent) return;
       requestAnimationFrame(() => {
-        const empty = [...(formRef.current?.querySelectorAll<HTMLInputElement>('input[name="name"], input[name="phone"], input[name="email"], input[name="address"], input[name="city"], input[name="zip"]') ?? [])].find((el) => !el.value.trim());
+        const empty = [...(formRef.current?.querySelectorAll<HTMLInputElement>('input[name="name"], input[name="phone"], input[name="zip"]') ?? [])].find((el) => !el.value.trim());
         (empty ?? formRef.current?.querySelector<HTMLElement>('[name="service"]'))?.focus({ preventScroll: true });
       });
     }
@@ -228,7 +236,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
   function contactBlur(e: React.FocusEvent<HTMLInputElement>) {
     const field = e.currentTarget.name as ContactField;
     const value = e.currentTarget.value;
-    const message = contactFieldError(field, value);
+    const message = contactError(field, value);
     setErrors((prev) => ({ ...prev, [field]: message }));
     if (field === "email") setEmailSuggestion(suggestEmail(value));
   }
@@ -238,14 +246,14 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     if (field === "zip") setZipText(value);
     if (field === "city") setCityText(value);
     if (field === "email" && emailSuggestion) setEmailSuggestion(null);
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: contactFieldError(field, value) }));
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: contactError(field, value) }));
   }
   function applySuggestion() {
     const input = formRef.current?.elements.namedItem("email");
     if (!(input instanceof HTMLInputElement) || !emailSuggestion) return;
     input.value = emailSuggestion;
     setEmailSuggestion(null);
-    setErrors((prev) => ({ ...prev, email: contactFieldError("email", input.value) }));
+    setErrors((prev) => ({ ...prev, email: contactError("email", input.value) }));
     input.focus();
   }
 
@@ -263,7 +271,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     }
     for (const field of CONTACT_FIELDS) {
       const el = form.elements.namedItem(field);
-      const message = contactFieldError(field, el instanceof HTMLInputElement ? el.value : "");
+      const message = contactError(field, el instanceof HTMLInputElement ? el.value : "");
       if (message) found[field] = message;
     }
     return found;
@@ -282,6 +290,8 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     const order: FieldName[] = ["state", "service", "size", "material", "pitch", ...CONTACT_FIELDS];
     const first = order.find((field) => found[field]);
     if (first) {
+      // A step-2 problem (a mistyped email) opens the optional section so the message and the field can be seen.
+      if (OPTIONAL_CONTACT.includes(first as ContactField) && moreRef.current) moreRef.current.open = true;
       flushSync(() => setErrors(found));
       const inputName: Partial<Record<FieldName, string>> = { state: "property_state", size: "roof_size", material: "roof_material", pitch: "roof_pitch" };
       const target = form.querySelector(`[name="${inputName[first] ?? first}"]`);
@@ -293,8 +303,11 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     setSending(true);
     const fd = new FormData(form);
     const estimateRequest = showEstimator ? { size: inputs.size, material: inputs.material, pitch: inputs.pitch } : undefined;
+    // Step 2 skipped (no email, street address, city or notes): the team is told it is a quick request to call back on.
+    const quick = ["email", "address", "city", "details"].every((key) => !String(fd.get(key) ?? "").trim());
     const payload = {
       form: "project-request",
+      ...(quick ? { completion: "quick" } : {}),
       property_state: state,
       name: fd.get("name"),
       phone: fd.get("phone"),
@@ -361,10 +374,11 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
   const fieldError = (name: FieldName) => errors[name] ? <p id={errorId(name)} className={t.error}>{errors[name]}</p> : null;
   const aria = (name: FieldName) => ({ "aria-invalid": errors[name] ? true : undefined, "aria-describedby": errors[name] ? errorId(name) : undefined });
   const star = <span aria-hidden="true" className={t.star}>*</span>;
+  const optional = <span className={`font-normal ${t.muted}`}>(optional)</span>;
   const contact = (name: ContactField, text: string, props: React.InputHTMLAttributes<HTMLInputElement>, help?: ReactNode) => (
     <div>
-      <label htmlFor={id(name)} className={t.label}>{text} {star}</label>
-      <input id={id(name)} name={name} required onBlur={contactBlur} onChange={contactChange} {...props} {...aria(name)} className={t.input + (errors[name] ? t.invalid : "")} />
+      <label htmlFor={id(name)} className={t.label}>{text} {OPTIONAL_CONTACT.includes(name) ? optional : star}</label>
+      <input id={id(name)} name={name} required={!OPTIONAL_CONTACT.includes(name)} onBlur={contactBlur} onChange={contactChange} {...props} {...aria(name)} className={t.input + (errors[name] ? t.invalid : "")} />
       {help && <p className={t.hint}>{help}</p>}
       {fieldError(name)}
     </div>
@@ -397,27 +411,6 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
         </select>
         {fieldError("service")}
       </div>
-
-      {service && (
-        <div className={roofing ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : ""}>
-          <div>
-            <label htmlFor={id("issue")} className={t.label}>What&apos;s going on? <span className={`font-normal ${t.muted}`}>(optional)</span></label>
-            <select id={id("issue")} name="issue_type" value={issue} onChange={(e) => setIssue(e.target.value)} className={t.input}>
-              <option value="">Choose one</option>
-              {issueChoices(service).map((choice) => <option key={choice} value={choice}>{choice}</option>)}
-            </select>
-          </div>
-          {roofing && (
-            <div>
-              <label htmlFor={id("roof_age")} className={t.label}>Age of roof <span className={`font-normal ${t.muted}`}>(optional)</span></label>
-              <select id={id("roof_age")} name="roof_age" defaultValue="" className={t.input}>
-                <option value="">Choose one</option>
-                {ROOF_AGES.map((age) => <option key={age} value={age}>{age}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
-      )}
 
       {roofing && state === "MO" && !ilRoofing && (
         <label className={`flex items-center gap-2 rounded-xl border border-red-400/60 px-3 py-3 text-base leading-snug font-bold ${t.text}`}>
@@ -485,22 +478,49 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
         {contact("name", "Your name", { autoComplete: "name", maxLength: 100 })}
         {contact("phone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 30 })}
       </div>
-      {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "We email a copy of your estimate here." : "We send your request details here.")}
-      {emailSuggestion && (
-        <p className={`-mt-2 text-sm ${t.body}`}>
-          Did you mean <strong>{emailSuggestion}</strong>?{" "}
-          <button type="button" onClick={applySuggestion} className={t.link}>Use {emailSuggestion}</button>
-        </p>
-      )}
-      {contact("address", "Street address", { autoComplete: "street-address", maxLength: 200 })}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {contact("city", "City", { autoComplete: "address-level2", maxLength: 80, defaultValue: defaultCity })}
-        {contact("zip", "ZIP code", { inputMode: "numeric", autoComplete: "postal-code", maxLength: 5, pattern: "\\d{5}" })}
-      </div>
-      <div>
-        <label htmlFor={id("details")} className={t.label}>Anything else we should know? <span className={`font-normal ${t.muted}`}>(optional)</span></label>
-        <textarea id={id("details")} name="details" rows={3} maxLength={2000} className={t.input} />
-      </div>
+      {contact("zip", "ZIP code of the property", { inputMode: "numeric", autoComplete: "postal-code", maxLength: 5, pattern: "\\d{5}" })}
+
+      {/* Step 2: optional. Closed by default so the form is short; the request can be sent without opening it. */}
+      <details ref={moreRef} data-more-details="" className={`rounded-2xl border p-4 ${t.details}`}>
+        <summary className={`cursor-pointer text-base leading-snug font-bold ${t.text}`}>
+          {numberPossible ? "Add your email for a copy of the estimate, plus address or notes" : "Add your email, address or notes"} {optional}
+        </summary>
+        <div className="mt-3 space-y-4">
+          {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "We email a copy of your estimate here." : "We send your request details here.")}
+          {emailSuggestion && (
+            <p className={`-mt-2 text-sm ${t.body}`}>
+              Did you mean <strong>{emailSuggestion}</strong>?{" "}
+              <button type="button" onClick={applySuggestion} className={t.link}>Use {emailSuggestion}</button>
+            </p>
+          )}
+          {contact("address", "Street address", { autoComplete: "street-address", maxLength: 200 })}
+          {contact("city", "City", { autoComplete: "address-level2", maxLength: 80, defaultValue: defaultCity })}
+          {service && (
+            <div className={roofing ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : ""}>
+              <div>
+                <label htmlFor={id("issue")} className={t.label}>What&apos;s going on? {optional}</label>
+                <select id={id("issue")} name="issue_type" value={issue} onChange={(e) => setIssue(e.target.value)} className={t.input}>
+                  <option value="">Choose one</option>
+                  {issueChoices(service).map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+                </select>
+              </div>
+              {roofing && (
+                <div>
+                  <label htmlFor={id("roof_age")} className={t.label}>Age of roof {optional}</label>
+                  <select id={id("roof_age")} name="roof_age" defaultValue="" className={t.input}>
+                    <option value="">Choose one</option>
+                    {ROOF_AGES.map((age) => <option key={age} value={age}>{age}</option>)}
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
+          <div>
+            <label htmlFor={id("details")} className={t.label}>Anything else we should know? {optional}</label>
+            <textarea id={id("details")} name="details" rows={3} maxLength={2000} className={t.input} />
+          </div>
+        </div>
+      </details>
       {/* Spam trap: hidden from people, bots fill it in. */}
       <input name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-px w-px opacity-0" />
 

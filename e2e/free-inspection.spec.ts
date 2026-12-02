@@ -31,12 +31,18 @@ async function open(page: Page) {
 }
 
 const field = (form: Locator, name: string) => form.locator(`[name="${name}"]`);
+// Step 2 (email, address, city, notes) is an optional section that starts closed.
+async function openMore(form: Locator) {
+  const more = form.locator("details[data-more-details]");
+  if (!(await more.evaluate((el) => (el as HTMLDetailsElement).open))) await more.locator("summary").click();
+}
 // The project form area (form, then result): prices may appear here only after a request is saved.
 const formArea = (page: Page) => page.locator("#project-form");
 
 async function contact(form: Locator) {
   await field(form, "name").fill("Test Homeowner");
   await field(form, "phone").fill("314-555-2368");
+  await openMore(form);
   await field(form, "email").fill("pat@example.com");
   await field(form, "address").fill("123 Example St");
   await field(form, "city").fill("Kirkwood");

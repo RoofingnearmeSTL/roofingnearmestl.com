@@ -302,14 +302,17 @@ Integration wiring added on top of the packages:
   allowed phrase; the Meta Illinois form ending no longer uses it.
 - Playwright servers blank every new secret; staff cockpit tests run.
 
-Waiting on PR #96 (its files were not touched):
-- T-17 on the main intake forms (homepage, /free-inspection, service/town page heroes, cost guide): make
-  `ProjectRequest` start with name, phone, ZIP and service, or put `QuickRequest` first, then update the two e2e specs.
-- T-14: pass `{ email, phone, name, zip }` as the 4th argument of `reportLeadConversion` in `project-request.tsx`, and
-  switch its `tel:` links to `<PhoneLink>` (call conversions already fire for them through the click listener).
+Done after PR #96 merged (main merged into this branch):
+- T-17 on the main intake forms (homepage, /free-inspection, service/town page heroes, cost guide): `ProjectRequest` is
+  two-step. Step 1 is the state, service, name, phone and ZIP, plus the estimate inputs for a Missouri roof replacement
+  (AGENTS.md section 3 keeps the estimator). Step 2 is a closed "Add your email, address or notes (optional)" section.
+  It is still one request; a request with no step-2 details is sent with `completion=quick`. Tests: three new cases in
+  `e2e/site-forms.spec.ts`, plus both spec helpers open step 2 before filling it.
+- T-14: `project-request.tsx` passes `{ email, phone, name, zip }` to `reportLeadConversion`. Its `tel:` links stay
+  plain links: the sitewide click listener already reports them as call conversions.
 
-Before `AUTOSHIP=shadow|on`: update the Brain-Data `queue/queue.json` statuses of the items built here (they are still
-`queued`), or the pick job will try to build them again.
+The Brain-Data `queue/queue.json` statuses were updated in the fix round (built items are `done`). Before
+`AUTOSHIP=shadow|on`, still check the cockpit queue for anything already live.
 
 Blocked / manual: GP-02 branching (Meta API), GP-06 PDF (not built from repo code), GP-16 (GA4 Admin), GP-17/US-001/US-003
 (decisions and listings), PlePer connector verification.
