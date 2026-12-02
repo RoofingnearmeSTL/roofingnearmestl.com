@@ -13,7 +13,6 @@ const COPY_FILE = /\.(?:tsx?|jsx?|mdx?|html|json|txt|xml)$/i
 const IL_PATH = /(?:^|[/_-])(?:il|illinois)(?:[/_.-]|$)|waterloo|belleville|o-?fallon-il|columbia-il|millstadt|dupo|smithton|red-bud|monroe-county|siding-gutters/i
 const URL_RE = /\bhttps?:\/\/([^\s/)"'`<>\]]+)([^\s)"'`<>\]]*)/gi
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g
-const OK_EMAIL_DOMAINS = ['example.com', 'roofingnearmestl.com']
 const GUARD_WEAKEN = /assertIllinoisExteriorOnly|illinois-guard|offersRoofing|ROOFING_STATES|content-lint|lintContent/
 
 export function factsSet(root) {
