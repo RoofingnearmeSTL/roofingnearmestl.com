@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { serverSupabase } from "@/lib/data-store/server-client";
 import { checkRole } from "@/lib/dashboard-auth";
 import { loadCockpit, type Part } from "@/lib/cockpit/data";
-import { DEPARTMENTS } from "@/lib/cockpit/departments";
+import { DEPARTMENTS, getDepartment } from "@/lib/cockpit/departments";
 import { parseMarkdown } from "@/lib/brain/markdown";
 import { formatCentral } from "@/lib/dashboard/time";
 import { Card, NotSetUp, Section, SourceNote, Stat } from "@/components/dashboard/ui";
@@ -29,8 +29,8 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
   const role = checkRole(h.get("authorization"), process.env.DASHBOARD_PASSWORD, process.env.DASHBOARD_STAFF_PASSWORD).role ?? "staff";
   const isOwner = role === "owner";
   const data = await loadCockpit(serverSupabase(process.env), first(sp.dept));
-  const deptSlug = "department" in data ? data.department.slug : "all";
-  const dept = DEPARTMENTS.find((d) => d.slug === deptSlug) ?? DEPARTMENTS[0];
+  // The department comes from the link even before the database is set up, so the switcher and chat focus always follow it.
+  const dept = "department" in data ? data.department : getDepartment(first(sp.dept));
 
   const switcher = (
     <nav aria-label="Departments" className="mt-4 flex gap-2 overflow-x-auto pb-1">

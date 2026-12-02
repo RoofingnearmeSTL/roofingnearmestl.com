@@ -110,7 +110,8 @@ test.describe("signed in", () => {
     await page.getByLabel("City, state and ZIP", { exact: true }).fill("Kirkwood, MO 63122");
     await page.getByLabel("Storm event date (date of loss)", { exact: true }).fill("2026-05-10");
 
-    await page.locator('input[type="file"][accept^="image"]').setInputFiles({ name: "roof.png", mimeType: "image/png", buffer: png(40, 30) });
+    // The report's own photo input (the "Publish to website" panel below has a second one, "1. Add photos").
+    await page.getByRole("button", { name: "Add photos", exact: true }).setInputFiles({ name: "roof.png", mimeType: "image/png", buffer: png(40, 30) });
     await expect(page.getByText("Photo 1 · no date in the file")).toBeVisible();
     await page.getByLabel("Caption", { exact: true }).fill("Hail hit on the north slope");
 

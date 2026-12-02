@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { E2E_DASHBOARD_PASSWORD } from "./test-env";
+import { E2E_DASHBOARD_PASSWORD, E2E_STAFF_PASSWORD } from "./test-env";
 
 // The cockpit home inside /dashboard. The test server holds no database or Anthropic key, so nothing real is called:
-// the chat reply is faked in the browser. Staff-role tests run only when the dashboard test server also has
-// DASHBOARD_STAFF_PASSWORD set to STAFF_PASSWORD below and E2E_STAFF_CONFIGURED=1 is exported (see the report notes).
+// the chat reply is faked in the browser. The dashboard test server also has DASHBOARD_STAFF_PASSWORD (playwright.config.ts).
 
-const STAFF_PASSWORD = "e2e-staff-password-only-for-local-tests";
+const STAFF_PASSWORD = E2E_STAFF_PASSWORD;
 const basic = (pw: string) => "Basic " + Buffer.from("u:" + pw).toString("base64");
 
 test("the cockpit asks for a password and is not indexed", async ({ request }) => {
@@ -73,12 +72,12 @@ test.describe("signed in as owner", () => {
     await page.goto("/dashboard/cockpit");
     await page.getByLabel("Message").fill("hello");
     await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByRole("alert")).toContainText("ANTHROPIC_API_KEY");
+    // Scoped to the chat's own alert: Next.js also renders an (empty) route announcer with role "alert".
+    await expect(page.getByRole("alert").filter({ hasText: "ANTHROPIC_API_KEY" })).toBeVisible();
   });
 });
 
 test.describe("signed in as staff", () => {
-  test.skip(process.env.E2E_STAFF_CONFIGURED !== "1", "needs DASHBOARD_STAFF_PASSWORD on the dashboard test server");
   test.use({ httpCredentials: { username: "staff", password: STAFF_PASSWORD } });
 
   test("staff land on the cockpit and cannot decide, undo or mark tests", async ({ page, request }) => {
