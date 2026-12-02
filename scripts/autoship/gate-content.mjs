@@ -30,6 +30,13 @@ export function stateForPath(p) {
   return undefined
 }
 
+const TEST_FILE = /^(?:tests|e2e)\//
+const PUBLISHED = /^(?:src|public)\//
+const OK_EMAIL = /(?:^|\.)(?:example\.(?:com|org|net)|roofingnearmestl\.com)$|\.(?:invalid|test|example)$/i
+const JSON_LD = /<script\s+type=["']application\/ld\+json["'](?![^>]*\bsrc=)/i
+const TOKEN_SHAPES = /(?:sk-ant-|ghp_|github_pat_|AKIA[0-9A-Z]{8}|xox[bp]-|eyJ[A-Za-z0-9_-]{20,}\.)/
+const GENERIC_SECRET = /(?:api[_-]?key|secret|token|password)\s*[:=]\s*['"][^'"]{12,}['"]/i
+
 export function checkContent(files, { lintContent, allowedHosts, allow = [] } = {}) {
   const errors = []
   const warnings = []
@@ -37,37 +44,36 @@ export function checkContent(files, { lintContent, allowedHosts, allow = [] } = 
   for (const f of files) {
     if (f.status === 'deleted' || f.binary) continue
     const where = f.path
-    // raw checks on every added line of any text file
+    const isTest = TEST_FILE.test(f.path)
+    const published = PUBLISHED.test(f.path) && !isTest
     f.added.forEach((line) => {
-      if (/<\s*(?:script|iframe|object|embed)\b/i.test(line) || /<\s*Script\b/.test(line)) errors.push(`${where}: forbidden_markup (script/iframe/embed): "${line.trim().slice(0, 60)}"`)
-      if (/dangerouslySetInnerHTML/.test(line) && !/application\/ld\+json/.test(line)) errors.push(`${where}: dangerouslySetInnerHTML (only JSON-LD allowed)`)
+      // what visitors' browsers would load or run (tests and docs are not published)
+      if (published) {
+        const jsonLd = JSON_LD.test(line)
+        if (!jsonLd && (/<\s*(?:script|iframe|object|embed)\b/i.test(line) || /<\s*Script\b/.test(line))) errors.push(`${where}: forbidden_markup (script/iframe/embed): "${line.trim().slice(0, 60)}"`)
+        if (/dangerouslySetInnerHTML/.test(line) && !/\bjsonLd\s*\(/.test(line)) errors.push(`${where}: dangerouslySetInnerHTML (only the jsonLd() helper is allowed)`)
+        for (const m of line.matchAll(URL_RE)) {
+          const host = m[1].toLowerCase().replace(/:\d+$/, '')
+          if (!hosts.has(host) && !host.endsWith('.roofingnearmestl.com')) errors.push(`${where}: outside_link: ${host}`)
+        }
+      }
+      // anything, anywhere: running code, reading the environment, secrets, real contact data
       if (/\b(?:eval|new\s+Function)\s*\(|document\.write\s*\(|\.innerHTML\s*=/.test(line)) errors.push(`${where}: unsafe_code: "${line.trim().slice(0, 60)}"`)
-      for (const m of line.matchAll(URL_RE)) {
-        const host = m[1].toLowerCase().replace(/:\d+$/, '')
-        if (!hosts.has(host) && !host.endsWith('.roofingnearmestl.com')) errors.push(`${where}: outside_link: ${host}`)
-      }
-      for (const m of line.matchAll(EMAIL_RE)) {
-        if (!OK_EMAIL_DOMAINS.includes(m[1].toLowerCase())) errors.push(`${where}: email_address (no real contact data in the repo): ${m[1]}`)
-      }
       if (/\bprocess\.env\b(?!\.NEXT_PUBLIC_)|child_process|\bspawn(?:Sync)?\s*\(|\bexec(?:Sync|File)\s*\(/.test(line) && !f.path.startsWith('docs/')) errors.push(`${where}: env_or_process_access: "${line.trim().slice(0, 60)}"`)
-      if (/(?:sk-ant|ghp_|github_pat_|AKIA|xox[bp]-|eyJ[A-Za-z0-9_-]{20,}\.)/.test(line) || /(?:api[_-]?key|secret|token|password)\s*[:=]\s*['"][^'"]{12,}['"]/i.test(line)) errors.push(`${where}: secret_like_text`)
+      for (const m of line.matchAll(EMAIL_RE)) {
+        if (!OK_EMAIL.test(m[1])) errors.push(`${where}: email_address (use example.com in fixtures; no real contact data in the repo): ${m[1]}`)
+      }
+      if (TOKEN_SHAPES.test(line) || (!isTest && GENERIC_SECRET.test(line))) errors.push(`${where}: secret_like_text`)
     })
-    // removing guard wording
     for (const line of f.removed) {
       if (GUARD_WEAKEN.test(line) && !f.added.some((a) => GUARD_WEAKEN.test(a))) errors.push(`${where}: guard_removed: "${line.trim().slice(0, 60)}"`)
     }
-    if (!COPY_FILE.test(f.path)) continue
+    if (!COPY_FILE.test(f.path) || isTest) continue
     const state = stateForPath(f.path)
-    const fragments = f.path.endsWith('.json') || /\.mdx?$|\.txt$|\.html$/.test(f.path) ? f.added.filter((l) => l.trim()) : extractCopy(f.added)
+    const fragments = /\.(?:json|mdx?|txt|html)$/.test(f.path) ? f.added.filter((l) => l.trim()) : extractCopy(f.added)
+    // each fragment is judged on its own: joining a whole page would pair roofing wording on one line with Illinois on another
     for (const frag of fragments) {
-      const r = lintContent(frag, { state, allow })
-      for (const e of r.errors) errors.push(`${where}: ${e}`)
-    }
-    // a whole added block read together catches wording split across lines
-    const joined = fragments.join(' ')
-    if (fragments.length > 1) {
-      const r = lintContent(joined, { state, allow })
-      for (const e of r.errors) if (!errors.includes(`${where}: ${e}`)) errors.push(`${where}: ${e}`)
+      for (const e of lintContent(frag, { state, allow }).errors) errors.push(`${where}: ${e}`)
     }
   }
   return { gate: 'autoship/content', ok: errors.length === 0, errors: [...new Set(errors)], warnings }

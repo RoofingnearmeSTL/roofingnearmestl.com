@@ -91,6 +91,9 @@ export const DENY = [
   'src/app/api/**',
   'src/app/dashboard/**',
   'src/app/.well-known/**',
+  'src/components/google-ads.tsx',
+  'src/components/phone-link.tsx',
+  'src/components/quick-request.tsx',
   'src/components/project-request.tsx', // lead form: changes there are Mike's
   'src/components/intake-proof.tsx',
 ]
