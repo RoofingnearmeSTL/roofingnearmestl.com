@@ -3,6 +3,8 @@ import { createGitHubReader, GitHubError, type TreeEntry } from './github'
 import { COMPANIES_JSON, changesJsonKey, isNotePath, recommendationsCompany } from './paths'
 import { parseNote } from './parse-note'
 import { parseRecommendations } from './parse-recommendations'
+import { parseQueue, QUEUE_PATH } from './parse-queue'
+import type { QueueItem } from '../data-store/automation-types'
 import { countSitemapLines, humanizeSlug, parseChangesJson, parseCompanies } from './parse-changes'
 import type { BrainStore, LinkRow, NoteRow, RecommendationRow, ScanRow } from '../data-store/brain-store'
 import { MissingTableError, StoreError } from '../data-store/errors'
@@ -38,6 +40,8 @@ export type SyncArgs = {
   trigger: 'cron' | 'manual'
   full?: boolean
   allowLargeDelete?: boolean
+  /** Optional: when given, queue/queue.json from the repo is loaded into work_queue (never fails the notes copy). */
+  queue?: { upsertQueueFromBrain(items: QueueItem[]): Promise<{ upserted: number; dropped: number }> }
 }
 
 async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
@@ -264,8 +268,25 @@ export async function runBrainSync(args: SyncArgs): Promise<SyncResult> {
     if (linksToDelete.length) await store.deleteLinks(linksToDelete)
     if (linksToUpsert.length) await store.upsertLinks(linksToUpsert)
 
+    // Queue (best effort): queue/queue.json -> work_queue. A failure here is recorded as a skipped entry, never a failed run.
+    let queueItems = 0
+    const queueEntry = args.queue ? byPath.get(QUEUE_PATH) : undefined
+    if (args.queue && queueEntry && queueEntry.size <= MAX_FILE_BYTES && canFetch()) {
+      try {
+        const parsedQueue = parseQueue(await reader.blobText(queueEntry.sha))
+        if (!parsedQueue.ok) skipped.push({ path: QUEUE_PATH, reason: parsedQueue.reason })
+        else {
+          queueItems = (await args.queue.upsertQueueFromBrain(parsedQueue.items)).upserted
+          if (parsedQueue.skipped) skipped.push({ path: QUEUE_PATH, reason: `${parsedQueue.skipped}_items_invalid` })
+        }
+      } catch (e) {
+        skipped.push({ path: QUEUE_PATH, reason: e instanceof MissingTableError ? 'queue_table_missing' : 'queue_failed' })
+      }
+    }
+
     // (g) finish
     const counts = {
+      queue_items: queueItems,
       notes_total: finalPaths.size,
       notes_changed: noteRows.length,
       notes_removed: removedNotes.length,
