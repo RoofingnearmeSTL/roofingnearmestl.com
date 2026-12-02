@@ -25,7 +25,7 @@ export function factsSet(root) {
   }
 }
 
-export function stateForPath(p, text = '') {
+export function stateForPath(p) {
   if (IL_PATH.test(p)) return 'IL'
   return undefined
 }

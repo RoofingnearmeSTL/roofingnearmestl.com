@@ -19,6 +19,9 @@ const { record } = await g('record.mjs')
 const { buildPrompt } = await g('prompt.mjs')
 const { stores } = await g('lib/db.mjs')
 const config = await g('config.mjs')
+const { plan: revertPlan, revert } = await g('revert.mjs')
+const { verify, planChecks, runChecks, cleanEnv } = await g('verify.mjs')
+import { execFileSync } from 'node:child_process'
 
 // ---- schedule rules --------------------------------------------------------------------------------------------------
 test('working window: weekdays 9:00-14:59 Central, winter and summer time', () => {
@@ -229,7 +232,7 @@ test('record: updates the run and the queue row; invalid states are refused; rev
 const wfDir = path.join(root, '.github/workflows')
 const wf = (n) => yaml.load(fs.readFileSync(path.join(wfDir, n), 'utf8'))
 const wfText = (n) => fs.readFileSync(path.join(wfDir, n), 'utf8')
-const WORKFLOWS = ['autoship.yml', 'autoship-gates.yml', 'autoship-release.yml', 'autoship-undo.yml', 'autoship-facts.yml']
+const WORKFLOWS = ['autoship.yml', 'autoship-gates.yml', 'autoship-release.yml', 'autoship-undo.yml', 'autoship-facts.yml', 'autoship-report.yml']
 
 test('autoship workflows parse, default to shadow, never use pull_request_target, and pin permissions', () => {
   for (const n of WORKFLOWS) {
@@ -287,4 +290,74 @@ test('config: limits match the plan', () => {
   assert.equal(DEFAULT_MODE, 'shadow')
   assert.equal(MODELS.critic, 'claude-opus-5-5')
   assert.equal(MODELS.implement, 'claude-sonnet-5-5')
+})
+
+test('monday report workflow: Monday 11:00 UTC, Bearer CRON_SECRET, week validated', () => {
+  const w = wf('autoship-report.yml')
+  assert.equal(w.on.schedule[0].cron, '0 11 * * 1')
+  const t = wfText('autoship-report.yml')
+  assert.match(t, /Authorization: Bearer \$\{CRON_SECRET\}/)
+  assert.match(t, /\^\[0-9\]\{4\}/)
+  assert.match(t, /\/api\/report\/weekly/)
+})
+
+// ---- revert, verify ----------------------------------------------------------------------------------------------------
+test('revert: validated plan, git revert on a fresh branch from main, PR with both labels, auto-merge, token only in the push', () => {
+  assert.throws(() => revertPlan({ sha: 'zz', queueId: 'WW-001', repo: 'a/b' }), /bad_sha/)
+  assert.throws(() => revertPlan({ sha: 'abcdef1', queueId: 'ww 001', repo: 'a/b' }), /bad_queue_id/)
+  const p = revertPlan({ sha: 'abcdef1234567890abcdef1234567890abcdef12', queueId: 'WW-001', reason: 'bad `rm -rf` $(x)', repo: 'org/site' })
+  assert.equal(p.branch, 'autoship/revert-ww-001-abcdef1')
+  assert.ok(!/[`$]/.test(p.body), 'the reason is stripped of shell characters (it is also never passed through a shell)')
+  const calls = []
+  const run = (cmd, args) => { calls.push([cmd, ...args]); return cmd === 'gh' && args[1] === 'create' ? 'https://github.com/org/site/pull/55\n' : '' }
+  const out = revert(p, { run, token: 'APP-TOKEN' })
+  assert.equal(out.url, 'https://github.com/org/site/pull/55')
+  const flat = calls.map((c) => c.join(' '))
+  assert.ok(flat.some((c) => c.startsWith('git checkout -B autoship/revert-ww-001-abcdef1 origin/main')))
+  assert.ok(flat.some((c) => c.startsWith('git revert --no-edit --no-commit abcdef1234567890')))
+  assert.ok(flat.some((c) => c.includes('--label autoship') && c.includes('--label autoship-revert')))
+  assert.ok(flat.some((c) => c.startsWith('gh pr merge https://github.com/org/site/pull/55 --auto --squash')))
+  assert.equal(flat.filter((c) => c.includes('APP-TOKEN')).length, 1, 'the token appears only in the push command')
+  assert.ok(flat.find((c) => c.includes('APP-TOKEN')).startsWith('git push'))
+})
+
+test('verify: check plan, stripped environment, failures reported by name', () => {
+  const files = [{ path: 'src/app/page.tsx', status: 'modified' }, { path: 'src/gone.ts', status: 'deleted' }, { path: 'public/a.png', status: 'added' }, { path: 'tests/a.test.mjs', status: 'added' }]
+  const plan = planChecks(files)
+  assert.deepEqual(plan[0].args, ['eslint', 'src/app/page.tsx', 'tests/a.test.mjs'])
+  assert.deepEqual(plan.map((c) => c.name), ['eslint', 'types', 'tests'])
+  const env = cleanEnv({ PATH: '/bin', HOME: '/h', ANTHROPIC_API_KEY: 'k', AUTOSHIP_SUPABASE_SERVICE_KEY: 's', GITHUB_TOKEN: 't' })
+  assert.deepEqual(Object.keys(env).sort(), ['CI', 'HOME', 'LANG', 'NEXT_TELEMETRY_DISABLED', 'NODE_ENV', 'PATH'])
+  const errors = runChecks([{ name: 'types', cmd: 'x', args: [] }, { name: 'tests', cmd: 'y', args: [] }], { cwd: '.', exec: (cmd) => { if (cmd === 'x') throw Object.assign(new Error('f'), { stdout: 'out', stderr: 'TS2322 bad' }); return '' } })
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /^types failed/)
+  assert.match(errors[0], /TS2322/)
+})
+
+test('verify: gates run first and no change code runs when they fail; a clean change reaches the checks', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-'))
+  const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8' })
+  git('init', '-q', '-b', 'main')
+  fs.mkdirSync(path.join(dir, 'src/components'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'src/components/a.tsx'), 'export const A = () => <p>Hello</p>\n')
+  git('add', '-A'); git('commit', '-qm', 'base')
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'scripts/evil.mjs'), 'process.exit(0)\n')
+  fs.writeFileSync(path.join(dir, 'autoship-item.json'), '{}')
+  fs.appendFileSync(path.join(dir, '.git/info/exclude'), 'autoship-item.json\n')
+  const ran = []
+  const exec = (cmd, args, opts) => { if (cmd === 'git') return execFileSync(cmd, args, opts); ran.push(cmd); return '' }
+  const diffOut = path.join(dir, '..', `diff-${path.basename(dir)}.txt`)
+  const bad = await verify({ work: dir, trusted: root, base: 'HEAD', diffOut, exec })
+  assert.equal(bad.ok, false)
+  assert.equal(bad.stage, 'gates')
+  assert.ok(bad.errors.some((e) => /denied_path: scripts\/evil\.mjs/.test(e)))
+  assert.deepEqual(ran, [], 'no lint, type check or test ran')
+  assert.ok(fs.readFileSync(diffOut, 'utf8').includes('scripts/evil.mjs'))
+  fs.rmSync(path.join(dir, 'scripts'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'src/components/a.tsx'), 'export const A = () => <p>Hello, we explain what we find.</p>\n')
+  const good = await verify({ work: dir, trusted: root, base: 'HEAD', exec })
+  assert.equal(good.ok, true, JSON.stringify(good.errors))
+  assert.equal(good.stage, 'done')
+  assert.ok(ran.length >= 3, 'eslint, types and tests ran after the gates')
 })
