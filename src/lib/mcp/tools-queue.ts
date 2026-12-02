@@ -2,6 +2,7 @@ import type { QueueArea, QueueLane, QueueRow, QueueStatus } from '../data-store/
 import { listAutoshipRuns, rollbackCount } from '../data-store/autoship-store'
 import { FACT_KEY_RE, isFactSet, setFactValues } from '../data-store/facts-store'
 import { FACT_KEYS } from '../facts'
+import { lintFact } from '../content-lint'
 import { QUEUE_ID_RE, answerFact, decideQueueItem, isReadyToBuild, listQueue, nextAutoItem } from '../data-store/queue-store'
 import { check, nowIso } from '../data-store/store-util'
 import { ToolInputError, enumArg, intArg, refuseSecrets, strArg, strListArg, type ToolDef } from './tools-shared'
@@ -154,6 +155,9 @@ export const QUEUE_TOOLS: ToolDef[] = [
       try { json = JSON.stringify(value) } catch { json = '' }
       if (!json || json.length > MAX_FACT_JSON) throw new ToolInputError('bad_value: too long or not plain data')
       refuseSecrets(json, args.note)
+      // the same content rules the facts job applies before anything reaches the site: say so now, not never
+      const lint = lintFact(key, value)
+      if (!lint.ok) throw new ToolInputError(`not_publishable: ${lint.errors.slice(0, 3).join('; ')}. Ask Mike to reword it (no dollar amounts, other phone numbers, links, competitor names or Illinois roofing; a percentage is fine for discounts).`)
       const note = strArg(args.note, 300) || null
       const res = await answerFact(client, key, value, 'mcp', note)
       return { fact: res.fact, saved: true, now_ready: res.ready, in_site_facts_file: (FACT_KEYS as readonly string[]).includes(key) }

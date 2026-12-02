@@ -9,6 +9,7 @@ import { formatCentral } from "@/lib/dashboard/time";
 import { Card, NotSetUp, Section, SourceNote, Stat } from "@/components/dashboard/ui";
 import MarkdownView from "@/components/dashboard/markdown-view";
 import ChatPanel from "@/lib/cockpit/ui/chat-panel";
+import ImportUpload from "@/lib/cockpit/ui/import-upload";
 import { DecisionButtons, FactForm, LeadTestButton, RunNowButton, SocialDraftActions, UndoButton } from "@/lib/cockpit/ui/inbox-actions";
 
 export const dynamic = "force-dynamic";
@@ -156,6 +157,7 @@ export default async function CockpitPage({ searchParams }: { searchParams: Prom
             ))}
           </ul>
         )}
+        {isOwner && <div className="mt-3"><ImportUpload /></div>}
       </Section>
 
       <Section title="Latest leads">

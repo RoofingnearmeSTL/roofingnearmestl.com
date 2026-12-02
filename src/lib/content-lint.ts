@@ -7,15 +7,21 @@ import { PHONES } from './business'
 //  - phone numbers other than the two in PHONES;
 //  - the "never claim" list, invented review counts and guarantees;
 //  - competitor names (COMPETITOR_NAMES below);
-//  - <script, <iframe, event-handler attributes and links to other sites.
+//  - <script, <iframe, event-handler attributes and links to other sites (also protocol-relative "//host" links).
 // Error strings name the rule and a short excerpt; they are safe to show in the cockpit and PR comments.
+// lintFact(key, value) judges one owner-supplied fact (src/lib/facts.ts) with the rules for that key (FACT_LINT_ALLOW).
 
 export type LintState = 'MO' | 'IL' | 'METRO'
 export type LintOptions = {
   state?: LintState
-  /** Turn off the discount/coupon rules for content that is gated on a Mike-supplied fact (e.g. 'discount', 'coupon'). */
-  allow?: ('discount' | 'coupon')[]
+  /**
+   * Turn off rules for content that is gated on a Mike-supplied fact: 'discount' and 'coupon' allow that wording,
+   * 'amount' allows dollar amounts under $1,000 (the owner's own coupon, plan or discount figure). Per-square prices and
+   * larger amounts (they read as a roof price, AGENTS.md section 3) are refused even then.
+   */
+  allow?: LintAllow[]
 }
+export type LintAllow = 'discount' | 'coupon' | 'amount'
 export type LintResult = { ok: boolean; errors: string[] }
 
 // Companies the market watch tracks (Brain-Data market/companies.json), without us. Add names as the watch list grows.
@@ -59,6 +65,8 @@ const NEVER_CLAIM: { re: RegExp; label: string }[] = [
 const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g
 const URL_RE = /\bhttps?:\/\/[^\s)"'<>\]]+/gi
 const WWW_RE = /\bwww\.[a-z0-9.-]+\.[a-z]{2,}[^\s)"'<>\]]*/gi
+// Protocol-relative references ("//cdn.example.com/x.js" in href/src/url()): the browser loads them from another site too.
+const PROTO_REL_RE = /(?:^|[\s"'=(`,])\/\/([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,})(?![a-z0-9-])/gi
 
 const last10 = (s: string): string => s.replace(/\D/g, '').slice(-10)
 const ALLOWED_PHONES = new Set(Object.values(PHONES).map((p) => last10(p.display)))
@@ -94,7 +102,10 @@ export function lintContent(text: string, opts: LintOptions = {}): LintResult {
 
   // 2. Prices and invented offers. Insurance limits like "$1M" / "$2M" are verified (INSURANCE in business.ts).
   const noLimits = t.replace(/\$\s?[12]\s?M\b/gi, ' ')
-  for (const m of noLimits.matchAll(/\$\s?\d[\d,.]*\s?[kKmM]?|\b\d[\d,]*(?:\.\d+)?\s*(?:dollars|bucks)\b/g)) add('dollar_amount (no written prices)', m[0])
+  for (const m of noLimits.matchAll(/\$\s?\d[\d,.]*\s?[kKmM]?|\b\d[\d,]*(?:\.\d+)?\s*(?:dollars|bucks)\b/g)) {
+    if (allow.has('amount') && smallAmount(m[0])) continue
+    add(allow.has('amount') ? 'dollar_amount (amounts of $1,000 or more read as a roof price)' : 'dollar_amount (no written prices)', m[0])
+  }
   const perSq = /\bper\s+square(?!\s+f)\b|\/\s?SQ\b|\bper\s+sq\b|\bpremium\s+from\b/i.exec(t)
   if (perSq) add('per_square_price', perSq[0])
   const pct = /\b\d{1,3}\s*%\s*off\b|\bsave\s+\d/i.exec(t)
@@ -137,6 +148,70 @@ export function lintContent(text: string, opts: LintOptions = {}): LintResult {
     const host = hostOf(l)
     if (!host || !ALLOWED_HOSTS.includes(host)) add('outside_link', l)
   }
+  for (const m of t.matchAll(PROTO_REL_RE)) {
+    const host = m[1].toLowerCase()
+    if (!ALLOWED_HOSTS.includes(host)) add('outside_link', `//${host}`)
+  }
 
   return { ok: errors.length === 0, errors }
+}
+
+// "$100", "$1,500", "2k dollars" -> is it under $1,000? Anything unreadable counts as large.
+function smallAmount(raw: string): boolean {
+  const s = raw.replace(/[$,\s]/g, '').toLowerCase().replace(/(?:dollars|bucks)$/, '')
+  const mult = /k$/.test(s) ? 1000 : /m$/.test(s) ? 1_000_000 : 1
+  const n = Number.parseFloat(s.replace(/[km]$/, '')) * mult
+  return Number.isFinite(n) && n < 1000
+}
+
+// Which rules an owner-supplied fact may relax (keys of src/lib/facts.ts). Discount and coupon facts may use that wording;
+// everything else (dollar amounts, phones, links, Illinois roofing, never-claim list, competitors) is checked as usual.
+// Dollar amounts stay refused (AGENTS.md section 3: never a hard-coded dollar amount); a percentage or plain wording works.
+// If Mike decides money facts may state his own figure, add 'amount' to those keys here (amounts under $1,000 then pass);
+// the site (content-blocks.ts), the cockpit, the MCP tool, the facts job and the gate all follow this one table.
+export const FACT_LINT_ALLOW: Readonly<Record<string, readonly LintAllow[]>> = {
+  senior_discount: ['discount'],
+  veteran_discount: ['discount'],
+  repair_coupon: ['discount', 'coupon'],
+}
+
+export const MAX_FACT_CHARS = 700
+export const CREW_LIMITS = { name: 80, role: 120, bio: 500 } as const
+
+// Reg Z / Truth in Lending trigger terms: a payment amount, a number of payments, a finance charge, a down payment or a rate.
+// If any shows, the wording must also carry the repayment term and the APR, or it is not shown.
+const TRIGGER = /\bper month\b|\/\s?mo\b|\bmonthly\b|down\s+payment|\bpayments?\s+of\b|\b\d+\s*(?:-|\s)?(?:months?|years?|yrs?)\b|\bfinance charge\b|\d\s*%/i
+const HAS_APR = /\bAPR\b|annual percentage rate/i
+const HAS_TERM = /\b\d+\s*(?:-|\s)?(?:months?|years?|yrs?)\b|\bterms?\b/i
+
+/** Financing wording that names a trigger term without the APR and the repayment term. [] when fine. */
+export function financingProblems(text: string): string[] {
+  if (!TRIGGER.test(text)) return []
+  const missing = [!HAS_APR.test(text) && 'APR', !HAS_TERM.test(text) && 'repayment term'].filter(Boolean)
+  return missing.length ? [`financing trigger terms need the full disclosure next to them (missing: ${missing.join(', ')})`] : []
+}
+
+/** Lint one fact value (string, crew list or yes/no) with the rules for its key. Booleans and null are always fine. */
+export function lintFact(key: string, value: unknown): LintResult {
+  const allow = [...(FACT_LINT_ALLOW[key] ?? [])]
+  const errors: string[] = []
+  const text = (t: string, max: number, what = 'answer') => {
+    const clean = t.replace(/\s+/g, ' ').trim()
+    if (clean.length > max) errors.push(`too_long (the ${what} is over ${max} characters)`)
+    if (/[<>]/.test(clean)) errors.push('markup (no < or > characters)')
+    errors.push(...lintContent(clean, { allow }).errors)
+    return clean
+  }
+  if (typeof value === 'string') {
+    const clean = text(value, MAX_FACT_CHARS)
+    if (key === 'financing_terms') errors.push(...financingProblems(clean))
+  } else if (Array.isArray(value)) {
+    for (const m of value) {
+      if (typeof m === 'string') { text(m, MAX_FACT_CHARS); continue }
+      if (!m || typeof m !== 'object') continue
+      const r = m as Record<string, unknown>
+      for (const f of ['name', 'role', 'bio'] as const) if (typeof r[f] === 'string') text(r[f] as string, CREW_LIMITS[f], `crew ${f}`)
+    }
+  }
+  return { ok: errors.length === 0, errors: [...new Set(errors)] }
 }

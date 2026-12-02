@@ -390,11 +390,22 @@ export function consentPage(p: AuthzParams, client: ClientInfo, error?: string):
 
 // A 200 page that sends the browser on to the client with a meta refresh + link. A plain 302 after the POST would be
 // blocked by the site-wide `form-action 'self'` CSP in next.config.ts (Chrome checks redirects of form submissions).
-export function redirectPage(url: string): string {
+export function redirectPage(url: string, title = 'Connected', message = 'Approved. Returning you to the app...'): string {
   return pageHtml(
-    'Connected',
-    `<h1>Approved</h1><p>Returning you to the app...</p><p><a href="${esc(url)}">Continue</a> if nothing happens.</p>`,
+    title,
+    `<h1>${esc(title)}</h1><p>${esc(message)}</p><p><a href="${esc(url)}">Continue</a> if nothing happens.</p>`,
     `<meta http-equiv="refresh" content="0;url=${esc(url)}">`,
+  )
+}
+
+// A "go back" page that needs a click and names where it goes. Used when sending the browser to the app's address would
+// happen without the owner's own action (the address belongs to a client anyone can register): never an open redirect.
+export function returnPage(url: string, heading: string, message: string): string {
+  let host = ''
+  try { host = new URL(url).host } catch { host = '' }
+  return pageHtml(
+    heading,
+    `<h1>${esc(heading)}</h1><p>${esc(message)}</p>` + (host ? `<p>The app that asked is at <strong>${esc(host)}</strong>. Only continue if you started this.</p><p><a href="${esc(url)}" rel="noreferrer">Return to ${esc(host)}</a></p>` : ''),
   )
 }
 

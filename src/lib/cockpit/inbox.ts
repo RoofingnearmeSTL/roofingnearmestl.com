@@ -1,5 +1,6 @@
 import type { AutoshipRunRow, QueueRow, SiteFactRow, SocialPostRow } from '../data-store/automation-types'
 import { isFactSet } from '../data-store/facts-store'
+import { needsDecision } from '../data-store/queue-store'
 import { OWNER_ONLY_FACTS } from './auth'
 import { type Department, inDepartment } from './departments'
 import { promptFor, type FactKind } from './facts-form'
@@ -67,8 +68,10 @@ export function buildInbox(
     })
     .sort((a, b) => b.items.length - a.items.length || (a.key < b.key ? -1 : 1))
 
+  // Yes/No cards are for the decision lane only: on the fact lane the decision_question is the fact's prompt, which the
+  // question card above answers (a Yes there would record nothing useful).
   const decisions: Decision[] = open
-    .filter((q) => q.decision_question && q.decision === null)
+    .filter((q) => needsDecision(q) && q.decision_question && q.decision === null)
     .map((q) => ({ id: q.id, title: q.title, question: q.decision_question as string, detail: q.detail, evidence: q.evidence, priority: q.priority }))
     .sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : 1))
 

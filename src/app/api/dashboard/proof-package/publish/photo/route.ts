@@ -4,9 +4,11 @@ import { serverSupabase } from '@/lib/data-store/server-client'
 import { storeProjectPhoto } from '@/lib/proof-package/publish-run'
 import { MAX_PHOTO_BYTES } from '@/lib/proof-package/publish'
 import { projects } from '@/lib/projects'
+import { guard } from '@/lib/cockpit/auth'
 
 // Stores ONE photo for a project that is being published. Body = the JPEG bytes. Query: slug, n (1-based).
-// Behind the dashboard password (src/proxy.ts matches /api/dashboard/*). Metadata (EXIF/GPS) is stripped before storing.
+// Behind the dashboard password (src/proxy.ts matches /api/dashboard/*) and the cockpit write guard for uploads (x-cockpit
+// header + same-site; the body is the photo). Metadata (EXIF/GPS) is stripped before storing.
 export const runtime = 'nodejs'
 const reserved = projects.map((p) => p.slug)
 const MESSAGES: Record<string, string> = {
@@ -19,6 +21,8 @@ const MESSAGES: Record<string, string> = {
 }
 
 export async function POST(req: Request) {
+  const g = guard(req, { write: true, upload: true })
+  if (!g.ok) return g.response
   const client = serverSupabase(process.env)
   if (!client) return NextResponse.json({ ok: false, error: 'Publishing is not set up yet (database settings missing).' }, { status: 503 })
   const url = new URL(req.url)

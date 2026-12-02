@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { MODELS } from './config.mjs'
 import { runCli } from './lib/cli.mjs'
+import { stripBinary } from './lib/diff.mjs'
 
 export const CRITIC_SCHEMA = {
   type: 'object',
@@ -135,6 +136,6 @@ export async function run(ctx) {
   const rulesPath = String(ctx.args.rules ?? path.join(ctx.repo, 'AGENTS.md'))
   const rules = fs.existsSync(rulesPath) ? fs.readFileSync(rulesPath, 'utf8') : ''
   const item = ctx.args.item ? JSON.parse(fs.readFileSync(String(ctx.args.item), 'utf8')) : null
-  return checkCritic({ client: await makeClient(), diffText: ctx.diffText, item, rules, mode: String(ctx.args.mode ?? process.env.AUTOSHIP ?? 'shadow') })
+  return checkCritic({ client: await makeClient(), diffText: stripBinary(ctx.diffText), item, rules, mode: String(ctx.args.mode ?? process.env.AUTOSHIP ?? 'shadow') })
 }
 runCli(import.meta.url, run)

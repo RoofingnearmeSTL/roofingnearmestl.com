@@ -8,7 +8,7 @@
 //   never shown, and factProblems() says why so the cockpit can ask Mike to reword it. Fail closed.
 // - Roofing blocks are for Missouri roofing pages only; nothing in this file is added to an Illinois page.
 import { SITE_FACTS, hasFact, type FactKey, type SiteFacts } from "./facts";
-import { lintContent, type LintOptions } from "./content-lint";
+import { CREW_LIMITS, FACT_LINT_ALLOW, MAX_FACT_CHARS, financingProblems, lintContent } from "./content-lint";
 import { PHONES } from "./business";
 import { ESTIMATE_OFFER_TEXT } from "./estimate-offer";
 
@@ -36,18 +36,8 @@ export function fitTitle(title: string, short?: string): string {
 }
 
 // ---------- fact gating ----------
-const FACT_LINT: Partial<Record<FactKey, LintOptions>> = {
-  senior_discount: { allow: ["discount"] },
-  veteran_discount: { allow: ["discount"] },
-  repair_coupon: { allow: ["discount", "coupon"] },
-};
-const MAX_FACT_CHARS = 700;
-// Reg Z / Truth in Lending trigger terms: a payment amount, a number of payments, a finance charge or a down payment. If any shows,
-// the wording must also carry the repayment term and the APR, or it is not shown.
-const TRIGGER = /\bper month\b|\/\s?mo\b|\bmonthly\b|down\s+payment|\bpayments?\s+of\b|\b\d+\s*(?:-|\s)?(?:months?|years?|yrs?)\b|\bfinance charge\b|\d\s*%/i;
-const HAS_APR = /\bAPR\b|annual percentage rate/i;
-const HAS_TERM = /\b\d+\s*(?:-|\s)?(?:months?|years?|yrs?)\b|\bterms?\b/i;
-const HAS_DOWN = /down\s+payment/i;
+// The allowances per fact and the Reg Z check live in content-lint.ts (FACT_LINT_ALLOW, financingProblems), shared with the
+// cockpit, the MCP tool, the facts job and the autoship gate, so an answer they accept is an answer the site shows.
 
 const clean = (v: string) => v.replace(/\s+/g, " ").trim();
 
@@ -58,13 +48,9 @@ export function factTextProblems(key: FactKey, value: unknown): string[] {
   const problems: string[] = [];
   if (text.length > MAX_FACT_CHARS) problems.push(`longer than ${MAX_FACT_CHARS} characters`);
   if (/[<>]/.test(text)) problems.push("contains markup");
-  const lint = lintContent(text, FACT_LINT[key] ?? {});
+  const lint = lintContent(text, { allow: [...(FACT_LINT_ALLOW[key] ?? [])] });
   problems.push(...lint.errors);
-  if (key === "financing_terms" && TRIGGER.test(text)) {
-    const missing = [!HAS_APR.test(text) && "APR", !HAS_TERM.test(text) && "repayment term"].filter(Boolean);
-    if (missing.length) problems.push(`financing trigger terms need the full disclosure next to them (missing: ${missing.join(", ")})`);
-    if (/down\s+payment/i.test(text) && !HAS_DOWN.test(text)) problems.push("down payment disclosure missing");
-  }
+  if (key === "financing_terms") problems.push(...financingProblems(text));
   return problems;
 }
 
@@ -86,11 +72,11 @@ export function crewMembers(facts: SiteFacts = SITE_FACTS): CrewMember[] {
   for (const m of facts.crew) {
     const name = typeof m?.name === "string" ? clean(m.name) : "";
     const role = typeof m?.role === "string" ? clean(m.role) : "";
-    if (!name || !role || name.length > 80 || role.length > 120) continue;
+    if (!name || !role || name.length > CREW_LIMITS.name || role.length > CREW_LIMITS.role) continue;
     if (!lintContent(`${name} ${role}`).ok || /[<>]/.test(name + role)) continue;
     const member: CrewMember = { name, role };
     const bio = typeof m.bio === "string" ? clean(m.bio) : "";
-    if (bio && bio.length <= 500 && !/[<>]/.test(bio) && lintContent(bio).ok) member.bio = bio;
+    if (bio && bio.length <= CREW_LIMITS.bio && !/[<>]/.test(bio) && lintContent(bio).ok) member.bio = bio;
     if (typeof m.photo === "string" && CREW_PHOTO.test(m.photo)) member.photo = m.photo;
     out.push(member);
   }

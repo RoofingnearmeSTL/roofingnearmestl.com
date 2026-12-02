@@ -9,18 +9,18 @@ import { fakeSupabase } from './helpers/fake-supabase.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const g = (f) => import(path.join(root, 'scripts/autoship', f))
-const { inWindow, decide, selectItem } = await g('lib/pick.mjs')
+const { inWindow, decide, selectItem, countsTowardDailyLimit } = await g('lib/pick.mjs')
 const { publicItem, modeOf, openBotPrs } = await g('pick.mjs')
 const vercel = await g('lib/vercel.mjs')
 const { watch, rollback, shouldPause } = await g('lib/release.mjs')
-const { rewriteFactsFile, normalizeFacts, cleanCrew } = await g('lib/facts-block.mjs')
+const { rewriteFactsFile, normalizeFacts, cleanCrew, parseFactsBlock } = await g('lib/facts-block.mjs')
 const { syncFacts } = await g('facts-sync.mjs')
 const { record } = await g('record.mjs')
 const { buildPrompt } = await g('prompt.mjs')
 const { stores } = await g('lib/db.mjs')
 const config = await g('config.mjs')
 const { plan: revertPlan, revert } = await g('revert.mjs')
-const { verify, planChecks, runChecks, cleanEnv } = await g('verify.mjs')
+const { verify, planChecks, runChecks, cleanEnv, checksOnly } = await g('verify.mjs')
 import { execFileSync } from 'node:child_process'
 
 // ---- schedule rules --------------------------------------------------------------------------------------------------
@@ -85,6 +85,33 @@ test('selectItem: priority order, lanes, facts, decisions, town pages held, trie
   assert.equal(selectItem(rows.filter((r) => r.id !== 'A-1'), { forceId: 'ZZ-9' }).item, null)
 })
 
+test('selectItem: fact-lane prompts need no yes; auto items with facts build once set and synced; website code only', () => {
+  // real AP-001 shape: fact lane, the prompt in decision_question, made ready by the answer
+  const ap = row({ id: 'AP-001', lane: 'fact', status: 'needs_fact', facts_needed: ['typical_install_time'], decision_question: 'How long does a typical roof replacement take (days)?', runtime_status: 'ready' })
+  assert.equal(selectItem([ap], { factSet: () => true, inRepo: () => true }).item.id, 'AP-001')
+  // WW-001 / GP-14: auto lane with facts, untouched
+  const ww = row({ id: 'WW-001', facts_needed: ['estimate_turnaround'] })
+  assert.equal(selectItem([ww], { factSet: () => false }).item, null)
+  assert.equal(selectItem([ww], { factSet: () => true, inRepo: () => false }).item, null)
+  assert.equal(selectItem([ww], { factSet: () => true, inRepo: () => true }).item.id, 'WW-001')
+  // a yes on a GBP decision (GP-17, US-001) is done in Google, not by autoship
+  const gbp = row({ id: 'GP-17', area: 'gbp', lane: 'decision', status: 'needs_decision', decision_question: 'Switch?', decision: 'yes', runtime_status: 'ready', priority: 1 })
+  const r = selectItem([gbp, row({ id: 'AL-001', priority: 3 })])
+  assert.equal(r.item.id, 'AL-001')
+  assert.ok(r.skipped.some((x) => x.id === 'GP-17' && /not website code/.test(x.why)))
+  // an auto item that carries a question still waits for the yes
+  assert.equal(selectItem([row({ id: 'Q-1', decision_question: 'ok?' })]).item, null)
+})
+
+test('daily limit: only builds autoship started count, not merge/promote/rollback records or facts merges', () => {
+  const runs = [
+    { queue_id: 'FACTS', state: 'merged' }, { queue_id: 'FACTS', state: 'promoted' }, { queue_id: 'WW-001', state: 'merged' },
+    { queue_id: 'WW-001', state: 'promoted' }, { queue_id: 'WW-001', state: 'rolled_back' }, { queue_id: 'REVERT', state: 'failed' },
+  ]
+  assert.equal(runs.filter(countsTowardDailyLimit).length, 0)
+  for (const state of ['planned', 'building', 'gates', 'failed', 'shadow']) assert.equal(countsTowardDailyLimit({ queue_id: 'AL-001', state }), true)
+})
+
 test('the builder sees title/detail/target files/verify/facts only, never evidence, links or source', () => {
   const p = publicItem(row({ id: 'W-1', detail: 'See https://competitor.example/page for ideas', evidence: 'SCRAPED', source: 'SCRAPED', links: ['https://x.example'], facts_needed: ['crew'] }), { crew: [{ name: 'A', role: 'B' }] })
   const s = JSON.stringify(p)
@@ -111,15 +138,21 @@ test('vercel: waits for READY, fails on ERROR, times out, never prints the token
     seen.push({ url, auth: init.headers.authorization })
     n++
     const state = n < 3 ? 'BUILDING' : 'READY'
-    return { ok: true, text: async () => JSON.stringify({ deployments: [{ uid: 'dpl_1', url: 'site-abc.vercel.app', readyState: state }] }) }
+    // a deployment of another commit first: the lookup must never take it, even if the API ignored the filter
+    return { ok: true, text: async () => JSON.stringify({ deployments: [{ uid: 'dpl_other', url: 'other.vercel.app', readyState: 'READY', meta: { githubCommitSha: 'fff999' } }, { uid: 'dpl_1', url: 'site-abc.vercel.app', readyState: state, meta: { githubCommitSha: 'abc123' } }] }) }
   }
   const sleeps = []
   const d = await vercel.waitForDeployment(cfg, 'abc123', { target: 'production', fetchImpl, sleep: async (ms) => sleeps.push(ms) })
   assert.equal(d.url, 'https://site-abc.vercel.app')
   assert.equal(d.id, 'dpl_1')
   assert.equal(sleeps.length, 2)
-  assert.ok(seen[0].url.includes('meta-githubCommitSha=abc123') && seen[0].url.includes('teamId=team_1') && seen[0].url.includes('target=production'))
-  const err = async () => ({ ok: true, text: async () => JSON.stringify({ deployments: [{ uid: 'd', url: 'x.vercel.app', readyState: 'ERROR' }] }) })
+  assert.ok(seen[0].url.startsWith('https://api.vercel.com/v7/deployments?'), seen[0].url)
+  assert.ok(seen[0].url.includes('sha=abc123') && seen[0].url.includes('teamId=team_1') && seen[0].url.includes('target=production'))
+  // only another commit's deployment in the answer: keep waiting (here: time out), never use it
+  let t0 = 0
+  const others = async () => ({ ok: true, text: async () => JSON.stringify({ deployments: [{ uid: 'dpl_other', url: 'other.vercel.app', readyState: 'READY', meta: { githubCommitSha: 'fff999' } }] }) })
+  await assert.rejects(() => vercel.waitForDeployment(cfg, 'abc123', { fetchImpl: others, sleep: async () => {}, now: () => (t0 += 1000 * 60 * 30), timeoutMs: 1000 }), /timeout/)
+  const err = async () => ({ ok: true, text: async () => JSON.stringify({ deployments: [{ uid: 'd', url: 'x.vercel.app', readyState: 'ERROR', meta: { githubCommitSha: 's' } }] }) })
   await assert.rejects(() => vercel.waitForDeployment(cfg, 's', { fetchImpl: err, sleep: async () => {} }), /deployment_error/)
   let t = 0
   await assert.rejects(() => vercel.waitForDeployment(cfg, 's', { fetchImpl: async () => ({ ok: true, text: async () => '{"deployments":[]}' }), sleep: async () => {}, now: () => (t += 1000 * 60 * 30), timeoutMs: 1000 }), /timeout/)
@@ -213,6 +246,37 @@ test('facts-sync writes the file in a checkout and reports the change', () => {
   assert.equal(syncFacts({ root: dir, values: { typical_install_time: 'Most projects start about two weeks after signing, depending on scope, materials and weather.' } }).changed, false)
 })
 
+test('facts block is read back as data (never run), and facts-sync leaves out an answer the site cannot show', () => {
+  const r = rewriteFactsFile(factsSource, { repair_coupon: '$100 off any repair', crew: [{ name: 'Sam Example', role: 'Lead' }], covers_24_7: true }, KEYS)
+  const back = parseFactsBlock(r.text)
+  assert.equal(back.repair_coupon, '$100 off any repair')
+  assert.deepEqual(back.crew, [{ name: 'Sam Example', role: 'Lead' }])
+  assert.equal(back.covers_24_7, true)
+  assert.equal(parseFactsBlock('export const x = 1'), null)
+  assert.equal(parseFactsBlock(factsSource.replace('senior_discount: null,', 'senior_discount: require("child_process"),')), null)
+
+  const { lintFact } = loadTs('src/lib/content-lint.ts')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'factlint-'))
+  fs.mkdirSync(path.join(dir, 'src/lib'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'src/lib/facts.ts'), factsSource)
+  // the QA case: money answers used to fail the whole facts job every 30 minutes; now each one stands alone
+  const res = syncFacts({ root: dir, lintFact, values: {
+    repair_coupon: '$100 off any repair, not combined with insurance claims',
+    checkup_plan: 'Yearly fall check of roof and gutters for $149, billed once a year',
+    senior_discount: '10% off for homeowners 65 and older',
+    estimate_turnaround: 'Call 314-555-0199 for your estimate',
+    typical_install_time: 'Most roofs take one to two days once materials arrive.',
+    crew: [{ name: 'Sam Example', role: 'Crew lead' }],
+  } })
+  assert.deepEqual(Object.keys(res.rejected).sort(), ['checkup_plan', 'estimate_turnaround', 'repair_coupon'])
+  const text = fs.readFileSync(path.join(dir, 'src/lib/facts.ts'), 'utf8')
+  assert.match(text, /senior_discount: "10% off for homeowners 65 and older"/)
+  assert.match(text, /repair_coupon: null/)
+  assert.match(text, /estimate_turnaround: null/)
+  assert.match(text, /typical_install_time: "Most roofs/)
+  assert.match(text, /"name": "Sam Example"/)
+})
+
 // ---- recording -------------------------------------------------------------------------------------------------------
 test('record: updates the run and the queue row; invalid states are refused; revert runs never touch the queue', async () => {
   const db = fakeSupabase({ tables: { autoship_runs: [{ id: '00000000-0000-4000-8000-000000000001', queue_id: 'WW-001', state: 'planned', created_at: '2026-12-01T00:00:00Z' }], work_queue: [{ id: 'WW-001', runtime_status: 'building' }] } })
@@ -226,6 +290,20 @@ test('record: updates the run and the queue row; invalid states are refused; rev
   await record({ 'queue-id': 'REVERT', state: 'rolled_back', runtime: 'rolled_back' }, db, s)
   assert.equal(db.table('work_queue').length, 1)
   await assert.rejects(() => record({ state: 'nope' }, db, s), /bad_state/)
+})
+
+test('record --once: a revert merging after a recorded rollback adds no second rolled_back run (the pause counts it once)', async () => {
+  const db = fakeSupabase({ tables: { autoship_runs: [{ id: '00000000-0000-4000-8000-000000000002', queue_id: 'WW-001', state: 'rolled_back', created_at: '2026-12-01T10:00:00Z' }], work_queue: [{ id: 'WW-001', runtime_status: 'shipped' }] } })
+  const s = stores(root)
+  const out = await record({ 'queue-id': 'WW-001', state: 'rolled_back', runtime: 'rolled_back', once: '1' }, db, s)
+  assert.equal(out.skipped, 'already_recorded')
+  assert.equal(db.table('autoship_runs').length, 1)
+  assert.equal(db.table('work_queue')[0].runtime_status, 'rolled_back')
+  // a manual Undo of a promoted change is recorded
+  const db2 = fakeSupabase({ tables: { autoship_runs: [{ id: '00000000-0000-4000-8000-000000000003', queue_id: 'WW-001', state: 'promoted', created_at: '2026-12-01T10:00:00Z' }], work_queue: [{ id: 'WW-001', runtime_status: 'shipped' }] } })
+  await record({ 'queue-id': 'WW-001', state: 'rolled_back', runtime: 'rolled_back', once: '1', pr: '6' }, db2, s)
+  assert.equal(db2.table('autoship_runs').length, 2)
+  assert.ok(db2.table('autoship_runs').some((r) => r.state === 'rolled_back' && r.pr_number === 6))
 })
 
 // ---- workflows -------------------------------------------------------------------------------------------------------
@@ -247,13 +325,95 @@ test('autoship workflows parse, default to shadow, never use pull_request_target
   assert.match(wfText('autoship.yml'), /workflow_dispatch/)
 })
 
-test('the build job (where the model edits code) holds no Supabase, Vercel or deploy secret', () => {
-  const w = wf('autoship.yml')
-  const builds = Object.entries(w.jobs).filter(([, j]) => JSON.stringify(j).includes('claude-code-action'))
-  assert.equal(builds.length, 1)
-  const text = JSON.stringify(builds[0][1])
-  assert.ok(!/AUTOSHIP_SUPABASE|VERCEL_TOKEN|SERVICE_KEY|CRON_SECRET/.test(text))
-  assert.match(text, /claude-sonnet-5-5/)
+test('autoship workflow: change code runs only in secret-free jobs; the App token and the commit live in a fresh pr job', () => {
+  const j = wf('autoship.yml').jobs
+  const text = (o) => JSON.stringify(o)
+  // the model edits code in implement and repair only: Anthropic key, no other secret, and nothing it wrote runs there
+  const modelJobs = Object.entries(j).filter(([, x]) => text(x).includes('claude-code-action')).map(([n]) => n).sort()
+  assert.deepEqual(modelJobs, ['implement', 'repair'])
+  for (const n of modelJobs) {
+    const t = text(j[n])
+    assert.ok(!/AUTOSHIP_SUPABASE|VERCEL_TOKEN|SERVICE_KEY|CRON_SECRET|AUTOSHIP_APP/.test(t), n)
+    assert.match(t, /claude-sonnet-5-5/)
+    assert.match(t, /--setting-sources user/, `${n}: project settings (hooks) the model could write are never loaded`)
+    assert.ok(!/verify\.mjs|node --test|npm test|run-gates/.test(t), `${n}: no code from the change runs where the model ran`)
+    assert.match(t, /clean-git-config/, `${n}: the checkout's own git config is restored before git runs`)
+    assert.match(t, /core\.hooksPath=\/dev\/null/)
+    assert.match(t, /--binary/)
+  }
+  // the change's own code runs only in verify / verify_again: no secret at all, trusted and work checkouts apart,
+  // the gate verdict comes from its own step and the checks are the last step
+  for (const n of ['verify', 'verify_again']) {
+    assert.ok(!/secrets\./.test(text(j[n])), `${n} holds no secret`)
+    const steps = j[n].steps
+    assert.match(text(steps.at(-1)), /--checks-only/)
+    assert.match(text(steps.at(-2)), /--gates-only/)
+    assert.ok(steps.some((x) => x.with?.path === 'trusted') && steps.some((x) => x.with?.path === 'work'))
+    assert.equal(j[n].permissions.contents, 'read')
+  }
+  // the App key exists in the pr job only; it re-runs the gates before applying, applies before minting, commits with hooks off
+  const withApp = Object.entries(j).filter(([, x]) => /AUTOSHIP_APP_PRIVATE_KEY/.test(text(x))).map(([n]) => n)
+  assert.deepEqual(withApp, ['pr'])
+  const pr = j.pr.steps.map((x) => text(x))
+  const at = (re) => pr.findIndex((x) => re.test(x))
+  assert.ok(at(/run-gates\.mjs/) >= 0 && at(/run-gates\.mjs/) < at(/ apply --index/) && at(/ apply --index/) < at(/create-github-app-token/))
+  assert.ok(!/claude-code-action|verify\.mjs|node --test|npm test/.test(text(j.pr)))
+  assert.match(text(j.pr), /commit --no-verify/)
+  assert.match(text(j.pr), /core\.hooksPath=\/dev\/null/)
+  assert.match(text(j.pr), /autoship\/item-/)
+  // the Anthropic key: the two model jobs and the critic, nowhere else
+  const withKey = Object.entries(j).filter(([, x]) => /ANTHROPIC_API_KEY/.test(text(x))).map(([n]) => n).sort()
+  assert.deepEqual(withKey, ['critic', 'implement', 'repair'])
+  assert.ok(!/verify\.mjs|node --test/.test(text(j.critic)))
+})
+
+test('autoship gate workflow: content branches are autoship/item-<id>, so a queue id can never select the facts or revert profile', () => {
+  const t = wfText('autoship-gates.yml')
+  assert.match(t, /autoship\/facts-\[0-9\]\*\) P=facts/)
+  assert.ok(!/autoship\/facts\*\)/.test(t))
+  assert.match(wfText('autoship.yml'), /BRANCH="autoship\/item-/)
+})
+
+test('release workflow: a failed smoke rolls back (auto mode), reverts and records; a merged revert records the undo once', () => {
+  const steps = wf('autoship-release.yml').jobs.release.steps
+  const by = (name) => steps.find((x) => (x.name ?? '').startsWith(name))
+  assert.equal(by('Smoke the new deployment')['continue-on-error'], true)
+  assert.equal(by('Smoke the new deployment').id, 'smoke')
+  assert.match(by('Roll back production').if, /steps\.smoke\.outcome == 'failure' && env\.AUTOSHIP_PROMOTE != 'staged'/)
+  for (const n of ['App token for the revert PR', 'Open the revert PR', 'Record the rollback']) {
+    assert.match(by(n).if, /always\(\)/)
+    assert.match(by(n).if, /steps\.smoke\.outcome == 'failure' \|\| steps\.watch\.outcome == 'failure'/)
+  }
+  assert.match(by('Promote').if, /steps\.smoke\.outcome == 'success'/)
+  assert.match(by('Watch the live site').if, /steps\.smoke\.outcome == 'success'/)
+  assert.match(by('Record the undo').if, /kind == 'revert'/)
+  assert.match(by('Record the undo').run, /--state rolled_back --runtime rolled_back/)
+  assert.match(by('Record the undo').run, /--once 1/)
+  assert.match(by('Record the merge').run, /--pr "\$PR" --pr-url "\$PR_URL"/)
+  assert.match(by('Record success').run, /--pr "\$PR" --pr-url "\$PR_URL"/)
+  assert.match(by('Fail the run when the smoke test failed').if, /steps\.smoke\.outcome == 'failure'/)
+})
+
+test('undo workflow: a squash-merged revert is never reverted again (bash run against a real git history)', () => {
+  const run = wf('autoship-undo.yml').jobs.undo.steps.find((x) => x.id === 'find').run
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'undo-'))
+  const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8' })
+  git('init', '-q', '-b', 'main')
+  git('commit', '-q', '--allow-empty', '-m', 'base')
+  git('commit', '-q', '--allow-empty', '-m', 'autoship(WW-001): Add estimate wording (#5)')
+  const change = git('rev-parse', 'HEAD').trim()
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  const out = path.join(dir, 'out.txt')
+  const exec = () => { fs.writeFileSync(out, ''); try { return { code: 0, stdout: execFileSync('bash', ['-c', run], { cwd: dir, env: { PATH: process.env.PATH, QUEUE_ID: 'WW-001', PR_NUMBER: '', GITHUB_OUTPUT: out }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) } } catch (e) { return { code: e.status, stdout: String(e.stdout) } } }
+  const first = exec()
+  assert.equal(first.code, 0)
+  assert.match(fs.readFileSync(out, 'utf8'), new RegExp(`sha=${change}`))
+  git('commit', '-q', '--allow-empty', '-m', 'autoship(WW-001): revert (#6)')
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  const second = exec()
+  assert.notEqual(second.code, 0)
+  assert.match(second.stdout, /already undone/)
+  assert.equal(fs.readFileSync(out, 'utf8'), '')
 })
 
 test('gate workflow exposes the five required checks by name and runs trusted scripts from the base commit', () => {
@@ -321,6 +481,53 @@ test('revert: validated plan, git revert on a fresh branch from main, PR with bo
   assert.ok(flat.find((c) => c.includes('APP-TOKEN')).startsWith('git push'))
 })
 
+test('verify --patch: applies the uploaded diff to a clean checkout, gates first, then checks; a bad patch never runs anything', async () => {
+  const mk = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vpatch-'))
+    const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8' })
+    git('init', '-q', '-b', 'main')
+    fs.mkdirSync(path.join(dir, 'src/components'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'tests'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'src/components/a.tsx'), 'export const A = () => <p>Hello</p>\n')
+    fs.writeFileSync(path.join(dir, 'tests/a.test.mjs'), '// placeholder\n')
+    git('add', '-A'); git('commit', '-qm', 'base')
+    return { dir, git }
+  }
+  // the implement side: the model's edit, snapshotted with git into a --binary diff
+  const model = mk()
+  fs.writeFileSync(path.join(model.dir, 'src/components/a.tsx'), 'export const A = () => <p>Hello, we explain what we find.</p>\n')
+  model.git('add', '-A')
+  const patch = path.join(model.dir, '..', `patch-${path.basename(model.dir)}.diff`)
+  fs.writeFileSync(patch, model.git('diff', '--cached', '--binary', 'HEAD'))
+  // the verify side: a fresh checkout gets the patch
+  const clean = mk()
+  const ran = []
+  const exec = (cmd, args, opts) => { if (cmd === 'git') return execFileSync(cmd, args, opts); ran.push(cmd); return '' }
+  const gatesOnly = await verify({ work: clean.dir, trusted: root, patch, exec, checks: false })
+  assert.equal(gatesOnly.ok, true, JSON.stringify(gatesOnly.errors))
+  assert.deepEqual(ran, [], 'gates-only runs nothing from the change')
+  assert.match(fs.readFileSync(path.join(clean.dir, 'src/components/a.tsx'), 'utf8'), /we explain/)
+  const checks = checksOnly({ work: clean.dir, patch, exec })
+  assert.equal(checks.ok, true)
+  assert.ok(ran.length >= 3)
+  // a denied path in the patch: gates fail, nothing runs
+  const bad = mk()
+  fs.mkdirSync(path.join(model.dir, 'scripts'), { recursive: true })
+  fs.writeFileSync(path.join(model.dir, 'scripts/evil.mjs'), 'process.exit(0)\n')
+  model.git('add', '-A')
+  fs.writeFileSync(patch, model.git('diff', '--cached', '--binary', 'HEAD'))
+  ran.length = 0
+  const denied = await verify({ work: bad.dir, trusted: root, patch, exec, checks: false })
+  assert.equal(denied.ok, false)
+  assert.ok(denied.errors.some((e) => /denied_path: scripts\/evil\.mjs/.test(e)))
+  assert.deepEqual(ran, [])
+  // a patch that does not apply
+  fs.writeFileSync(patch, 'diff --git a/src/components/a.tsx b/src/components/a.tsx\n--- a/src/components/a.tsx\n+++ b/src/components/a.tsx\n@@ -1 +1 @@\n-nope\n+x\n')
+  const broken = await verify({ work: mk().dir, trusted: root, patch, exec, checks: false })
+  assert.equal(broken.ok, false)
+  assert.match(broken.errors[0], /patch_does_not_apply/)
+})
+
 test('verify: check plan, stripped environment, failures reported by name', () => {
   const files = [{ path: 'src/app/page.tsx', status: 'modified' }, { path: 'src/gone.ts', status: 'deleted' }, { path: 'public/a.png', status: 'added' }, { path: 'tests/a.test.mjs', status: 'added' }]
   const plan = planChecks(files)
@@ -340,6 +547,8 @@ test('verify: gates run first and no change code runs when they fail; a clean ch
   git('init', '-q', '-b', 'main')
   fs.mkdirSync(path.join(dir, 'src/components'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'src/components/a.tsx'), 'export const A = () => <p>Hello</p>\n')
+  fs.mkdirSync(path.join(dir, 'tests'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'tests/a.test.mjs'), '// placeholder\n')
   git('add', '-A'); git('commit', '-qm', 'base')
   fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'scripts/evil.mjs'), 'process.exit(0)\n')

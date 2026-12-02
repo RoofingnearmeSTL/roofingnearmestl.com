@@ -277,6 +277,33 @@ test('authorize route: deny returns access_denied; closed when DASHBOARD_PASSWOR
   assert.equal((await closed.GET(new Request('https://x/a?' + new URLSearchParams(body)))).status, 503)
 })
 
+test('authorize route is no open redirect: bad requests show an error page; only a Deny from our own page redirects', async () => {
+  const reg = loadTs('src/app/api/oauth/register/route.ts', { env: ENV })
+  const evil = 'https://attacker.example/'
+  const client = await (await reg.POST(new Request('https://x/r', { method: 'POST', body: JSON.stringify({ redirect_uris: [evil] }) }))).json()
+  const authz = loadTs('src/app/api/oauth/authorize/route.ts', { env: ENV })
+  // a registered client + its own redirect_uri + a bad response_type: previously a 302 to the attacker's site
+  const bad = await authz.GET(new Request('https://x/api/oauth/authorize?' + new URLSearchParams({ client_id: client.client_id, redirect_uri: evil, response_type: 'x' })))
+  assert.equal(bad.status, 400)
+  assert.equal(bad.headers.get('location'), null)
+  const badText = await bad.text()
+  assert.ok(!badText.includes('http-equiv="refresh"'))
+  assert.ok(!badText.includes('attacker.example'))
+  const badPost = await authz.POST(new Request('https://x/a', { method: 'POST', body: new URLSearchParams({ client_id: client.client_id, redirect_uri: evil, response_type: 'x' }).toString() }))
+  assert.equal(badPost.status, 400)
+  assert.ok(!(await badPost.text()).includes('http-equiv="refresh"'))
+  // a Deny posted from another website: a page that names the destination and needs a click
+  const body = { client_id: client.client_id, redirect_uri: evil, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', state: 's', decision: 'deny' }
+  const cross = await authz.POST(new Request('https://x/a', { method: 'POST', headers: { 'sec-fetch-site': 'cross-site', origin: 'https://attacker.example' }, body: new URLSearchParams(body).toString() }))
+  const crossText = await cross.text()
+  assert.ok(!crossText.includes('http-equiv="refresh"'))
+  assert.match(crossText, /attacker\.example/)
+  assert.match(crossText, /access_denied/)
+  // the owner pressing Deny on our consent page (same-origin form post) goes straight back
+  const own = await authz.POST(new Request('https://x/a', { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' }, body: new URLSearchParams(body).toString() }))
+  assert.match(await own.text(), /http-equiv="refresh"[^>]*access_denied/)
+})
+
 test('well-known routes serve JSON metadata with CORS', async () => {
   for (const [p, key] of [['oauth-protected-resource', 'resource'], ['oauth-authorization-server', 'issuer'], ['openid-configuration', 'issuer']]) {
     const m = loadTs(`src/app/.well-known/${p}/[[...path]]/route.ts`, { env: ENV })

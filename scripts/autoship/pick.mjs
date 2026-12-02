@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_MODE, FACTS_LABEL, MODES, PR_LABEL, REVERT_LABEL } from './config.mjs'
-import { decide, selectItem } from './lib/pick.mjs'
+import { countsTowardDailyLimit, decide, selectItem } from './lib/pick.mjs'
 import { dbClient, stores } from './lib/db.mjs'
 import { loadTs } from './lib/ts.mjs'
 import { setOutput, summary } from './lib/output.mjs'
@@ -53,7 +53,7 @@ export async function main(env = process.env) {
     s.autoship.rollbackCount(client, sinceWin),
     openBotPrs(env),
   ])
-  const d = decide({ mode, now, openBotPrs: prs, runsLast24h: runsDay.filter((r) => !String(r.queue_id).startsWith('REVERT')).length, rollbacksInWindow: rollbacks, force: !!force })
+  const d = decide({ mode, now, openBotPrs: prs, runsLast24h: runsDay.filter(countsTowardDailyLimit).length, rollbacksInWindow: rollbacks, force: !!force })
   if (!d.go) { setOutput('go', 'false'); setOutput('reason', d.reason); summary(`Autoship did not start: ${d.reason}`); return }
 
   const [rows, factValues, runs] = await Promise.all([
@@ -69,7 +69,7 @@ export async function main(env = process.env) {
   })
   if (!item) { setOutput('go', 'false'); setOutput('reason', 'nothing_ready'); summary(`Nothing ready to build. Skipped: ${skipped.slice(0, 20).map((x) => `${x.id} (${x.why})`).join(', ')}`); return }
 
-  const run = await s.autoship.createAutoshipRun(client, { queue_id: item.id, state: mode === 'shadow' ? 'shadow' : 'planned', detail: `picked by autoship (${mode})` })
+  const run = await s.autoship.createAutoshipRun(client, { queue_id: item.id, branch: `autoship/item-${item.id.toLowerCase()}`, state: mode === 'shadow' ? 'shadow' : 'planned', detail: `picked by autoship (${mode})` })
   if (mode === 'on') await s.queue.setQueueRuntime(client, item.id, { runtime_status: 'building' })
   fs.writeFileSync(path.join(process.cwd(), 'autoship-item.json'), JSON.stringify(publicItem(item, factValues), null, 2))
   setOutput('go', 'true')

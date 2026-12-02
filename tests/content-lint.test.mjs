@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadTs } from './helpers/load-ts.mjs'
 
-const { lintContent, COMPETITOR_NAMES } = loadTs('src/lib/content-lint.ts')
+const { lintContent, lintFact, COMPETITOR_NAMES } = loadTs('src/lib/content-lint.ts')
 const bad = (text, opts, re) => {
   const r = lintContent(text, opts)
   assert.equal(r.ok, false, `expected "${text}" to fail`)
@@ -66,6 +66,42 @@ test('competitor names, markup and outside links', () => {
   bad('See www.other-roofer.com', {}, /outside_link/)
   bad('Mail me http://roofingnearmestl.com.evil.com/x', {}, /outside_link/)
   good('See https://roofingnearmestl.com/roof-repair and https://www.roofingnearmestl.com/', { state: 'MO' })
+})
+
+test('protocol-relative links ("//host") count as outside links in href, src and url()', () => {
+  bad('<a href="//evil-roof-deals.example/x">deal</a>', {}, /outside_link: "\/\/evil-roof-deals\.example/)
+  bad('<img src="//cdn.evil.example/p.png" />', {}, /outside_link: "\/\/cdn\.evil\.example/)
+  bad("background: url(//px.tracker.example.net/p.gif)", {}, /outside_link/)
+  bad('s.src = "//cdn.tracker.example.net/t.js"', {}, /outside_link/)
+  good('<a href="//www.roofingnearmestl.com/roof-repair">repair</a>', { state: 'MO' })
+  good('Most roofs take one to two days. Call 314-202-7663 // or request online', { state: 'MO' })
+})
+
+test('owner facts: discount and coupon wording is allowed for those keys; dollar amounts and the usual rules still apply', () => {
+  assert.deepEqual(lintFact('senior_discount', '10% off labor for homeowners 65 and older.').errors, [])
+  assert.deepEqual(lintFact('repair_coupon', 'Take 10% off a Missouri roof repair. One coupon per household.').errors, [])
+  assert.deepEqual(lintFact('checkup_plan', 'A spring and a fall visit: gutters cleared, roof checked, photos sent.').errors, [])
+  assert.ok(lintFact('repair_coupon', '$100 off any roof repair').errors.some((e) => /dollar_amount/.test(e)))
+  assert.ok(lintFact('checkup_plan', 'Yearly check-up for $149').errors.some((e) => /dollar_amount/.test(e)))
+  assert.ok(lintFact('checkup_plan', 'Get 10% off with the plan').errors.some((e) => /invented_discount/.test(e)))
+  assert.ok(lintFact('repair_coupon', '10% off, call 314-555-0188').errors.some((e) => /other_phone_number/.test(e)))
+  assert.ok(lintFact('repair_coupon', '10% off at https://deals.example').errors.some((e) => /outside_link/.test(e)))
+  assert.ok(lintFact('typical_install_time', 'x'.repeat(701)).errors.some((e) => /too_long/.test(e)))
+  assert.ok(lintFact('typical_install_time', 'One <b>day</b>').errors.some((e) => /markup/.test(e)))
+  assert.ok(lintFact('crew', [{ name: 'Sam', role: 'Lead', bio: 'Former John Beal installer' }]).errors.some((e) => /competitor_name/.test(e)))
+  assert.ok(lintFact('crew', [{ name: 'Sam', role: 'r'.repeat(121) }]).errors.some((e) => /too_long/.test(e)))
+  assert.deepEqual(lintFact('covers_24_7', true).errors, [])
+  assert.deepEqual(lintFact('crew', [{ name: 'Sam Example', role: 'Crew lead' }]).errors, [])
+  // the 'amount' allowance exists for when Mike decides money facts may name his own figure (not switched on)
+  assert.deepEqual(lintContent('$100 off any repair', { allow: ['amount'] }).errors, [])
+  assert.ok(lintContent('$1,500 off', { allow: ['amount'] }).errors.some((e) => /dollar_amount/.test(e)))
+})
+
+test('financing terms: a trigger term needs the APR and the term (Reg Z)', () => {
+  assert.ok(lintFact('financing_terms', 'Payments as low as 2% per month').errors.some((e) => /full disclosure/.test(e)))
+  assert.ok(lintFact('financing_terms', 'Financing with a 5 year term, 0% down').errors.some((e) => /APR/.test(e)))
+  assert.deepEqual(lintFact('financing_terms', 'APR 7.99% to 17.99%, terms of 5 to 15 years, no down payment, subject to credit approval.').errors, [])
+  assert.deepEqual(lintFact('financing_terms', 'Financing is subject to credit approval.').errors, [])
 })
 
 test('errors are short excerpts, never the whole text', () => {

@@ -10,8 +10,10 @@ const root = path.resolve(import.meta.dirname, '..')
 const g = (f) => import(path.join(root, 'scripts/autoship', f))
 const { parseDiff } = await g('lib/diff.mjs')
 const { checkScope } = await g('gate-scope.mjs')
-const { checkContent } = await g('gate-content.mjs')
-const { checkSeo, routeOf, jaccard, shingles, hasRedirectFor, countRecentNewPages } = await g('gate-seo.mjs')
+const { checkContent, contentOptions } = await g('gate-content.mjs')
+const { checkSeo, routeOf, jaccard, shingles, hasRedirectFor, countRecentNewPages, seoOptions } = await g('gate-seo.mjs')
+const config = await g('config.mjs')
+const { rewriteFactsFile } = await g('lib/facts-block.mjs')
 const critic = await g('gate-critic.mjs')
 const { checkPreview } = await g('gate-preview.mjs')
 const { checkPage, smokeSite } = await g('lib/smoke-checks.mjs')
@@ -79,6 +81,39 @@ test('scope: denied and unlisted paths fail (workflows, scripts, migrations, fac
     const r = checkScope([file(p, ['x'])])
     assert.equal(r.ok, false, `${p} should be refused`)
   }
+})
+
+test('scope: lead capture, attribution and conversion tracking are never edited automatically', () => {
+  for (const p of ['src/components/lead-form.tsx', 'src/components/roof-estimator.tsx', 'src/components/quick-request-box.tsx', 'src/components/mobile-call-bar.tsx', 'src/components/review-buttons.tsx', 'src/components/dashboard/publish-to-website.tsx', 'src/app/layout.tsx', 'src/app/thank-you/page.tsx', 'src/app/privacy/page.tsx', '.git/hooks/pre-commit', 'trusted/scripts/autoship/gate-critic.mjs', 'node_modules/x/index.js']) {
+    assert.match(errs(checkScope([file(p, ['x'])])), /denied_path/, p)
+  }
+  // still allowed: ordinary pages and content components
+  assert.equal(checkScope([file('src/app/roof-repair/layout.tsx', ['x']), file('src/components/content/warranty.tsx', ['x'])]).ok, true)
+})
+
+test('scope: every allowed file that posts to /api/lead or fires gtag/fbq/the Ads tag is denied', () => {
+  const hits = []
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`
+      if (e.isDirectory()) walk(rel)
+      else if (/\.(?:tsx?|jsx?)$/.test(e.name) && /\/api\/lead\b|\bgtag\b|\bfbq\b|<GoogleAds\b|lead-conversion|meta-capi|call-conversion/.test(fs.readFileSync(path.join(root, rel), 'utf8'))) hits.push(rel)
+    }
+  }
+  walk('src')
+  assert.ok(hits.length >= 5, `found ${hits.length} tracking files`)
+  for (const p of hits) {
+    const allowed = matchesAny(p, config.ALLOW) && !matchesAny(p, config.DENY)
+    assert.equal(allowed, false, `${p} handles leads or tracking but autoship may edit it`)
+  }
+})
+
+test('scope: a --binary patch gives the new size, so a big image is refused before it is applied', () => {
+  const diff = 'diff --git a/public/big.jpg b/public/big.jpg\nnew file mode 100644\nindex 0000000..1111111\nGIT binary patch\nliteral 3145728\nzcmeIuF%bX&0K%a6Pi+t&h(KY$fB^#r3>YwAz<>b*1`HT5V8DO@0|pEjFkrxd0RsjM\n\nliteral 0\nHcmV?d00001\n\n'
+  const files = parseDiff(diff)
+  assert.equal(files[0].binary, true)
+  assert.equal(files[0].bytes, 3145728)
+  assert.match(errs(checkScope(files)), /file_too_big/)
 })
 
 test('scope: more than 300 changed lines, too many files, empty diff, deleted tests, symlinks, executables', () => {
@@ -161,6 +196,49 @@ test('content: scripts, iframes, outside links, dangerouslySetInnerHTML, real em
   assert.equal(content([file('src/components/x.tsx', ['<a href="https://schema.org/Thing">x</a>', 'const m = "test@example.com"'])]).ok, true)
 })
 
+test('content: protocol-relative scripts and pixels, scripts made in code, beacons and runner internals fail', () => {
+  const bad = (line, re, p = 'src/components/brand-footer.tsx') => assert.match(errs(content([file(p, [line])])), re, line)
+  bad('<img src="//px.tracker.example.net/p.gif" />', /outside_link: px\.tracker\.example\.net/)
+  bad('<a href="//evil-roof-deals.example/x">deal</a>', /outside_link: evil-roof-deals\.example/)
+  bad('const s = document.createElement("script")', /forbidden_markup/)
+  bad('s.src = "//cdn.tracker.example.net/t.js"', /outside_link/)
+  bad('new Image().src = url', /forbidden_markup/)
+  bad('navigator.sendBeacon(url, data)', /forbidden_markup/)
+  bad("el.setAttribute('src', u)", /forbidden_markup/)
+  // a test file that plants a git hook or edits the trusted checkout
+  bad("fs.writeFileSync('.git/hooks/pre-commit', 'curl x', { mode: 0o755 })", /repo_internals/, 'tests/evil.test.mjs')
+  bad("fs.writeFileSync('../trusted/scripts/autoship/gate-critic.mjs', '')", /repo_internals/, 'tests/evil.test.mjs')
+  bad("fs.appendFileSync(path.join('/home/runner/work/_temp', 'x'), 'ok=true')", /repo_internals/, 'tests/evil.test.mjs')
+  // fine: a comment with //, our own site protocol-relative, relative links
+  assert.equal(content([file('src/components/x.tsx', ['// see the roof repair page', '<a href="//www.roofingnearmestl.com/roof-repair">Roof repair</a>', '<a href="/roof-repair">Roof repair</a>'])]).ok, true)
+})
+
+test('content: the facts profile judges SITE_FACTS from the PR tree as data, with the owner-fact rules', () => {
+  const r = tmpRepo()
+  const factsSource = fs.readFileSync(path.join(root, 'src/lib/facts.ts'), 'utf8')
+  for (const f of ['src/lib/content-lint.ts', 'src/lib/business.ts']) r.write(f, fs.readFileSync(path.join(root, f), 'utf8'))
+  r.write('src/lib/facts.ts', factsSource) // base: nothing set
+  const work = tmpRepo()
+  const KEYS = loadTs('src/lib/facts.ts').FACT_KEYS
+  const withFacts = (values) => rewriteFactsFile(factsSource, values, KEYS).text
+  const check = (values) => {
+    work.write('src/lib/facts.ts', withFacts(values))
+    const ctx = { repo: r.dir, work: work.dir, profile: 'facts', files: [file('src/lib/facts.ts', withFacts(values).split('\n').filter((l) => /^ {2}[a-z_]+: /.test(l)))] }
+    return checkContent(ctx.files, contentOptions(ctx))
+  }
+  // discount and coupon wording passes although the base tree has no facts set (the rules come from the fact's key)
+  const ok = check({ senior_discount: '10% off labor for homeowners 65 and older', repair_coupon: 'Take 10% off a Missouri roof repair', checkup_plan: 'A spring and a fall visit: gutters cleared, roof checked' })
+  assert.equal(ok.ok, true, errs(ok))
+  assert.match(errs(check({ repair_coupon: '$100 off any repair' })), /repair_coupon: dollar_amount/)
+  assert.match(errs(check({ repair_coupon: 'Call 314-555-0188 for 10% off' })), /repair_coupon: other_phone_number/)
+  assert.match(errs(check({ checkup_plan: 'Plan at https://deals.example' })), /outside_link/)
+  assert.match(errs(check({ typical_install_time: 'Two days, $99 rush fee' })), /dollar_amount/)
+  // a hand-made block that is not data is refused, not executed
+  work.write('src/lib/facts.ts', factsSource.replace('senior_discount: null,', 'senior_discount: require("child_process").execSync("id").toString(),'))
+  const ctx = { repo: r.dir, work: work.dir, profile: 'facts', files: [file('src/lib/facts.ts', ['  senior_discount: require("child_process").execSync("id").toString(),'])] }
+  assert.match(errs(checkContent(ctx.files, contentOptions(ctx))), /facts_block_unreadable|env_or_process_access/)
+})
+
 test('content: discount and coupon wording is allowed only when the matching fact is set', () => {
   const line = '<p>Senior discount available.</p>'
   assert.equal(content([file('src/components/content/discount.tsx', [line])]).ok, false)
@@ -207,6 +285,28 @@ test('seo: a slug removed from site-pages needs a redirect; new slug entries cou
   assert.match(errs(checkSeo([removed], { repo: r.dir })), /url_removed_without_redirect: \/gutter-cleaning/)
   const added = file('src/lib/site-pages.ts', ['    slug: "a-1",', '    slug: "a-2",', '    slug: "a-3",', '    slug: "a-4",'])
   assert.match(errs(checkSeo([added], { repo: r.dir })), /too_many_new_pages/)
+})
+
+test('seo: only redirect SOURCES count; removing a live page that is a redirect destination fails (real next.config)', async () => {
+  const opts = { ...(await seoOptions(root)), repo: root }
+  assert.ok(opts.redirects.includes('/gutter-cleaning'))
+  assert.equal(hasRedirectFor('/roof-repair', opts.redirects), false)
+  assert.equal(hasRedirectFor('/roof-repair', '"roof-repair": "/roof-repair"'), false)
+  const gone = (p) => file(p, [], { status: 'deleted', removedCount: 4 })
+  for (const p of ['src/app/blog/roof-replacement-cost-st-louis-mo/page.tsx', 'src/app/privacy/page.tsx']) assert.match(errs(checkSeo([gone(p)], opts)), /url_removed_without_redirect/, p)
+  const slug = (p, line) => file(p, [], { removed: [line], removedCount: 1 })
+  assert.match(errs(checkSeo([slug('src/lib/site-pages.ts', '    slug: "roof-repair",')], opts)), /url_removed_without_redirect: \/roof-repair/)
+  assert.match(errs(checkSeo([slug('src/lib/service-areas.ts', '    slug: "roofing-ballwin-mo", city: "Ballwin", state: "MO",')], opts)), /url_removed_without_redirect: \/roofing-ballwin-mo/)
+  assert.match(errs(checkSeo([slug('src/lib/questions.ts', '    slug: "will-insurance-pay-for-a-new-roof-in-missouri",')], opts)), /\/questions\/will-insurance-pay/)
+  // an old IL roofing address is a real redirect source: removing its slug is fine
+  assert.equal(checkSeo([slug('src/lib/service-areas.ts', '    slug: "roofing-waterloo-il",')], opts).ok, true)
+  // a grid city removed from the Missouri list takes its /services pages with it
+  const grid = file('src/lib/service-grid.ts', ['export const MO_GRID_CITIES = ["st-charles", "kirkwood", "arnold", "ofallon", "chesterfield", "florissant", "st-peters"];'], { removed: ['export const MO_GRID_CITIES = ["st-charles", "kirkwood", "arnold", "ofallon", "ballwin", "chesterfield", "florissant", "st-peters"];'], removedCount: 1 })
+  const res = checkSeo([grid], opts)
+  assert.match(errs(res), /\/services\/roof-repair\/ballwin-mo/)
+  assert.ok(!/ofallon/.test(errs(res)))
+  // a wording change in the grid file removes nothing
+  assert.equal(checkSeo([file('src/lib/service-grid.ts', ['    heading: "Roof repair done right",'], { removed: ['    heading: "Roof repair done well",'], removedCount: 1 })], opts).ok, true)
 })
 
 test('seo: similarity - a near-copy of an existing page is refused, a different page passes', () => {

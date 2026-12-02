@@ -22,7 +22,8 @@ Never paste a key into chat, a commit, a PR, a queue item or a brain note.
    `tables_not_set_up`.
 2. **Vercel core** (section 2): `DASHBOARD_STAFF_PASSWORD`, `OWNER_EMAIL`, `ANTHROPIC_API_KEY`, `OAUTH_SIGNING_SECRET`,
    `GITHUB_DISPATCH_TOKEN`. Redeploy. The cockpit, its chat, the Monday report and AI-app sign-in now work.
-3. **Brain-Data**: merge the `auto/queue` branch (section 9) so the single queue reaches the site on the next daily brain copy.
+3. **Brain-Data**: merge the `auto/queue` branch (section 9) AFTER this website PR, so the single queue reaches the site on
+   the next daily brain copy with the items this release built already marked done.
 4. **Autoship** (section 8): GitHub App, secrets, branch protection. It starts in `shadow` (builds, never merges).
 5. Then any service below, in any order. Each one switches itself on at the next run.
 
@@ -157,7 +158,7 @@ Then, by hand:
 
 | Setting | Where to get it | What it unlocks |
 | --- | --- | --- |
-| `LOCAL_FALCON_API_KEY` | Local Falcon account, API | Map rankings by area in the cockpit and `rankings_local`. It only reads existing reports; scans (which cost credits) stay with you. A CSV export uploaded in the dashboard works too. |
+| `LOCAL_FALCON_API_KEY` | Local Falcon account, API | Map rankings by area in the cockpit and `rankings_local`. It only reads existing reports; scans (which cost credits) stay with you. A CSV export uploaded on the cockpit (Local rankings, "Upload a report export"; owner only) works too. |
 | `AHREFS_API_KEY` | Ahrefs, API v3 (needs a plan with API units) | Domain rating, backlinks, organic keywords for us and competitors. |
 | `BUILTWITH_API_KEY` | BuiltWith API | Competitor technology stacks (forms, chat, review widgets, tracking). |
 | `APIFY_TOKEN` | Apify, Settings, Integrations | Competitor Google Maps listings (services, categories, review counts). Default actor `compass~google-maps-extractor`; its input fields are unverified until the first run. |
@@ -180,8 +181,13 @@ out, split it with `?only=local_falcon,ahrefs` style calls.
 
 ## 7. Facts and decisions you answer in the cockpit
 
-These pages and blocks are already built and stay hidden until you answer. Answers with dollar amounts, outside links,
-phone numbers or Illinois roofing are refused by the content check and not shown.
+These pages and blocks are already built and stay hidden until you answer. An answer the website could not show (a dollar
+amount, another phone number, an outside link, a competitor name, Illinois roofing wording, over 700 characters) is refused
+when you save it, with the reason, so you can reword it right away. Discounts and the coupon may use discount wording and a
+percentage ("10% off labor for homeowners 65 and older"). Dollar figures stay off the site (AGENTS.md section 3); if you want
+the coupon, discount or check-up plan to show your own dollar figure, say so and it is a one-line switch
+(`FACT_LINT_ALLOW` in `src/lib/content-lint.ts`). Financing that names a payment, a rate or a term must also give the APR and
+the repayment term (federal Truth in Lending rule). Each answer ships on its own, so one refused answer never holds up the others.
 
 | Fact key | Shows |
 | --- | --- |
@@ -225,11 +231,12 @@ Town x service pages (TOWN) stay held by the similarity gate (70% max) and the 3
 
 | Step / setting | What it unlocks |
 | --- | --- |
-| Open a PR for the `auto/queue` branch and merge it. Afterwards delete the three merged scan branches (`market-watch/2026-11-24`, `market-watch/2026-12-01`, `review/market-watch-2026-11-17`). | The single queue (`queue/queue.json`), department folders, ROUTING and the Dec 1 decision record. The site loads the queue at the next daily brain copy (11:00 UTC). |
+| Merge the website PR first. Then open a PR for the `auto/queue` branch and merge it. Afterwards delete the three merged scan branches (`market-watch/2026-11-24`, `market-watch/2026-12-01`, `review/market-watch-2026-11-17`). | The single queue (`queue/queue.json`), department folders, ROUTING and the Dec 1 decision record. The site loads the queue at the next daily brain copy (11:00 UTC). `queue.json` already marks every item this release built as `done` (with the file that does it), so autoship does not build them again. |
+| Before `AUTOSHIP` leaves `shadow` (section 8): open the cockpit queue ("Coming up in the queue") and check that nothing already live is listed. If something is, set its `status` to `done` with the evidence in Brain-Data `queue/queue.json` (the next daily copy updates the site). | Autoship never rebuilds a feature that is already live. |
 | Settings, Actions: allow GitHub Actions to create pull requests (or install the `autoship` App on Brain-Data too). | The weekly scan and analysis open their own PRs. |
 | `ANTHROPIC_API_KEY` (Actions secret) | The weekly analysis that adds new queue items, with a critic pass. Skipped without it. |
 | `AUTOSHIP_APP_ID`, `AUTOSHIP_APP_PRIVATE_KEY` (optional) | Bot PRs that can auto-merge. |
-| `BROWSERBASE_API_KEY`, `BROWSERBASE_PROJECT_ID` (optional) | A normal headless browser for JavaScript-only competitor pages (robots.txt respected, no stealth, blocked pages stay blocked). The fetch endpoint shape is unverified; check Browserbase's docs before adding the key. |
+| `BROWSERBASE_API_KEY`, `BROWSERBASE_PROJECT_ID` (optional) | A normal headless browser for JavaScript-only competitor pages (robots.txt respected, no stealth, no proxies, CAPTCHA solving switched off on every session: Browserbase turns it on by default; blocked pages stay blocked). The Fetch API request (`url`, `allowRedirects`, `proxies: false`) was checked against Browserbase's API reference on Dec 1 2026. |
 
 ## 10. Things that stay manual
 

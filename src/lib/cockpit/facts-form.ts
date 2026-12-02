@@ -1,4 +1,5 @@
 import type { CrewMember } from '../facts'
+import { lintFact } from '../content-lint'
 
 // The questions the cockpit asks Mike. Pure: no wording here is ever shown on the website; the answer is stored as typed
 // (after trimming) and only a page/block that checks hasFact(key) renders it.
@@ -25,8 +26,23 @@ export function promptFor(key: string): FactPrompt {
 
 export type ParsedFact = { ok: true; value: string | boolean | CrewMember[] } | { ok: false; error: string }
 
-// Turn what was typed into the stored value. Empty answers are rejected (a blank would look like "set" to nothing).
+// Turn what was typed into the stored value. Empty answers are rejected (a blank would look like "set" to nothing), and so
+// is an answer the website could never show (the same content rules the facts job and the gates apply), so Mike hears it
+// now instead of the answer silently never appearing.
 export function parseFactInput(key: string, raw: unknown): ParsedFact {
+  const parsed = parseRaw(key, raw)
+  if (!parsed.ok) return parsed
+  return factLintError(key, parsed.value) ?? parsed
+}
+
+/** null when the value passes the website's content rules for this fact, else a short message for the owner. */
+export function factLintError(key: string, value: unknown): { ok: false; error: string } | null {
+  const lint = lintFact(key, value)
+  if (lint.ok) return null
+  return { ok: false, error: `This answer cannot go on the website as written (${lint.errors[0].slice(0, 120)}). Please reword it.` }
+}
+
+function parseRaw(key: string, raw: unknown): ParsedFact {
   const kind = promptFor(key).kind
   if (kind === 'yesno') {
     if (raw === true || raw === 'yes') return { ok: true, value: true }

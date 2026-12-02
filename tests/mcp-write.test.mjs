@@ -205,6 +205,11 @@ test('queue_answer_fact saves the fact and makes waiting items ready; empty and 
   assert.equal((await call(c, 'queue_answer_fact', { key: 'typical_install_time', value: '' })).isError, true)
   assert.equal((await call(c, 'queue_answer_fact', { key: 'Bad Key', value: 'x' })).isError, true)
   assert.equal((await call(c, 'queue_answer_fact', { key: 'typical_install_time', value: 'token: abcdefghijklmnopqrstuvwxyz' })).isError, true)
+  // the same content rules the facts job and the site apply: refused now, nothing saved
+  const money = await call(c, 'queue_answer_fact', { key: 'repair_coupon', value: '$100 off any repair' })
+  assert.equal(money.isError, true)
+  assert.match(JSON.stringify(money), /not_publishable/)
+  assert.equal(c.table('site_facts').find((x) => x.key === 'repair_coupon'), undefined)
   const r = await call(c, 'queue_answer_fact', { key: 'typical_install_time', value: 'Most roofs take 1 to 2 days, weather permitting', note: 'Mike, Dec 1 call' })
   assert.equal(r.out.saved, true)
   assert.deepEqual(r.out.now_ready, ['AP-001'])

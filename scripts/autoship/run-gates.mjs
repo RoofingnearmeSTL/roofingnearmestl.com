@@ -4,22 +4,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { checkScope } from './gate-scope.mjs'
-import { checkContent, factsSet } from './gate-content.mjs'
-import { checkSeo, countRecentNewPages } from './gate-seo.mjs'
+import { checkContent, contentOptions } from './gate-content.mjs'
+import { checkSeo, countRecentNewPages, seoOptions } from './gate-seo.mjs'
 import { checkCritic, makeClient } from './gate-critic.mjs'
-import { loadTs } from './lib/ts.mjs'
 import { runCli } from './lib/cli.mjs'
 
 export async function runAllGates(ctx, { critic = true, client, item = null, rules = '', mode = 'shadow' } = {}) {
-  const lint = loadTs('src/lib/content-lint.ts', { root: ctx.repo })
-  const set = factsSet(ctx.repo)
-  const allow = [...(set.discount ? ['discount'] : []), ...(set.coupon ? ['coupon'] : [])]
   const results = [
     checkScope(ctx.files, { profile: ctx.profile, repo: ctx.work ?? ctx.repo }),
-    checkContent(ctx.files, { lintContent: lint.lintContent, allowedHosts: lint.ALLOWED_HOSTS, allow }),
+    checkContent(ctx.files, contentOptions(ctx)),
   ]
   if (ctx.profile === 'content') {
-    results.push(checkSeo(ctx.files, { repo: ctx.repo, recentNewPages: ctx.args?.['recent-new-pages'] !== undefined ? Number(ctx.args['recent-new-pages']) : countRecentNewPages(ctx.repo) }))
+    results.push(checkSeo(ctx.files, { ...(await seoOptions(ctx.repo)), repo: ctx.repo, recentNewPages: ctx.args?.['recent-new-pages'] !== undefined ? Number(ctx.args['recent-new-pages']) : countRecentNewPages(ctx.repo) }))
     if (critic) results.push(await checkCritic({ client, diffText: ctx.diffText, item, rules, mode }))
   }
   return { ok: results.every((r) => r.ok), results }

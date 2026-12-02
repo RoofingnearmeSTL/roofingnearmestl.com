@@ -10,8 +10,8 @@ test.use({ httpCredentials: { username: "owner", password: E2E_DASHBOARD_PASSWOR
 
 test("the dashboard lets the owner upload a CSV export (docs/automation-setup.md promises it)", async ({ page }) => {
   // docs/automation-setup.md: "A CSV export uploaded in the dashboard works too." and the cockpit says rankings appear
-  // "after the first Local Falcon pull or CSV import". /api/dashboard/import exists, but no dashboard page posts to it.
-  test.fail(true, "QA Dec 1 2026: no upload control for /api/dashboard/import on any dashboard page");
+  // "after the first Local Falcon pull or CSV import". Fixed Dec 1 2026: the cockpit's Local rankings section has an
+  // owner-only upload card (src/lib/cockpit/ui/import-upload.tsx) that posts to /api/dashboard/import.
   const uploads: number[] = [];
   for (const path of ["/dashboard", "/dashboard/cockpit", "/dashboard/cockpit?dept=marketing-data", "/dashboard/brain"]) {
     await page.goto(`${E2E_DB_BASE}${path}`);

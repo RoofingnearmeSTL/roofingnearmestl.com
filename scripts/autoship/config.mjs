@@ -53,6 +53,10 @@ export const ALLOW = [
 ]
 
 export const DENY = [
+  '.git/**',
+  '.claude/**',
+  'trusted/**',
+  'node_modules/**',
   '.github/**',
   'scripts/**',
   'supabase/**',
@@ -91,12 +95,26 @@ export const DENY = [
   'src/app/api/**',
   'src/app/dashboard/**',
   'src/app/.well-known/**',
+  // Lead capture, attribution and conversion tracking: an automatic change may never alter how a lead is saved or counted.
+  'src/app/layout.tsx', // mounts <GoogleAds /> and the call bar on every page
+  'src/app/thank-you/**',
+  'src/app/privacy/**', // legal text: what the site shares has to match the code
   'src/components/google-ads.tsx',
   'src/components/phone-link.tsx',
+  'src/components/mobile-call-bar.tsx',
+  'src/components/lead-form.tsx', // POSTs /api/lead, keeps gclid/gbraid/wbraid/fbclid, fires the conversion
+  'src/components/roof-estimator.tsx',
   'src/components/quick-request.tsx',
+  'src/components/quick-request-box.tsx',
+  'src/components/review-buttons.tsx', // gtag/fbq events
   'src/components/project-request.tsx', // lead form: changes there are Mike's
   'src/components/intake-proof.tsx',
+  'src/components/dashboard/**', // owner tools, including the publish-to-website permission form
 ]
+
+// Only items in these areas are website code autoship can build. Everything else (ads, GBP, brain, data, ops...) is done
+// through its own job or by a person, even after Mike says yes. Mirrors AUTOSHIP_AREAS in src/lib/data-store/queue-store.ts.
+export const AUTOSHIP_AREAS = ['website']
 
 // The facts-sync PR may change exactly one file.
 export const FACTS_FILE = 'src/lib/facts.ts'

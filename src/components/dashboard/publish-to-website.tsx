@@ -78,13 +78,13 @@ export default function PublishToWebsite({ seed = [] }: { seed?: SeedPhoto[] }) 
       for (const [n, it] of used.entries()) {
         setBusy(`Sending photo ${n + 1} of ${used.length}…`);
         const blob = await webJpeg(it.dataUrl);
-        const r = await fetch(`/api/dashboard/proof-package/publish/photo?slug=${encodeURIComponent(slug)}&n=${n + 1}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+        const r = await fetch(`/api/dashboard/proof-package/publish/photo?slug=${encodeURIComponent(slug)}&n=${n + 1}`, { method: "POST", headers: { "Content-Type": "image/jpeg", "x-cockpit": "1" }, body: blob });
         const b = await r.json().catch(() => ({}));
         if (!r.ok || !b.path) { setErrors([typeof b.error === "string" ? b.error : "A photo could not be sent. Try again."]); setBusy(null); return; }
         uploaded.push({ path: b.path, caption: it.caption, stage: it.stage });
       }
       setBusy("Publishing…");
-      const r = await fetch("/api/dashboard/proof-package/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "publish", slug, title, state, service, summary, permission_confirmed: ok, permission_note: note, photos: uploaded }) });
+      const r = await fetch("/api/dashboard/proof-package/publish", { method: "POST", headers: { "Content-Type": "application/json", "x-cockpit": "1" }, body: JSON.stringify({ action: "publish", slug, title, state, service, summary, permission_confirmed: ok, permission_note: note, photos: uploaded }) });
       const b = await r.json().catch(() => ({}));
       if (r.ok && b.ok) { setDone(b.url); setItems([]); setTitle(""); setSummary(""); setOk(false); setNote(""); refresh(); }
       else setErrors(Array.isArray(b.errors) ? b.errors : ["Publishing did not work. Try again in a minute."]);
@@ -97,7 +97,7 @@ export default function PublishToWebsite({ seed = [] }: { seed?: SeedPhoto[] }) 
 
   async function takeDown(slug: string) {
     if (!window.confirm("Take this job off the website? The photos stay saved.")) return;
-    await fetch("/api/dashboard/proof-package/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "unpublish", slug }) }).catch(() => undefined);
+    await fetch("/api/dashboard/proof-package/publish", { method: "POST", headers: { "Content-Type": "application/json", "x-cockpit": "1" }, body: JSON.stringify({ action: "unpublish", slug }) }).catch(() => undefined);
     refresh();
   }
 

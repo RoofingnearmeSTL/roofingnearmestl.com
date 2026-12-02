@@ -16,6 +16,13 @@ test('fact answers: text, yes/no and crew parse; blanks are refused', () => {
   assert.equal(parseFactInput('typical_install_time', '   ').ok, false)
   assert.equal(parseFactInput('typical_install_time', 5).ok, false)
   assert.deepEqual(parseFactInput('covers_24_7', 'yes'), { ok: true, value: true })
+  // an answer the site could never show is refused now, with the reason, instead of silently never appearing
+  const money = parseFactInput('repair_coupon', '$100 off any repair')
+  assert.equal(money.ok, false)
+  assert.match(money.error, /dollar_amount/)
+  assert.equal(parseFactInput('repair_coupon', 'Take 10% off a Missouri roof repair.').ok, true)
+  assert.match(parseFactInput('typical_install_time', 'Call 314-555-0100 and we start tomorrow').error, /other_phone_number/)
+  assert.equal(parseFactInput('crew', 'Sam Example | Crew lead | Former John Beal installer').ok, false)
   assert.deepEqual(parseFactInput('claim_denied_page_approved', false), { ok: true, value: false })
   assert.equal(parseFactInput('covers_24_7', 'maybe').ok, false)
   const crew = parseFactInput('crew', 'Pat Example | Foreman | Ten years\nSam Sample | Estimator')

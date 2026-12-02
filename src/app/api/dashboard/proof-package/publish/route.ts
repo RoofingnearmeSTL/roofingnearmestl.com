@@ -2,11 +2,15 @@ import { NextResponse } from 'next/server'
 import { serverSupabase } from '@/lib/data-store/server-client'
 import { publishFromUpload, takeDown } from '@/lib/proof-package/publish-run'
 import { listProjects } from '@/lib/data-store/projects-store'
+import { guard } from '@/lib/cockpit/auth'
 import { areaNames } from '@/lib/service-areas'
 import { projects } from '@/lib/projects'
 import type { PublishInput } from '@/lib/proof-package/publish'
 
-// "Publish to website". Behind the dashboard password (src/proxy.ts matches /api/dashboard/*).
+// "Publish to website". Behind the dashboard password (src/proxy.ts matches /api/dashboard/*). Every POST also passes the
+// cockpit write guard (x-cockpit header, JSON body, same-site): the browser re-sends the saved password on cross-site
+// requests, so without it another website could take a published job page down. Owner and staff may publish (T-13:
+// simple enough for the office); the homeowner-permission box is still required.
 //   POST { action: 'publish', ...fields }  -> validates, records the homeowner permission, publishes. 200 { ok, url } or 400 { errors }.
 //   POST { action: 'unpublish', slug }     -> takes the page down (photos stay stored).
 //   GET                                     -> the jobs already saved, so they can be taken down.
@@ -15,7 +19,9 @@ const towns = Object.values(areaNames).map((n) => n.split(',')[0])
 const reserved = projects.map((p) => p.slug)
 const noDb = () => NextResponse.json({ ok: false, errors: ['Publishing is not set up yet (database settings missing).'] }, { status: 503 })
 
-export async function GET() {
+export async function GET(req: Request) {
+  const g = guard(req)
+  if (!g.ok) return g.response
   const client = serverSupabase(process.env)
   if (!client) return noDb()
   try {
@@ -27,6 +33,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const g = guard(req, { write: true })
+  if (!g.ok) return g.response
   const client = serverSupabase(process.env)
   if (!client) return noDb()
   let body: Record<string, unknown>

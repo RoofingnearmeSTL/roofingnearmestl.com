@@ -70,7 +70,7 @@ This repo is public: never add anything here you would not publish.
 3. Open a pull request; the owner reviews and merges. Never push to `main` directly
    (it is protected), never force-push, never merge your own PR.
    Exception (decision Dec 1 2026, recorded in Brain-Data `docs/memory/decisions.md`): the autoship bot's own PRs
-   (`autoship/<queue id>`, `docs/autoship.md`) merge automatically once the five `autoship/*` checks and the PR checks
+   (`autoship/item-<queue id>`, `docs/autoship.md`) merge automatically once the five `autoship/*` checks and the PR checks
    pass. They can only touch the files `scripts/autoship/config.mjs` allows; the rules in sections 1-3 and 5 still apply.
 4. Save multi-step plans in `docs/plans/` so the next agent can pick up the work.
 5. After a merge, confirm the change on the live site (pages load, Google/Meta tags fire).

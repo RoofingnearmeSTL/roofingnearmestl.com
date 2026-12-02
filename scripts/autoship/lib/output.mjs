@@ -2,8 +2,8 @@
 // another output line.
 import fs from 'node:fs'
 
-export function setOutput(name, value, env = process.env) {
-  const v = String(value ?? '').replace(/[\r\n]+/g, ' ').slice(0, 2000)
+export function setOutput(name, value, env = process.env, max = 2000) {
+  const v = String(value ?? '').replace(/[\r\n]+/g, ' ').slice(0, max)
   const line = `${name}=${v}\n`
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, line)
   else process.stdout.write(`::output ${line}`)

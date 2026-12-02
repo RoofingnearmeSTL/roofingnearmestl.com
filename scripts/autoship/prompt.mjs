@@ -23,7 +23,7 @@ ${item.detail || '(none)'}
 </note>
 ${facts.length ? `\nFacts supplied by the owner (these are the ONLY facts you may state; use the wording as given, never a number, price or claim of your own):\n${facts.map(([k, v]) => `- ${k}: ${JSON.stringify(v)}`).join('\n')}\n` : ''}
 Hard rules (a check blocks the change if you break any of them):
-- Edit only these places: ${ALLOW.join(', ')}. Never touch: ${DENY.slice(0, 18).join(', ')} and anything else outside the allowed list.
+- Edit only these places: ${ALLOW.join(', ')}. Never touch: ${DENY.join(', ')} and anything else outside the allowed list.
 - At most ${LIMITS.maxChangedLines} changed lines in ${LIMITS.maxFiles} files; the smallest change that does the item.
 - Illinois is exterior-only: never put roofing offers, prices or CTAs in front of Illinois visitors and never weaken the guards.
 - No invented facts, prices, discounts, coupons, review counts, ratings, guarantees or certifications. No written roof prices. Content that needs a fact not listed above must render nothing until \`hasFact(key)\` from src/lib/facts.ts is true.

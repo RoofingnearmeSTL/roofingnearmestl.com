@@ -22,10 +22,13 @@ async function call(cfg, fetchImpl, method, path, query = {}) {
   return text ? JSON.parse(text) : {}
 }
 
-// The deployment of a commit: newest first.
+const commitOf = (d) => d?.meta?.githubCommitSha ?? d?.gitSource?.sha ?? null
+
+// The deployment of a commit: newest first. GET /v7/deployments?sha=<sha> (Vercel REST "List deployments"); the answer is
+// checked too, so a filter the API ignored can never hand back another commit's deployment.
 export async function findDeployment(cfg, sha, { target, fetchImpl = fetch } = {}) {
-  const data = await call(cfg, fetchImpl, 'GET', '/v6/deployments', { projectId: cfg.projectId, 'meta-githubCommitSha': sha, target, limit: 5 })
-  return (data.deployments ?? [])[0] ?? null
+  const data = await call(cfg, fetchImpl, 'GET', '/v7/deployments', { projectId: cfg.projectId, sha, target, limit: 10 })
+  return (data.deployments ?? []).find((d) => commitOf(d) === sha) ?? null
 }
 
 // Poll until the commit's deployment is READY. Returns { url, id, state }. Throws on ERROR/CANCELED or timeout.
@@ -46,7 +49,7 @@ export async function waitForDeployment(cfg, sha, { target, timeoutMs = 20 * 60 
 
 // Production deployments that are READY, newest first.
 export async function listProduction(cfg, { fetchImpl = fetch, limit = 10 } = {}) {
-  const data = await call(cfg, fetchImpl, 'GET', '/v6/deployments', { projectId: cfg.projectId, target: 'production', state: 'READY', limit })
+  const data = await call(cfg, fetchImpl, 'GET', '/v7/deployments', { projectId: cfg.projectId, target: 'production', state: 'READY', limit })
   return data.deployments ?? []
 }
 

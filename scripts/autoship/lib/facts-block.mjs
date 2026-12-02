@@ -54,6 +54,25 @@ export function renderBlock(facts, keys) {
   return `${BEGIN} (autoship rewrites this block from the site_facts table; do not hand-edit values)\nexport const SITE_FACTS: SiteFacts = {\n${lines.join('\n')}\n}\n${END}`
 }
 
+// Read the SITE_FACTS block back WITHOUT running the file (the gates judge a facts PR from its text; executing a file from a
+// PR would let it decide its own verdict). Returns { key: value } or null when the block is not in the renderBlock format.
+export function parseFactsBlock(source) {
+  const a = String(source ?? '').indexOf(BEGIN)
+  const b = String(source ?? '').indexOf(END)
+  if (a < 0 || b < 0 || b < a) return null
+  const block = source.slice(a, b)
+  const open = block.indexOf('{')
+  const close = block.lastIndexOf('}')
+  if (open < 0 || close <= open) return null
+  const body = block.slice(open + 1, close).replace(/^ {2}([a-z0-9_]{1,60}): /gm, '"$1": ').replace(/,\s*$/, '')
+  try {
+    const v = JSON.parse(`{${body}}`)
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
 export function rewriteFactsFile(source, values, keys) {
   const a = source.indexOf(BEGIN)
   const b = source.indexOf(END)

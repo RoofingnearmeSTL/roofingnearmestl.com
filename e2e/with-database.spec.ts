@@ -110,7 +110,7 @@ test.describe("cockpit as the owner", () => {
     await expect(page.getByText("No ranking data yet")).toBeVisible();
     // The synthetic fixture's own listing is "Example Near Me"; the importer keeps only our business's rows.
     const csv = Buffer.from(readFileSync("tests/fixtures/import/local-falcon.csv").toString("utf16le").replace("Example Near Me Roofing LLC", "RoofingnearmeSTL Example"), "utf16le");
-    const res = await request.post(`${E2E_DB_BASE}/api/dashboard/import`, { headers: { Authorization: basic(E2E_DASHBOARD_PASSWORD) }, multipart: { file: { name: "local-falcon.csv", mimeType: "text/csv", buffer: csv } } });
+    const res = await request.post(`${E2E_DB_BASE}/api/dashboard/import`, { headers: { Authorization: basic(E2E_DASHBOARD_PASSWORD), "x-cockpit": "1" }, multipart: { file: { name: "local-falcon.csv", mimeType: "text/csv", buffer: csv } } });
     expect(res.status()).toBe(200);
     const out = await res.json();
     expect(out).toMatchObject({ ok: true });
@@ -119,6 +119,18 @@ test.describe("cockpit as the owner", () => {
     await page.reload();
     await expect(page.getByText("No ranking data yet")).toHaveCount(0);
     await expect(page.getByText(/roofing company near me/).first()).toBeVisible();
+  });
+
+  test("the owner uploads a Local Falcon export with the cockpit's upload card and sees the rankings", async ({ page, request }) => {
+    await request.delete(`${E2E_FAKE_SUPABASE}/rest/v1/metrics_daily?source=eq.local_falcon`);
+    const csv = Buffer.from(readFileSync("tests/fixtures/import/local-falcon.csv").toString("utf16le").replace("Example Near Me Roofing LLC", "RoofingnearmeSTL Example"), "utf16le");
+    await page.goto(COCKPIT);
+    await page.getByLabel("Export files").setInputFiles({ name: "local-falcon.csv", mimeType: "text/csv", buffer: csv });
+    await page.getByRole("button", { name: "Upload", exact: true }).click();
+    await expect(page.getByText(/rows saved\./)).toBeVisible();
+    await expect(page.getByText(/local-falcon\.csv: /)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("No ranking data yet")).toHaveCount(0);
   });
 
   test("the Ads department shows only ads work", async ({ page }) => {
@@ -179,12 +191,24 @@ test.describe("Publish to website with a database", () => {
 
   test("the server refuses to publish without the homeowner's OK and writes nothing", async ({ page, request }) => {
     const res = await page.request.post(`${E2E_DB_BASE}/api/dashboard/proof-package/publish`, {
+      headers: { "x-cockpit": "1" },
       data: { action: "publish", slug: "gutters-mo-abc123", title: "Seamless gutters on a two-story home", state: "MO", service: "Gutters & downspouts", summary: "", permission_confirmed: false, permission_note: "", photos: [{ path: "gutters-mo-abc123/1-abcdef12.jpg", caption: "", stage: "After" }] },
     });
     expect(res.status()).toBe(400);
     expect((await res.json()).errors.join(" ")).toContain("Tick the box to confirm the homeowner said yes");
     expect(await dbWrites(request)).toEqual([]);
     expect(await dbRows(request, "site_projects")).toEqual([]);
+  });
+
+  test("another website cannot publish, take down or upload: posts without the cockpit header are refused", async ({ page, request }) => {
+    // what a cross-site form can send: the saved password, a text/plain or multipart body, no custom header
+    const takeDown = await page.request.post(`${E2E_DB_BASE}/api/dashboard/proof-package/publish`, { headers: { "content-type": "text/plain" }, data: JSON.stringify({ action: "unpublish", slug: "gutters-mo-abc123" }) });
+    expect(takeDown.status()).toBe(403);
+    const photo = await page.request.post(`${E2E_DB_BASE}/api/dashboard/proof-package/publish/photo?slug=gutters-mo-abc123&n=1`, { headers: { "content-type": "image/jpeg" }, data: Buffer.from([0xff, 0xd8, 0xff]) });
+    expect(photo.status()).toBe(403);
+    const imp = await page.request.post(`${E2E_DB_BASE}/api/dashboard/import`, { multipart: { file: { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") } } });
+    expect(imp.status()).toBe(403);
+    expect(await dbWrites(request)).toEqual([]);
   });
 
   test("a full publish: photo stored without metadata, page live, photo served; take down removes it", async ({ page, request }) => {

@@ -58,11 +58,17 @@ jobs:
             TITLE=$(node -p "JSON.parse(process.argv[1]).title" "$JSON")
             [[ "$TITLE" =~ ^autoship\(([A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})\): ]] || { echo "title is not an autoship title"; exit 1; }
             ID="${BASH_REMATCH[1]}"
+            REVERT_RE=': revert( \(#[0-9]+\))?$'
+            if [[ "$TITLE" =~ $REVERT_RE ]]; then echo "that PR is itself an undo; nothing to revert"; exit 1; fi
           elif [[ -n "$QUEUE_ID" ]]; then
             [[ "$QUEUE_ID" =~ ^([A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})$ ]] || { echo "bad queue id"; exit 1; }
             ID="$QUEUE_ID"
-            SHA=$(git log origin/main --format='%H %s' -E --grep="^autoship\\($ID\\): " | grep -v ': revert$' | head -n1 | cut -d' ' -f1 || true)
-            [[ -n "$SHA" ]] || { echo "no autoship commit for $ID"; exit 1; }
+            # The newest autoship commit for this id decides: when it is already a revert ("autoship(ID): revert", or
+            # "autoship(ID): revert (#N)" after a squash merge) the change is undone and there is nothing to do.
+            NEWEST=$(git log origin/main --format='%H %s' -E --grep="^autoship\\($ID\\): " | head -n1 || true)
+            [[ -n "$NEWEST" ]] || { echo "no autoship commit for $ID"; exit 1; }
+            if printf '%s' "$NEWEST" | grep -qE ': revert( \(#[0-9]+\))?$'; then echo "$ID is already undone (newest commit is a revert)"; exit 1; fi
+            SHA=$(printf '%s' "$NEWEST" | cut -d' ' -f1)
           else
             echo "give pr_number or queue_id"; exit 1
           fi

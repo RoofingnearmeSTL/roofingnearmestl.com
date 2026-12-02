@@ -37,3 +37,10 @@ export async function setFact(client: Client, key: string, value: unknown, by: s
   check('save fact', error)
   return ((data ?? [])[0] ?? row) as unknown as SiteFactRow
 }
+
+// A short note on one fact (the value is untouched), e.g. why the facts job could not put it on the website.
+export async function noteFact(client: Client, key: string, note: string | null): Promise<void> {
+  if (typeof key !== 'string' || !FACT_KEY_RE.test(key)) throw new StoreError('save fact note', 'bad_key')
+  const { error } = await client.from('site_facts').update({ note: capOrNull(note, 1000) }).eq('key', key)
+  check('save fact note', error)
+}

@@ -2,11 +2,14 @@ import { NextResponse } from 'next/server'
 import { serverSupabase } from '@/lib/data-store/server-client'
 import { recordSyncRun, upsertMetrics } from '@/lib/data-store/metrics-store'
 import { importExport } from '@/lib/connectors/import/importers'
+import { guard } from '@/lib/cockpit/auth'
 
 // Upload Mike's manual exports (GA4 CSV, Google Ads reports and Keyword Planner stats, Meta CSV, Local Falcon CSV, Ahrefs TSV)
 // into metrics_daily. Behind the dashboard password (src/proxy.ts matches /api/dashboard/*). Columns that look like names,
 // emails, phones or addresses are dropped before anything is stored; the file itself is never stored or logged.
 // POST multipart/form-data: field "file" (repeatable, up to 10, 5 MB each); optional "date" (YYYY-MM-DD) for exports with no date inside.
+// Owner only, and only from our own page (x-cockpit header + same-site; see src/lib/cockpit/auth.ts). The upload card is
+// on the cockpit (src/lib/cockpit/ui/import-upload.tsx).
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
@@ -14,6 +17,8 @@ const MAX_FILES = 10
 const MAX_BYTES = 5 * 1024 * 1024
 
 export async function POST(req: Request) {
+  const g = guard(req, { write: true, upload: true, ownerOnly: true })
+  if (!g.ok) return g.response
   try {
     const client = serverSupabase(process.env)
     if (!client) return NextResponse.json({ ok: false, setup: 'supabase_missing' }, { status: 503 })

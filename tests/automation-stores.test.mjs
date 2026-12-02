@@ -120,6 +120,61 @@ test('decideQueueItem: yes marks ready only when facts are set; no declines; bot
   assert.deepEqual((await queue.answerFact(c, 'senior_discount', 'Wording', 'owner')).ready, ['CR-001'])
 })
 
+test('fact-lane items whose prompt sits in decision_question (real AP-001, JB-006, TR-002 rows) become ready on the answer', async () => {
+  const c = fakeSupabase({
+    tables: {
+      work_queue: [
+        row({ id: 'AP-001', title: 'Typical install time', lane: 'fact', status: 'needs_fact', priority: 3, facts_needed: ['typical_install_time'], decision_question: 'How long does a typical roof replacement take (days), with its conditions?' }),
+        row({ id: 'JB-006', title: 'Meet-the-crew page', lane: 'fact', status: 'needs_fact', priority: 4, facts_needed: ['crew'], decision_question: 'Who is on the crew page: names, roles, and a photo for each person who agrees?' }),
+      ],
+    },
+  })
+  const r = await queue.answerFact(c, 'typical_install_time', 'Most projects take one to two days, depending on weather.', 'owner')
+  assert.deepEqual(r.ready, ['AP-001'])
+  assert.deepEqual((await queue.answerFact(c, 'crew', [{ name: 'Sam Example', role: 'Crew lead' }], 'mcp')).ready, ['JB-006'])
+  assert.equal(queue.needsDecision({ lane: 'fact', decision_question: 'Who is on the crew page?' }), false)
+  assert.equal(queue.needsDecision({ lane: 'decision', decision_question: null }), true)
+  assert.equal(queue.needsDecision({ lane: 'auto', decision_question: 'ok?' }), true)
+  assert.equal((await queue.nextAutoItem(c)).id, 'AP-001')
+})
+
+test('auto items that list facts (WW-001, GP-14) become ready once the facts are set; before that they wait', async () => {
+  const c = fakeSupabase({
+    tables: {
+      work_queue: [
+        row({ id: 'WW-001', priority: 3, facts_needed: ['estimate_turnaround'] }),
+        row({ id: 'GP-14', priority: 4, facts_needed: ['covers_24_7'] }),
+      ],
+    },
+  })
+  assert.equal(await queue.nextAutoItem(c), null)
+  assert.deepEqual((await queue.answerFact(c, 'estimate_turnaround', 'Within two business days', 'owner')).ready, ['WW-001'])
+  assert.deepEqual((await queue.answerFact(c, 'covers_24_7', true, 'owner')).ready, ['GP-14'])
+  assert.equal((await queue.nextAutoItem(c)).id, 'WW-001')
+})
+
+test('nextAutoItem builds website code only (a yes on a GBP decision is done in Google, not by autoship)', async () => {
+  const c = fakeSupabase({
+    tables: {
+      work_queue: [
+        row({ id: 'GP-17', area: 'gbp', lane: 'decision', status: 'needs_decision', priority: 1, decision_question: 'Switch?', decision: 'yes', runtime_status: 'ready' }),
+        row({ id: 'T-08', area: 'ads', priority: 1 }),
+        row({ id: 'WW-001', priority: 3 }),
+      ],
+    },
+  })
+  assert.equal((await queue.nextAutoItem(c)).id, 'WW-001')
+})
+
+test('a no can be taken back: a later yes lifts "declined" and the item becomes ready', async () => {
+  const c = fakeSupabase({ tables: { work_queue: [row({ id: 'TS-001', lane: 'decision', status: 'needs_decision', decision_question: 'Plan?', facts_needed: ['checkup_plan'] })] } })
+  assert.equal((await queue.decideQueueItem(c, 'TS-001', 'no', 'owner')).runtime_status, 'declined')
+  await queue.answerFact(c, 'checkup_plan', 'Spring and fall visit', 'owner')
+  const yes = await queue.decideQueueItem(c, 'TS-001', 'yes', 'owner')
+  assert.equal(yes.decision, 'yes')
+  assert.equal(yes.runtime_status, 'ready')
+})
+
 test('setQueueRuntime accepts only the four runtime fields', async () => {
   const c = fakeSupabase({ tables: { work_queue: [row()] } })
   const out = await queue.setQueueRuntime(c, 'GP-08', { runtime_status: 'shipped', pr_url: 'https://github.com/a/b/pull/9', shipped_at: '2026-12-02T00:00:00Z', note: 'ok', title: 'HACK', decision: 'yes' })

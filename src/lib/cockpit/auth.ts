@@ -32,12 +32,13 @@ export function roleOf(req: Request, env: Record<string, string | undefined> = p
 
 // GET: signed in. Writes (POST): signed in + a custom header only our own pages send, so another website cannot make the
 // browser (which attaches the saved password automatically) change anything. `ownerOnly` also requires the owner role.
-export function guard(req: Request, opts: { write?: boolean; ownerOnly?: boolean } = {}, env: Record<string, string | undefined> = process.env): Guard {
+// `upload: true` is for routes whose body is a file (photos, CSV exports): same header and same-site rules, any body type.
+export function guard(req: Request, opts: { write?: boolean; ownerOnly?: boolean; upload?: boolean } = {}, env: Record<string, string | undefined> = process.env): Guard {
   const role = roleOf(req, env)
   if (!role) return { ok: false, response: json({ error: 'unauthorized' }, 401) }
   if (opts.write) {
     if (req.headers.get(COCKPIT_HEADER) !== '1') return { ok: false, response: json({ error: 'bad_request' }, 403) }
-    if (!/^application\/json\b/i.test(req.headers.get('content-type') ?? '')) return { ok: false, response: json({ error: 'bad_request' }, 415) }
+    if (!opts.upload && !/^application\/json\b/i.test(req.headers.get('content-type') ?? '')) return { ok: false, response: json({ error: 'bad_request' }, 415) }
     const site = req.headers.get('sec-fetch-site')
     if (site && !['same-origin', 'none'].includes(site)) return { ok: false, response: json({ error: 'bad_request' }, 403) }
   }

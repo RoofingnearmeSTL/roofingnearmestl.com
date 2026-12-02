@@ -6,11 +6,13 @@ import { check, chunks, clampInt, nowIso, type Client } from './store-util'
 // work_queue: the single queue. Content columns come from Brain-Data queue/queue.json via upsertQueueFromBrain (which
 // never writes the runtime columns). Runtime columns are written by the cockpit and autoship through the functions here.
 //
-// "ready" rule (runtime_status = 'ready'): the item has no open question (no decision_question, or decision = 'yes'),
-// every key in facts_needed is set in site_facts, and its lane is not 'external'. answerFact and decideQueueItem
-// re-evaluate it, so autoship only has to call nextAutoItem.
+// "ready" rule (runtime_status = 'ready'): an item that needs a decision has Mike's yes (needsDecision: on the fact lane the
+// decision_question is just the fact's prompt, answered by the fact itself), every key in facts_needed is set in site_facts, and its lane is
+// not 'external'. answerFact and decideQueueItem re-evaluate it, so autoship only has to call nextAutoItem.
+// Autoship builds website code only (AUTOSHIP_AREAS, mirrors scripts/autoship/config.mjs).
 
 export const QUEUE_ID_RE = /^(?:[A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})$/
+export const AUTOSHIP_AREAS: readonly string[] = ['website']
 
 const CONTENT_COLS =
   'id,title,detail,evidence,source,area,lane,priority,status,facts_needed,decision_question,target_files,verify,metric,links,wp'
@@ -78,11 +80,19 @@ async function patchRuntime(client: Client, id: string, patch: Record<string, un
   return ((data ?? [])[0] as unknown as QueueRow | undefined) ?? null
 }
 
+// Does this item wait for Mike's yes? Always on the decision lane; never on the fact lane (there decision_question is the
+// fact's prompt, answered by setting the fact); on other lanes only when a question is attached.
+export function needsDecision(item: Pick<QueueRow, 'lane' | 'decision_question'>): boolean {
+  if (item.lane === 'decision') return true
+  if (item.lane === 'fact') return false
+  return !!item.decision_question
+}
+
 // Is this item eligible to be built right now (see the "ready" rule above)?
 export function isReadyToBuild(item: QueueRow, facts: Record<string, unknown>): boolean {
   if (item.lane === 'external') return false
   if (item.decision === 'no') return false
-  if (item.decision_question && item.decision !== 'yes') return false
+  if (needsDecision(item) && item.decision !== 'yes') return false
   return (item.facts_needed ?? []).every((k) => isFactSet(facts[k]))
 }
 
@@ -93,7 +103,8 @@ async function refreshReady(client: Client, id: string): Promise<QueueRow | null
   if (!item) return null
   if (item.runtime_status && item.runtime_status !== 'ready') return item
   if (['done', 'shipped', 'declined'].includes(item.status)) return item
-  if (item.lane === 'auto' && item.status === 'queued' && !item.decision_question) return item
+  // an untouched auto item with nothing to wait for is picked as it is; one that waits for facts is marked ready below
+  if (item.lane === 'auto' && item.status === 'queued' && !item.decision_question && (item.facts_needed ?? []).length === 0) return item
   if (isReadyToBuild(item, await setFactValues(client))) {
     return item.runtime_status === 'ready' ? item : await patchRuntime(client, id, { runtime_status: 'ready' })
   }
@@ -121,6 +132,11 @@ export async function decideQueueItem(client: Client, id: string, decision: 'yes
   if (decision !== 'yes' && decision !== 'no') throw new StoreError('decide queue item', 'bad_decision')
   const patch: Record<string, unknown> = { decision, decided_by: String(by).slice(0, 60), decided_at: nowIso() }
   if (decision === 'no') patch.runtime_status = 'declined'
+  else {
+    // a yes after an earlier no: lift the 'declined' so the item can become ready again
+    const before = await getQueueItem(client, id)
+    if (before?.runtime_status === 'declined') patch.runtime_status = null
+  }
   const row = await patchRuntime(client, id, patch)
   if (!row) return null
   return decision === 'yes' ? await refreshReady(client, id) : row
@@ -139,14 +155,18 @@ export async function setQueueRuntime(client: Client, id: string, patch: Runtime
   return patchRuntime(client, id, out)
 }
 
-// The next item autoship should build: runtime 'ready' items, or lane 'auto' + status 'queued' items nobody has touched
-// (runtime_status null). Lowest priority number first, then id. null when nothing is eligible.
+// The next item autoship should build: website items that are runtime 'ready', or lane 'auto' + status 'queued' items nobody
+// has touched (runtime_status null) whose facts, if any, are all set. Lowest priority number first, then id. null when
+// nothing is eligible. (Autoship's own pick also waits until a fact is synced into src/lib/facts.ts.)
 export async function nextAutoItem(client: Client): Promise<QueueRow | null> {
   const rows = await listQueue(client, { status: ['queued', 'needs_fact', 'needs_decision'], limit: 1000 })
+  const needsFacts = rows.some((r) => (r.facts_needed ?? []).length > 0)
+  const facts = needsFacts ? await setFactValues(client) : {}
   const eligible = rows.filter((r) => {
-    if (r.decision === 'no') return false
+    if (r.decision === 'no' || r.lane === 'external' || !AUTOSHIP_AREAS.includes(r.area)) return false
+    if (needsDecision(r) && r.decision !== 'yes') return false
     if (r.runtime_status === 'ready') return true
-    return r.lane === 'auto' && r.status === 'queued' && !r.runtime_status && !r.decision_question && (r.facts_needed ?? []).length === 0
+    return r.lane === 'auto' && r.status === 'queued' && !r.runtime_status && (r.facts_needed ?? []).every((k) => isFactSet(facts[k]))
   })
   eligible.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : 1))
   return eligible[0] ?? null

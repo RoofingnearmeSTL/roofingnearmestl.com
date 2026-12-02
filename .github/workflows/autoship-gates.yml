@@ -2,7 +2,8 @@
 #   autoship/scope, autoship/content, autoship/seo, autoship/critic, autoship/preview  (plus the normal "PR checks").
 # Every job runs the gate scripts from a checkout of the PR's BASE commit (trusted), against the diff of the PR head, so a
 # change can never alter the gate that judges it. For other PRs the jobs are skipped (a skipped required check passes).
-# Profiles by branch: autoship/facts-* -> facts (one file), autoship/revert-* -> revert, anything else autoship/* -> content.
+# Profiles by branch: autoship/facts-<run id> -> facts (one file), autoship/revert-* -> revert, anything else (autoship/item-<id>)
+# -> content. Content branches always start with "item-", so a queue id can never turn into another profile.
 name: Autoship gates
 
 on:
@@ -54,7 +55,7 @@ jobs:
         run: |
           git -C pr diff --no-color --no-ext-diff -M "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > change.diff
           case "$HEAD_REF" in
-            autoship/facts*) P=facts ;;
+            autoship/facts-[0-9]*) P=facts ;;
             autoship/revert-*) P=revert ;;
             *) P=content ;;
           esac
@@ -93,7 +94,7 @@ jobs:
         run: |
           git -C pr diff --no-color --no-ext-diff -M "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > change.diff
           case "$HEAD_REF" in
-            autoship/facts*) P=facts ;;
+            autoship/facts-[0-9]*) P=facts ;;
             autoship/revert-*) P=revert ;;
             *) P=content ;;
           esac
@@ -132,7 +133,7 @@ jobs:
         run: |
           git -C pr diff --no-color --no-ext-diff -M "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > change.diff
           case "$HEAD_REF" in
-            autoship/facts*) P=facts ;;
+            autoship/facts-[0-9]*) P=facts ;;
             autoship/revert-*) P=revert ;;
             *) P=content ;;
           esac
@@ -171,7 +172,7 @@ jobs:
         run: |
           git -C pr diff --no-color --no-ext-diff -M "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > change.diff
           case "$HEAD_REF" in
-            autoship/facts*) P=facts ;;
+            autoship/facts-[0-9]*) P=facts ;;
             autoship/revert-*) P=revert ;;
             *) P=content ;;
           esac

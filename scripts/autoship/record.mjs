@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Autoship step N (trusted job): write the outcome back to autoship_runs and the queue row.
 // node record.mjs --run-id <uuid> --queue-id <ID> --state <state> [--detail "..."] [--pr <n>] [--pr-url <url>] [--runtime shipped|failed|rolled_back|ready]
+//   [--branch <name>] [--once 1]   --once: do not add a run row when the newest run for this id already has this state
+//                                  (a revert PR merging after a rollback was already recorded counts once, not twice)
 // Writes nothing when AUTOSHIP_SUPABASE_* is missing (prints why). Details are cut to 500 chars and contain no response bodies.
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,7 +21,9 @@ export async function record(args, client, s) {
   if (args['run-id'] && args['run-id'] !== 'true') {
     out.run = await s.autoship.updateAutoshipRun(client, String(args['run-id']), { state, ...(detail !== undefined ? { detail } : {}), ...(pr !== undefined ? { pr_number: pr } : {}), ...(args.branch ? { branch: String(args.branch) } : {}) })
   } else if (args['queue-id']) {
-    out.run = await s.autoship.createAutoshipRun(client, { queue_id: String(args['queue-id']), state, detail, pr_number: pr ?? null })
+    const latest = args.once ? (await s.autoship.listAutoshipRuns(client, { queue_id: String(args['queue-id']), limit: 1 }))[0] : null
+    if (latest && latest.state === state) out.skipped = 'already_recorded'
+    else out.run = await s.autoship.createAutoshipRun(client, { queue_id: String(args['queue-id']), state, detail, pr_number: pr ?? null, ...(args.branch ? { branch: String(args.branch) } : {}) })
   }
   const runtime = args.runtime ? String(args.runtime) : null
   if (runtime && args['queue-id'] && !String(args['queue-id']).startsWith('REVERT')) {

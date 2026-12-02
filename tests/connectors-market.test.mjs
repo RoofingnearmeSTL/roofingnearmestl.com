@@ -140,11 +140,23 @@ test('firecrawl: checks robots.txt first and skips disallowed pages', async () =
   assert.equal(ok.title, 'T')
   const scrape = f.calls.find((c) => c.url === 'https://api.firecrawl.dev/v2/scrape')
   assert.equal(scrape.init.headers.authorization, 'Bearer fk')
+  // basic proxy only: Firecrawl's default ("auto") would retry a blocked page through anti-bot proxies
+  assert.equal(JSON.parse(scrape.init.body).proxy, 'basic')
   const n = f.calls.length
   assert.equal(await fc.scrapePage(env, 'https://blocked.example.com/', f), null)
   assert.equal(f.calls.length, n + 1) // only the robots.txt fetch, no scrape
   assert.equal(await fc.scrapePage(env, 'http://127.0.0.1/', f), null)
   assert.equal(await fc.scrapePage(env, 'file:///etc/passwd', f), null)
+})
+
+test('firecrawl: a page that answers 403 or shows a bot check is skipped as blocked', async () => {
+  const env = { FIRECRAWL_API_KEY: 'fk' }
+  const answer = (data) => recorder((url) => (url.endsWith('/robots.txt') ? new Response('', { status: 404 }) : json({ success: true, data })))
+  assert.equal(await fc.scrapePage(env, 'https://walled.example.com/', answer({ markdown: 'Forbidden', html: '<p>Forbidden</p>', metadata: { title: 'x', statusCode: 403 } })), null)
+  assert.equal(await fc.scrapePage(env, 'https://walled.example.com/', answer({ markdown: 'Just a moment... Checking your browser', html: '<p>Just a moment</p>', metadata: { title: 'Just a moment...', statusCode: 200 } })), null)
+  assert.equal(await fc.scrapePage(env, 'https://walled.example.com/', answer({ markdown: 'Verify you are human', html: '<p>x</p>', metadata: { statusCode: 200 } })), null)
+  assert.ok(await fc.scrapePage(env, 'https://open.example.com/', answer({ markdown: '# Roofing in town\nReal page text', html: '<h1>Roofing</h1>', metadata: { title: 'Roofing', statusCode: 200 } })))
+  assert.equal(fc.looksBlocked(429, '', 'ok'), true)
 })
 
 // ---- PlePer ----
