@@ -3,6 +3,7 @@
 // never /services/roof-repair/waterloo-il. The checks at the bottom fail the build if that is ever broken.
 import { INSURANCE_SENTENCE, IL_LEAD_SERVICES, PHONES, offersRoofing, type State } from "./business";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "./estimate-offer";
+import { EMERGENCY, emergencyAvailable, fitTitle } from "./content-blocks";
 import { assertIllinoisExteriorOnly, cityPages, regionNote, type Scope, type SitePage } from "./site-pages";
 
 type Section = SitePage["sections"][number];
@@ -34,11 +35,12 @@ export const IL_GRID_CITIES = ["waterloo", "columbia", "belleville", "ofallon", 
 const priceSentence = `${ROOF_PRICE_HOW} ${ROOF_PRICE_GET}`;
 const trust = (where: string): Section => ({ heading: "Local, insured and accountable", body: `A local crew based in Waterloo, IL, serving ${where}. ${INSURANCE_SENTENCE}, 5.0★ on Google, and our work is backed by a 10-Year Workmanship Warranty.` });
 const callFaq = (c: City): Faq => [`Which number should I call in ${c.page.city}?`, c.state === "MO"
-  ? `Call our Missouri line at ${PHONES.MO.display}. For an active leak, emergency tarping is available 24/7. Or request a free inspection online and we'll call as soon as it comes in during business hours.`
+  ? `Call our Missouri line at ${PHONES.MO.display}. For an active leak, ${emergencyAvailable()}. Or request a free inspection online and we'll call as soon as it comes in during business hours.`
   : `Call our Illinois line at ${PHONES.IL.display}, or request a free estimate online and we'll call as soon as it comes in during business hours.`];
 const local = (c: City, heading: string): Section => ({ heading, body: c.page.sections[0].body });
 const region = (c: City): Section => ({ heading: c.state === "MO" ? `Roofs across ${c.page.county}` : `Homes across ${c.page.county}`, body: regionNote(c.page) });
-const fit = (long: string, short: string) => (long.length <= 66 ? long : short);
+// GP-13: titles stay at 60 characters or fewer; the brand suffix goes first.
+const fit = (long: string, short: string) => fitTitle(long, short);
 
 // ---------- services ----------
 export const GRID_SERVICES: GridService[] = [
@@ -49,7 +51,7 @@ export const GRID_SERVICES: GridService[] = [
     description: (place) => `Roof replacement in ${place}: instant preliminary estimate when you submit, free photo-documented inspection, 10-yr workmanship warranty. ${PHONES.MO.display}.`,
     h1: (place) => `Roof Replacement in ${place}`,
     intros: [
-      (city) => `Thinking about a new roof in ${city}? We start with a free photo-documented inspection, show you every slope and give you a written price, so you know whether you need a full replacement or just a repair.`,
+      (city) => `Thinking about a new roof in ${city}? We start with a free photo-documented inspection, show you every slope and give you a written price, so you know whether a full replacement is the right call.`,
       (city, county) => `${city} homeowners across ${county} get the same straight answer from us: photos of what we found, a clear written price, and no pressure to replace a roof that still has life left.`,
       (city) => `A roof replacement in ${city} is a big decision. Our free photo report, instant preliminary estimate and 10-year workmanship warranty make it easy to check before you sign anything.`,
     ],
@@ -58,11 +60,12 @@ export const GRID_SERVICES: GridService[] = [
       local(c, `Roofs in ${c.page.city}: what we look for`),
       region(c),
       { heading: "What's included", body: "One local crew from tear-off to clean-up:", bullets: ["Full tear-off down to the deck and a deck inspection", "Architectural and 3-tab shingles from Owens Corning, CertainTeed, TAMKO and IKO", "Flashing, vents and drip edge checked and replaced where needed", "Gutters, siding, soffit and fascia in the same project if you need them", "Job-site clean-up and a final walk-through with you", "10-Year Workmanship Warranty"] },
+      { heading: "Just need a repair?", body: `Fixing a leak or a few damaged shingles in ${c.page.city} has its own page: see Roof Repair in ${c.page.city} under More services below.` },
       trust(`${c.page.city} and the St. Louis area`),
     ],
     faqs: (c) => [
       [`How much does a new roof cost in ${c.page.city}?`, `${ROOF_PRICE_HOW} ${ROOF_PRICE_GET}`],
-      ["Do I really need a full replacement?", "Not always. Our Free Photo-Documented Report shows every slope, identifies your shingle and gives you honest Repair vs Replace options. If a repair will do, we say so."],
+      ["Do I really need a full replacement?", "Not always. Our Free Photo-Documented Report shows every slope, identifies your shingle and gives you honest options. If your roof can still be repaired, we say so."],
       [`Which shingles do you install in ${c.page.city}?`, "Owens Corning, CertainTeed, TAMKO and IKO architectural and 3-tab shingles, plus metal roofing (custom quote)."],
       callFaq(c),
     ],
@@ -71,19 +74,20 @@ export const GRID_SERVICES: GridService[] = [
     key: "roof-repair", label: "Roof Repair", hub: "/roof-repair", roofing: true, leadService: "Roof Repair",
     title: (place) => fit(`Roof Repair in ${place} | RoofingnearmeSTL`, `Roof Repair, ${place}`),
     shortTitle: (place) => `Roof Repair in ${place}`,
-    description: (place) => `Roof repair in ${place}: leaks, flashing, missing shingles and 24/7 emergency tarping. Photos before & after, 10-yr workmanship warranty. ${PHONES.MO.display}.`,
+    description: (place) => `Roof repair in ${place}: leaks, flashing, missing shingles and ${EMERGENCY} tarping. Photos before & after, 10-yr workmanship warranty. ${PHONES.MO.display}.`,
     h1: (place) => `Roof Repair & Leak Repair in ${place}`,
     intros: [
       (city) => `A leak in ${city} doesn't automatically mean a new roof. We find the source, stop the water and show you photos of exactly what we fixed.`,
       (city, county) => `From a few missing shingles to a leak around the chimney, we repair roofs across ${city} and ${county}, with before-and-after photos so you know the job was done right.`,
-      (city) => `Roof leaking in ${city}? Call for 24/7 emergency tarping, then get an honest repair: no replacement pitch unless the photos prove you need one.`,
+      (city) => `Roof leaking in ${city}? Call for ${EMERGENCY} tarping, then get an honest repair: no replacement pitch unless the photos prove you need one.`,
     ],
     sections: (c) => [
-      { heading: `Active leak in ${c.page.city}? Call now`, body: `Water coming in today? Call ${PHONES.MO.display}. We offer 24/7 emergency roof repair and tarping to protect your home until a permanent repair can be made.` },
+      { heading: `Active leak in ${c.page.city}? Call now`, body: `Water coming in today? Call ${PHONES.MO.display}. We offer ${EMERGENCY} roof repair and tarping to protect your home until a permanent repair can be made.` },
       { heading: "Common repairs we handle", body: "Most leaks come from a handful of spots. We check them all:", bullets: ["Missing, lifted or wind-damaged shingles", "Flashing around chimneys, walls and skylights", "Pipe boots and roof vents", "Valleys and low-slope transitions", "Hail-bruised or cracked shingles", "Gutter, soffit and fascia damage that lets water in"] },
       local(c, `Roofs in ${c.page.city}: what we look for`),
       region(c),
-      { heading: "Repair or replace? We'll tell you honestly", body: "If your roof has plenty of life left, a repair is usually the smart move. If the damage is widespread, we'll show you the photos and what a replacement would cost." },
+      { heading: "Repair or replace? We'll tell you honestly", body: "If your roof has plenty of life left, a repair is usually the smart move. If the damage is widespread, we'll show you the photos and walk through your options." },
+      { heading: "Need a full replacement instead?", body: `If the damage is widespread, our Roof Replacement page for ${c.page.city} explains the options: see More services below.` },
       trust(`${c.page.city} and the St. Louis area`),
     ],
     faqs: (c) => [
@@ -110,6 +114,7 @@ export const GRID_SERVICES: GridService[] = [
       { heading: "How we work with insurance", body: "We're roofing contractors, not public adjusters, so we don't negotiate claims. We provide the documentation: a photo report that's yours to keep and share with your insurance carrier if you choose. If the claim is approved, we can do the work." },
       local(c, `Roofs in ${c.page.city}: what we look for`),
       region(c),
+      { heading: "Need the damage fixed?", body: `For leaks and shingle repairs in ${c.page.city}, see Roof Repair in ${c.page.city} under More services below.` },
       { heading: "Protect your home right away", body: `If the storm opened up your roof, call ${PHONES.MO.display} for emergency tarping. Quick steps to prevent further damage matter to your home and are often expected by insurance carriers.` },
       trust(`${c.page.city} and the St. Louis area`),
     ],
