@@ -68,10 +68,11 @@ test('only a Missouri roof replacement with nothing Illinois about it is eligibl
 })
 
 test('the notice and success wording match the brief word for word', () => {
+  assert.equal(offer.SCREEN_ESTIMATE_NOTICE, 'This is a free rough estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.')
   assert.equal(offer.ROUGH_ESTIMATE_NOTICE, 'This is a preliminary estimate based on the information you entered, not a final quote. Actual cost depends on verified roof measurements, roof condition, materials, and project scope. Your inspection determines the final quote.')
-  assert.equal(offer.ESTIMATE_OFFER_TEXT, 'Enter your roof size, material and pitch. Your instant preliminary estimate shows on this page when you submit, and we email you a copy.')
+  assert.equal(offer.ESTIMATE_OFFER_TEXT, 'Submit your contact and roof details to see your free rough estimate. If we need more information, we’ll reach out.')
   assert.equal(offer.ROUGH_ESTIMATE_HEADLINE, 'Your Preliminary Roof Replacement Estimate')
-  assert.equal(offer.SUCCESS_MESSAGES.estimate, "Your project request is received. Here's your preliminary estimate.")
+  assert.equal(offer.SUCCESS_MESSAGES.estimate, "Your project request is received. Here's your free rough estimate.")
 })
 
 // ── Sealed token ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -260,7 +261,7 @@ test('the page uses the brief wording and the right buttons', () => {
   assert.match(page, /<ShowForState illinois=/) // Illinois visitors never see the Missouri roof job
   assert.ok(page.includes("Let&apos;s Talk About Your Project."))
   assert.ok(form.includes('Get My Free Inspection →'))
-  assert.ok(form.includes('Get My Preliminary Estimate') || form.includes('Get My Preliminary Estimate'))
+  assert.ok(form.includes('Get My Free Rough Estimate') || form.includes('Get My Free Rough Estimate'))
   assert.ok(form.includes('Email My Updated Estimate'))
   assert.ok(form.includes("I don&apos;t know my roof size"))
   assert.doesNotMatch(form, /defaultChecked|checked=\{true\}/) // no prechecked boxes

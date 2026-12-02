@@ -24,20 +24,20 @@ const NOTE: Record<Variant, string> = {
 };
 
 /** Thumbnail, tap to play (nothing loads before the tap). While it plays the video grows so it is easy to watch. */
-function MeetMike({ tone }: { tone: Tone }) {
+function MeetMike({ tone, wide }: { tone: Tone; wide: boolean }) {
   return (
-    <section data-meet-mike aria-label="Meet Mike" className={`flow-root rounded-2xl border p-4 ${box(tone)}`}>
-      <div className="float-left mr-4 mb-1 w-28 lg:float-none lg:mx-auto lg:mb-4 lg:w-40 xl:float-left xl:mr-4 xl:ml-0 xl:mb-1 xl:w-32 has-[video]:float-none has-[video]:mx-auto has-[video]:mb-4 has-[video]:w-64 has-[video]:max-w-full"><AdVideo video={MEET_MIKE} /></div>
+    <section data-meet-mike aria-label="Meet Mike" className={`flow-root rounded-2xl border p-4 ${wide ? "lg:p-3" : ""} ${box(tone)}`}>
+      <div className={`float-left mr-4 mb-1 w-28 lg:float-none lg:mb-3 ${wide ? "lg:mr-0 lg:w-48" : "lg:mx-auto lg:mb-4 lg:w-40 xl:float-left xl:mr-4 xl:ml-0 xl:mb-1 xl:w-32"} has-[video]:float-none has-[video]:mx-auto has-[video]:mb-4 has-[video]:w-64 has-[video]:max-w-full`}><AdVideo video={MEET_MIKE} /></div>
       <h2 className="text-xl font-extrabold">Meet Mike</h2>
       <p className={`mt-2 text-base leading-relaxed ${body(tone)}`}>{MEET_MIKE_TEXT}</p>
     </section>
   );
 }
 
-function ReportCard({ tone, variant }: { tone: Tone; variant: Variant }) {
+function ReportCard({ tone, variant, wide = false }: { tone: Tone; variant: Variant; wide?: boolean }) {
   return (
-    <a href={SAMPLE_REPORT} target="_blank" rel="noopener" data-report-card className={`flex items-start gap-4 rounded-2xl border p-4 hover:border-[#1CA3D8] lg:flex-col ${box(tone)}`}>
-      <Image src={SAMPLE_REPORT_PREVIEW.src} alt="Last photo page of the sample report" width={SAMPLE_REPORT_PREVIEW.width} height={SAMPLE_REPORT_PREVIEW.height} sizes="(min-width: 1024px) 14rem, 8rem" className="w-32 shrink-0 rounded-md border border-zinc-300 lg:w-full" />
+    <a href={SAMPLE_REPORT} target="_blank" rel="noopener" data-report-card className={`flex items-start gap-4 rounded-2xl border p-4 hover:border-[#1CA3D8] lg:flex-col ${wide ? "lg:gap-3 lg:p-3" : ""} ${box(tone)}`}>
+      <Image src={SAMPLE_REPORT_PREVIEW.src} alt="Last photo page of the sample report" width={SAMPLE_REPORT_PREVIEW.width} height={SAMPLE_REPORT_PREVIEW.height} sizes={wide ? "(min-width: 1024px) 26rem, 8rem" : "(min-width: 1024px) 14rem, 8rem"} className="w-32 shrink-0 rounded-md border border-zinc-300 lg:w-full" />
       <span className="min-w-0">
         <span data-text className="block text-base leading-snug font-extrabold">{LABEL[variant]}</span>
         <span data-text className={`mt-1 block text-base leading-snug font-bold underline ${link(tone)}`}>{VIEW[variant]}</span>
@@ -47,12 +47,13 @@ function ReportCard({ tone, variant }: { tone: Tone; variant: Variant }) {
   );
 }
 
-export default function IntakeProof({ tone = "light", variant = "standard" }: { tone?: Tone; variant?: Variant }) {
+/** wide (homepage, desktop): the video sits at the left edge and the report preview gets more room. Phones are the same. */
+export default function IntakeProof({ tone = "light", variant = "standard", wide = false }: { tone?: Tone; variant?: Variant; wide?: boolean }) {
   return (
-    <div data-intake-proof={variant} className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <MeetMike tone={tone} />
+    <div data-intake-proof={variant} className={wide ? "grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : "grid items-stretch gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"}>
+      <MeetMike tone={tone} wide={wide} />
       {variant === "illinois" ? <ReportCard tone={tone} variant="illinois" /> : (
-        <ShowForState illinois={<ReportCard tone={tone} variant="illinois" />}><ReportCard tone={tone} variant="standard" /></ShowForState>
+        <ShowForState illinois={<ReportCard tone={tone} variant="illinois" wide={wide} />}><ReportCard tone={tone} variant="standard" wide={wide} /></ShowForState>
       )}
     </div>
   );

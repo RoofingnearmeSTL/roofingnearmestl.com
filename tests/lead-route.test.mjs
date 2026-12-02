@@ -210,7 +210,7 @@ for (const [material, label] of [['clay', 'Clay Tile'], ['slate', 'Slate'], ['me
     assert.match(estimator, /estimatorExtras\(\{ squares, shingle, pitch, place, state \}\)/)
     // Homepage (since Nov 15 2026): the project request form, with the form-first estimate, plus the "Get My Rough
     // Estimate" prompt where the instant-price estimator used to be.
-    assert.match(page, /<ProjectRequest tone="light"[\s\S]*<EstimatePrompt \/>/)
+    assert.match(page, /<ProjectRequest tone="light"[\s\S]*<EstimatePrompt wide \/>/)
     assert.doesNotMatch(page, /HomeEstimat|RoofEstimator|<LeadForm/)
     assert.match(leadForm, /name="roof_age"/)
     assert.match(leadForm, /name="emergency" type="checkbox"/)
