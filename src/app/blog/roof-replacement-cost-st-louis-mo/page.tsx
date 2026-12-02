@@ -101,7 +101,7 @@ export default function RoofCostGuide() {
           <div className="-mt-4 mb-4"><ReportLink /></div>
           <ProjectRequest tone="light" defaultState="MO" defaultService="Roof Replacement" footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
         </div>
-          <IntakeProof />
+          <IntakeProof startLine />
         </div>
         </ProjectPageProvider>
 

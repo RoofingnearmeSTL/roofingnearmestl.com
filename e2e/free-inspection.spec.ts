@@ -218,17 +218,17 @@ test("Meet Mike and the report sit with the form; galleries in order; Illinois k
     expect(at[0][1] < at[1][1] && at[1][1] < at[2][1], "form, Meet Mike, report").toBe(true);
   } else expect(Math.abs(at[1][1] - at[2][1]) < 2 && at[1][0] < at[2][0] && at[2][0] < at[0][0], "Meet Mike next to the report, both beside the form").toBe(true);
   const card = page.locator("[data-report-card]");
-  await expect(card).toContainText("Roof inspection example");
+  await expect(card).toContainText("Photo-Documented Inspection Report");
   await expect(card).toHaveAttribute("href", "/documents/roofingnearmestl-sample-roof-report.pdf");
   await form.getByText("Illinois", { exact: true }).click();
   await expect(roof).toHaveCount(0);
   await expect(ext.locator("img")).toHaveCount(5);
   await expect(page.locator("[data-meet-mike]")).toBeVisible();
   await expect(card).toContainText("Example from roofing work in Missouri");
-  await expect(page.locator("body")).not.toContainText("Roof inspection example");
+  await expect(page.locator("body")).not.toContainText("Photo-Documented Inspection Report");
   await expect(page.locator("#how-it-works")).toContainText("Example from roofing work in Missouri");
   await form.getByText("Missouri", { exact: true }).click();
-  await expect(card).toContainText("Roof inspection example");
+  await expect(card).toContainText("Photo-Documented Inspection Report");
   await expect(roof).toBeVisible();
 });
 
@@ -260,6 +260,8 @@ test("the sticky bar calls the chosen state's number, through every switch", asy
 
 for (const [w, h] of [[360, 740], [375, 812]]) for (const choice of ["", "Missouri", "Illinois"]) {
   test(`${w}px ${choice || "nothing chosen"}: the call bar never touches a field, and returns after the form`, async ({ page }) => {
+    // Scrolls the whole page in 150px steps; the full-size Meet Mike video made the page longer (about 29s locally).
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
     const form = await open(page);
     const bar = page.locator('nav[aria-label="Call or start your project"]');
@@ -297,18 +299,25 @@ test("the call bar shows on the first screen when it fits", async ({ page }) => 
 
 });
 
-test("Meet Mike loads nothing until tapped, then plays clear of the call bar", async ({ page }) => {
+test("Meet Mike: the whole 9:16 Short loads nothing until tapped, then plays clear of the call bar", async ({ page }, info) => {
   const loaded: string[] = [];
-  page.on("request", (r) => { if (r.url().endsWith(".mp4")) loaded.push(r.url()); });
+  page.on("request", (r) => { if (/youtube|ytimg|googlevideo|\.mp4/.test(r.url())) loaded.push(r.url()); });
+  await page.route(/youtube-nocookie\.com/, (r) => r.fulfill({ contentType: "text/html", body: "<html><body style='margin:0;background:#000'></body></html>" }));
   await open(page);
+  const player = page.locator("[data-meet-mike-player]");
   const play = page.locator("[data-meet-mike]").getByRole("button", { name: /Play video/ });
   await play.scrollIntoViewIfNeeded();
   expect(loaded).toEqual([]);
+  const before = (await player.boundingBox())!;
+  expect(Math.abs(before.height / before.width - 16 / 9)).toBeLessThan(0.02);
+  expect(before.width).toBeLessThanOrEqual(info.project.name === "phone" ? 300 : 320);
   await play.click();
-  const video = page.locator("[data-meet-mike] video");
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.3);
+  const frame = page.locator("[data-meet-mike] iframe");
+  await expect(frame).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/gFoph4Q7k_Q\?autoplay=1/);
+  await expect(frame).toHaveAttribute("allow", /autoplay/);
   await page.waitForTimeout(700);
-  const box = (await video.boundingBox())!;
+  const box = (await frame.boundingBox())!;
+  expect(Math.abs(box.height / box.width - 16 / 9)).toBeLessThan(0.02);
   const bar = page.locator('nav[aria-label="Call or start your project"]');
   const barTop = (await bar.boundingBox())?.y ?? Infinity;
   expect(box.y).toBeGreaterThanOrEqual(0);
@@ -322,9 +331,9 @@ for (const path of ["/", "/siding", "/roof-repair", "/roofing-kirkwood-mo", "/bl
     const card = page.locator("[data-report-card]");
     await form.getByText("Illinois", { exact: true }).click();
     await expect(card).toContainText("Example from roofing work in Missouri");
-    await expect(page.locator("body")).not.toContainText("Roof inspection example");
+    await expect(page.locator("body")).not.toContainText("Photo-Documented Inspection Report");
     await form.getByText("Missouri", { exact: true }).click();
-    await expect(card).toContainText("Roof inspection example");
+    await expect(card).toContainText("Photo-Documented Inspection Report");
   });
 }
 

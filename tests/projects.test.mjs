@@ -138,7 +138,7 @@ test('Meet Mike and the sample report are at every intake form, labelled, with n
   }
   const proof = read('src/components/intake-proof.tsx')
   assert.ok(proof.indexOf('<MeetMike tone') < proof.indexOf('<ReportCard tone'), 'Meet Mike, then the report card')
-  assert.match(proof, /standard: "Roof inspection example"/)
+  assert.match(proof, /standard: "Photo-Documented Inspection Report"/)
   const il = [...proof.matchAll(/illinois: "([^"]*)"/g)].map((m) => m[1]).join(' ')
   assert.doesNotMatch(il, /roof/i)
   assert.match(proof, /illinois: IL_REPORT_LABEL/)

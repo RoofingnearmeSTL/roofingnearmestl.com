@@ -717,7 +717,7 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate", wid
     <div className={`rounded-2xl border-2 border-brand/25 bg-white text-black shadow-sm ${wide ? "p-5" : "p-6"}`} data-estimate-boxes="">
       <Heading className="text-xl font-bold">Free Rough Roof Replacement Estimate</Heading>
       <p className="mt-1 text-sm text-zinc-600">Missouri roof replacement. Pick your roof size, material and pitch.</p>
-      <div className={wide ? "mt-4 grid gap-4 xl:grid-cols-3" : "contents"}>
+      <div className={wide ? "mt-4 grid gap-4 lg:grid-cols-3" : "contents"}>
       <div className={wide ? "" : "mt-4"}>
         <label htmlFor={`${uid}-size`} className="flex items-baseline justify-between gap-3 text-base leading-snug font-bold">
           <span>Roof size in squares</span>
@@ -735,7 +735,7 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate", wid
           I don&apos;t know my roof size
         </label>
       </div>
-      <div className={wide ? "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:contents" : "mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"}>
+      <div className={wide ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:contents" : "mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"}>
         <label className="text-base leading-snug font-bold">Material
           <select value={material} onChange={(e) => change({ material: e.target.value as ShingleKey | "" })} className={select}>
             <option value="">Choose a material</option>
@@ -826,17 +826,22 @@ export function ProjectStickyBar() {
 }
 
 // ── Ad video: poster first, the video loads only when tapped, never autoplays with sound ───────────────────────
-export function AdVideo({ video }: { video: { src: string; poster: string; captions?: string; width: number; height: number; title: string } }) {
+type VideoSource = { poster: string; width: number; height: number; title: string } & ({ src: string; captions?: string; youtubeId?: undefined } | { youtubeId: string; src?: undefined; captions?: undefined });
+
+/** Tap to play. A YouTube video loads its player only after the tap (no-cookie domain), shown whole with sound available. */
+export function AdVideo({ video }: { video: VideoSource }) {
   const [playing, setPlaying] = useState(false);
-  const ref = useRef<HTMLVideoElement>(null);
+  const ref = useRef<HTMLVideoElement & HTMLIFrameElement>(null);
   useEffect(() => {
     if (!playing) return;
-    void ref.current?.play().catch(() => {});
+    void ref.current?.play?.().catch(() => {});
     ref.current?.scrollIntoView({ block: "center" }); // clear of the phone call bar and the page header
   }, [playing]);
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-900" style={{ aspectRatio: `${video.width} / ${video.height}` }}>
-      {playing ? (
+      {playing && video.youtubeId ? (
+        <iframe ref={ref} src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&playsinline=1&rel=0&cc_load_policy=0`} title={video.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" />
+      ) : playing ? (
         <video ref={ref} controls playsInline preload="none" poster={video.poster} width={video.width} height={video.height} className="h-full w-full" title={video.title}>
           <source src={video.src} type="video/mp4" />
           {video.captions && <track kind="captions" src={video.captions} srcLang="en" label="English" default />}

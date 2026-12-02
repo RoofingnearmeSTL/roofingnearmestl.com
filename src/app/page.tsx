@@ -5,7 +5,7 @@ import HeroBackground from "@/components/hero-background";
 import ProcessSteps from "@/components/process-steps";
 import Certifications from "@/components/certifications";
 import Link from "next/link";
-import { GOOGLE_REVIEWS_URL, businessSchema, faqSchema, homeFaqs, jsonLd, sitePages, websiteSchema } from "@/lib/site-pages";
+import { FACEBOOK_REVIEWS_URL, FACEBOOK_REVIEW_COUNT, GOOGLE_REVIEWS_URL, GOOGLE_REVIEW_COUNT, businessSchema, faqSchema, homeFaqs, jsonLd, sitePages, websiteSchema } from "@/lib/site-pages";
 import ReviewsSection from "@/components/reviews-section";
 import HomeProjects from "@/components/home-projects";
 import ServiceAreaDirectory from "@/components/service-area-directory";
@@ -14,6 +14,24 @@ import { EstimatePrompt, ProjectPageProvider, ProjectRequest } from "@/component
 import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import { INSURANCE_SHORT } from "@/lib/business";
 import { TWO_WEEK_START_CONDITIONS, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT } from "@/lib/free-inspection";
+
+/** Reviews, warranty and same-day evaluation. Desktop: a compact row at the top of the form. Phones: under the form fields. */
+function FormBadges({ className }: { className: string }) {
+  const tile = "rounded-xl border border-brand bg-brand px-2 py-2.5 text-center text-white shadow-sm";
+  const big = "block text-base font-extrabold leading-tight sm:text-lg";
+  const small = "block text-[11px] font-semibold uppercase leading-snug tracking-wide text-white/90 sm:text-xs";
+  return (
+    <div data-form-badges className={`grid grid-cols-3 gap-2 ${className}`}>
+      <div className={tile}>
+        <a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className={`${big} underline`}>5.0★ Google</a>
+        <span className={small}>{GOOGLE_REVIEW_COUNT} reviews</span>
+        <a href={FACEBOOK_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="mt-1 block text-xs font-bold leading-snug underline sm:text-sm">Facebook: {FACEBOOK_REVIEW_COUNT} reviews</a>
+      </div>
+      <div className={tile}><span className={big}>10-Yr</span><span className={small}>Workmanship Warranty</span></div>
+      <div className={tile}><span className={big}>Same Day</span><span className={small}>Free Honest Evaluation</span><span className="mt-0.5 block text-[11px] leading-snug text-white/85">When our schedule allows</span></div>
+    </div>
+  );
+}
 
 export default function Home() {
   // Server page: only the project request form (with the form-first rough estimate) runs in the browser.
@@ -55,23 +73,22 @@ export default function Home() {
         </div>
 
         <div id="estimate" className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-light border-2 border-brand/30 rounded-2xl p-7 shadow-xl scroll-mt-40">
+          <FormBadges className="mb-5 hidden lg:grid" />
           <h2 className="text-black font-bold text-2xl leading-tight">Get Your Free Honest Evaluation in 30 Seconds</h2>
           <p className="text-zinc-600 text-sm mt-2 mb-6"><span className="text-brand-ink font-bold">★★★★★ 5.0 Google Reviews</span> - Why Your Neighbors Chose Us</p>
           
           <div className="-mt-4 mb-4"><ReportLink /></div>
           <ProjectRequest tone="light" footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
+          <FormBadges className="mt-5 lg:hidden" />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
           <IntakeProof wide />
-          <div className="mt-4 mb-6"><EstimatePrompt wide /></div>
+        </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
-            <div className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">5.0★</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide"><a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="underline">Google Rating</a></div></div>
-            <div className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">10-Yr</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide">Workmanship Warranty</div></div>
-            <div className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">Same Day</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide">Free Honest Evaluation</div><div className="text-white/80 text-[9px] sm:text-[11px] mt-1">When our schedule allows</div></div>
-          </div>
-
+        {/* Desktop: across both columns, under the video, report and form. */}
+        <div className="lg:col-span-2 lg:row-start-3">
+          <EstimatePrompt wide />
         </div>
         </div>
       </section>
