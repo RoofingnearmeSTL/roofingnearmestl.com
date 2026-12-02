@@ -4,12 +4,17 @@ A single remote **MCP** (Model Context Protocol) endpoint so Mike can connect Cl
 RoofingnearmeSTL business brain and ask questions about it in plain language.
 
 - **Endpoint:** `https://www.roofingnearmestl.com/api/mcp`
-- **Auth:** `Authorization: Bearer <MCP_AUTH_TOKEN>` (one shared token you set in Vercel)
+- **Auth:** either `Authorization: Bearer <MCP_AUTH_TOKEN>` (one shared token you set in Vercel, for Claude Desktop /
+  Claude Code) or an OAuth 2.1 access token (Claude.ai, ChatGPT, Gemini, Perplexity sign in through the owner consent page;
+  see `docs/mcp-connect.md`)
 - **Transport:** stateless Streamable-HTTP / JSON-RPC 2.0, POST only. No dependency — the handler is hand-rolled in
   `src/app/api/mcp/route.ts` so it is easy to read and audit in this public repo.
-- **Read-only.** Every tool only *reads* the data that already lives in Supabase (the same tables the owner
-  dashboard uses, plus the `leads` table). It never writes, and it creates no new tables or Supabase project. It uses
-  the server-only service-role client (`serverSupabase()`), exactly like the dashboard and the lead API.
+- **Mostly read; a few writes.** The read tools only *read* the data that already lives in Supabase (the same tables
+  the owner dashboard uses, plus the `leads` table). The write tools (second table below) save memory, skills, files and
+  queue answers into the automation tables; they never touch leads, the public site or any outside service. Everything
+  goes through the server-only service-role client (`serverSupabase()`), exactly like the dashboard and the lead API.
+  The cockpit chat in the dashboard uses the same tools (`toolList()` / `callTool()` in `src/lib/mcp/server.ts`); staff
+  logins cannot use `queue_decide` or answer money/legal facts there.
 
 ## What it can answer (the tools)
 
@@ -26,8 +31,8 @@ Read tools:
 | `recommendations_list(status?, open_only=true, company?, limit=50)` | Growth/SEO recommendations |
 | `metrics(source?, metric?, since?)` | Daily numbers from `metrics_daily` |
 | `ad_metrics_summary()` | Today and 7-day totals per ad source and metric |
-| `leads_recent(days=14, limit=50)` | Recent leads from the site (Mike's own CRM data) |
-| `business_snapshot()` | Open-recommendation count, 14-day lead count, latest scan date, latest sync-run status |
+| `leads_recent(days=14, limit=50)` | Recent leads from the site (Mike's own CRM data); leads marked as tests are left out |
+| `business_snapshot()` | Open-recommendation count, 14-day lead count (tests left out), latest scan date, latest sync-run status |
 | `memory_list(kind?, department?, tag?, include_archived?, limit=30)` | Saved memory entries |
 | `skill_list(department?)` / `skill_get(name)` | Saved skills / one skill with its steps (also exposed as MCP prompts, one per skill) |
 | `folder_list()` | Department folders with memory, skill and file counts |
@@ -36,8 +41,9 @@ Read tools:
 | `facts_list()` | Site facts Mike must supply, which are set, which are missing |
 | `report_latest(include_data?)` | The latest Monday report |
 | `autoship_status(limit=10)` | Recent autoship runs, rollbacks in the last 7 days, next item to build |
-| `rankings_local(days=30, metric?, limit=200)` | Local Falcon map rankings by area (from `metrics_daily`) |
+| `rankings_local(days=30, metric?, limit=200)` | Local Falcon map rankings by area (from `metrics_daily`: the weekly API pull and dashboard CSV imports) |
 | `keyword_ideas(seeds, geo?)` | Google Keyword Planner ideas (needs the Google Ads keys; says so when missing) |
+| `connections_status(only_missing?)` | Which outside services are switched on and the setting names still missing (names only, never values; see `docs/automation-setup.md`) |
 
 Write tools (annotated `readOnlyHint: false`; they refuse anything that looks like a key, token or password):
 
@@ -58,13 +64,19 @@ de-anonymisation, no bot-detection evasion). The protocol version is negotiated 
 Every tool returns its result as MCP text content (`[{ "type": "text", "text": "<json>" }]`).
 
 If the data-store tables have not been created yet (run
-`supabase/migrations/20261109120000_data_store_dashboard_v1.sql` once in the Supabase SQL Editor), the tools return a
+`supabase/migrations/20261109120000_data_store_dashboard_v1.sql` and then
+`supabase/migrations/20261201120000_automation_system.sql` once in the Supabase SQL Editor), the tools return a
 clear `"tables_not_set_up"` message instead of failing.
 
 ## Privacy / security
 
-- The endpoint is **closed by default**: if `MCP_AUTH_TOKEN` is unset or empty, *every* request is denied (401).
-  The token is compared in constant time and is never logged or echoed back.
+- The endpoint is **closed by default**: with neither `MCP_AUTH_TOKEN` nor `OAUTH_SIGNING_SECRET` set, *every* request
+  is denied (401 with a `WWW-Authenticate` challenge pointing at the OAuth metadata). The static token is compared in
+  constant time and is never logged or echoed back. OAuth tokens are HMAC-signed with `OAUTH_SIGNING_SECRET`, bound to
+  this endpoint (audience), and issued only after the owner enters `DASHBOARD_PASSWORD` on the consent page; rotating
+  `OAUTH_SIGNING_SECRET` signs every AI app out.
+- Write tools refuse text that looks like a key, token or password, and the server instructions tell every chat never
+  to store customer data or secrets in the brain.
 - `leads_recent` returns the owner's own lead details (name, phone, email, address, city, service, message). This is
   Mike's private CRM data, returned only to whoever holds the bearer token, and it is never cached or published. Only
   an explicit allow-list of columns is selected (no `select *`, no ad click-IDs).
@@ -84,14 +96,17 @@ clear `"tables_not_set_up"` message instead of failing.
    - **URL:** `https://www.roofingnearmestl.com/api/mcp`
    - **Header:** `Authorization: Bearer <the MCP_AUTH_TOKEN value>`
 
-   ChatGPT and Gemini add a remote MCP server the same way: the same URL and the same `Authorization: Bearer …`
-   header.
+   Claude.ai, ChatGPT, Gemini and Perplexity can instead sign in with OAuth (no header to paste): follow
+   `docs/mcp-connect.md` after setting `OAUTH_SIGNING_SECRET`.
 5. Ask it something, e.g. *"Give me a business snapshot"* or *"Any open SEO recommendations?"*
 
 ## How it works (for the next agent)
 
-- `src/lib/mcp/tools.ts` — the tool definitions (name, description, JSON-Schema) and their read-only queries against
-  the existing tables. Pure functions of a Supabase client, so they unit-test with a mocked client.
+- `src/lib/mcp/tools.ts` — the read tool definitions (name, description, JSON-Schema) and their queries against
+  the existing tables; `tools-memory.ts`, `tools-skills.ts`, `tools-files.ts`, `tools-queue.ts` and `tools-data.ts` hold
+  the automation tools. Pure functions of a Supabase client, so they unit-test with a mocked client.
+- `src/lib/mcp/oauth.ts` + `src/app/api/oauth/**` + `src/app/.well-known/**` — OAuth 2.1 (PKCE, dynamic client
+  registration, protected-resource and authorization-server metadata).
 - `src/lib/mcp/server.ts` — the JSON-RPC dispatcher (`initialize`, `ping`, `tools/list`, `tools/call`, notifications)
   and the constant-time bearer check.
 - `src/app/api/mcp/route.ts` — the thin Next App Router route handler (auth → parse → dispatch → `application/json`).

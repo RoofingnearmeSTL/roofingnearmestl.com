@@ -1,6 +1,8 @@
 import type { MetricRow } from '../data-store/automation-types'
+import { LOCAL_FALCON_SOURCES } from '../connectors/sources'
 
-// Local rankings from metrics_daily rows written by the Local Falcon connector / CSV import (source 'local_falcon').
+// Local rankings from metrics_daily rows written by the Local Falcon connector (source 'local_falcon') and the dashboard
+// CSV import (source 'local_falcon_import'; its dimension carries the report period, so it groups on its own).
 // The metric name says what it is (e.g. avg_rank, solv) and `dimension` the keyword or area. Totals only.
 
 export type RankingRow = { label: string; metric: string; latest: number; previous: number | null; date: string; better: boolean | null }
@@ -12,7 +14,7 @@ const humanize = (s: string): string => s.replace(/[_-]+/g, ' ').trim()
 export function buildRankings(rows: MetricRow[], max = 12): RankingRow[] {
   const groups = new Map<string, MetricRow[]>()
   for (const r of rows) {
-    if (r.source !== 'local_falcon') continue
+    if (!(LOCAL_FALCON_SOURCES as readonly string[]).includes(r.source)) continue
     const key = `${r.metric}|${r.dimension ?? ''}`
     const g = groups.get(key) ?? []
     g.push(r)

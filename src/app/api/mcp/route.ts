@@ -4,11 +4,11 @@ import { bearerFrom, handleMessage, tokenOk, type Ctx, type RpcResponse } from '
 import { challengeHeader, oauthAccessTokenOk } from '@/lib/mcp/oauth'
 
 // Remote MCP endpoint for Mike's business brain. A single bearer-authenticated, stateless JSON-RPC 2.0 handler that
-// Claude/ChatGPT/Gemini connect to as a remote (Streamable-HTTP) MCP server. It only READS the existing Supabase data
-// store (brain notes, competitor intel, recommendations, metrics, sync runs and the leads table) via the server-only
-// service-role client. No table or project is created here. Auth: "Authorization: Bearer <MCP_AUTH_TOKEN>" with a
-// constant-time compare; if MCP_AUTH_TOKEN is unset/empty every request is denied. The token is never logged or echoed.
-// See docs/mcp-server.md for setup and the connector details.
+// Claude/ChatGPT/Gemini/Perplexity connect to as a remote (Streamable-HTTP) MCP server. Read tools read the Supabase data
+// store (brain notes, competitor intel, recommendations, metrics, sync runs and the leads table); the write tools save
+// memory, skills, files and queue answers into the automation tables. All through the server-only service-role client;
+// no table or project is created here. Auth: see below; with neither credential configured every request is denied.
+// Tokens are never logged or echoed. See docs/mcp-server.md and docs/mcp-connect.md.
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30

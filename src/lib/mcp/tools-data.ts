@@ -1,10 +1,12 @@
 import { latestReport } from '../data-store/reports-store'
 import { listMetrics } from '../data-store/metrics-store'
 import { keywordIdeas } from '../connectors/google/keyword-planner'
+import { integrationStatus } from '../connectors/registry'
+import { LOCAL_FALCON_SOURCES } from '../connectors/sources'
 import { intArg, strArg, strListArg, type ToolDef } from './tools-shared'
 
 // Read-through tools for the Monday report (T-09), local map rankings (T-06 Local Falcon via metrics_daily) and
-// Keyword Planner ideas (T-08, WP-D's connector).
+// Keyword Planner ideas (T-08, WP-D's connector), and which outside services are switched on (connector registry).
 
 const METRIC_RE = /^[a-z0-9_]{1,60}$/
 const REPORT_MAX = 12000
@@ -48,9 +50,14 @@ export const DATA_TOOLS: ToolDef[] = [
       const days = intArg(args.days, 30, 1, 365)
       const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
       const metric = strArg(args.metric, 60)
-      const rows = await listMetrics(client, { source: 'local_falcon', metric: METRIC_RE.test(metric) ? metric : undefined, since, limit: intArg(args.limit, 200, 1, 1000) })
+      const limit = intArg(args.limit, 200, 1, 1000)
+      // Weekly API pull and dashboard CSV imports, newest first.
+      const rows = (await Promise.all(LOCAL_FALCON_SOURCES.map((source) => listMetrics(client, { source, metric: METRIC_RE.test(metric) ? metric : undefined, since, limit }))))
+        .flat()
+        .sort((a, b) => (a.metric_date < b.metric_date ? 1 : a.metric_date > b.metric_date ? -1 : 0))
+        .slice(0, limit)
       if (rows.length === 0) return { days, since, count: 0, rankings: [], hint: 'No Local Falcon data yet: set LOCAL_FALCON_API_KEY and wait for the weekly market run, or import a Local Falcon CSV in the dashboard.' }
-      return { days, since, count: rows.length, rankings: rows.map((r) => ({ date: r.metric_date, metric: r.metric, area: r.dimension ?? '', value: r.value })) }
+      return { days, since, count: rows.length, rankings: rows.map((r) => ({ date: r.metric_date, metric: r.metric, area: r.dimension ?? '', value: r.value, source: r.source === 'local_falcon' ? 'api' : 'import' })) }
     },
   },
   {
@@ -76,6 +83,22 @@ export const DATA_TOOLS: ToolDef[] = [
         return { ok: true, configured: false, hint: 'Google Ads keys are not set yet (GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_CUSTOMER_ID).' }
       }
       return { ok: r.ok, configured: true, ideas: (r.ideas ?? []).slice(0, 100), ...(r.error ? { error: r.error } : {}) }
+    },
+  },
+  {
+    name: 'connections_status',
+    description:
+      'Which outside services are switched on (Google, Meta, Local Falcon, Ahrefs, social posting, chat, email...) and, for each one that is not, the setting names still missing and what it unlocks. Names only, never values.',
+    inputSchema: {
+      type: 'object',
+      properties: { only_missing: { type: 'boolean', description: 'Only list services that are not set up yet.', default: false } },
+      additionalProperties: false,
+    },
+    needsDb: false,
+    async run(_client, args, ctx) {
+      const all = integrationStatus(ctx?.env ?? process.env)
+      const list = args.only_missing === true ? all.filter((i) => !i.configured) : all
+      return { configured: all.filter((i) => i.configured).length, total: all.length, services: list, setup_guide: 'docs/automation-setup.md in the website repo' }
     },
   },
 ]

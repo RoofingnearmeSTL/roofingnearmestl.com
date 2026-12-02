@@ -553,6 +553,7 @@ const READ_TOOL_DEFS: ToolDef[] = [
         .from('leads')
         .select(cols)
         .gte('created_at', since)
+        .neq('status', 'test') // T-18: leads marked as tests in the cockpit never count as pipeline
         .order('created_at', { ascending: false })
         .limit(limit)
       throwOn(res.error as DbErr, 'leads')
@@ -588,7 +589,7 @@ const READ_TOOL_DEFS: ToolDef[] = [
       const since = sinceIso(14)
       const openRecs = await client.from('recommendations').select('rec_id', { count: 'exact', head: true }).eq('is_open', true)
       throwOn(openRecs.error as DbErr, 'recommendations')
-      const leads14 = await client.from('leads').select('created_at', { count: 'exact', head: true }).gte('created_at', since)
+      const leads14 = await client.from('leads').select('created_at', { count: 'exact', head: true }).gte('created_at', since).neq('status', 'test')
       throwOn(leads14.error as DbErr, 'leads')
       const scan = await client.from('competitor_changes').select('scan_date').order('scan_date', { ascending: false }).limit(1)
       throwOn(scan.error as DbErr, 'competitor_changes')

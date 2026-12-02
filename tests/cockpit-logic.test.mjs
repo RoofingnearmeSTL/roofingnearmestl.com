@@ -95,6 +95,9 @@ test('rankings: latest vs previous, lower rank is better', () => {
   const out = buildRankings(rows)
   assert.equal(out.length, 1)
   assert.deepEqual([out[0].label, out[0].latest, out[0].previous, out[0].better], ['roof repair ballwin', 6.5, 9, true])
+  // A Local Falcon CSV imported in the dashboard counts too (its dimension carries the report period).
+  const withImport = buildRankings([...rows, { metric_date: '2026-11-30', source: 'local_falcon_import', metric: 'arp', dimension: 'roofing near me [2026-11-01..2026-11-30]', value: 4.4 }])
+  assert.equal(withImport.length, 2)
 })
 
 test('lead cards: tap-to-call only for real US numbers; test flag from either column', () => {

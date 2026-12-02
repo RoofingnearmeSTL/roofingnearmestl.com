@@ -277,15 +277,18 @@ test('report_latest returns the newest report and omits raw data unless asked', 
   assert.equal(none.out.found, false)
 })
 
-test('rankings_local reads only local_falcon metrics and explains an empty result', async () => {
+test('rankings_local reads only Local Falcon metrics (API pull and CSV import) and explains an empty result', async () => {
   const today = new Date().toISOString().slice(0, 10)
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
   const c = mk({ metrics_daily: [
+    { metric_date: yesterday, source: 'local_falcon_import', metric: 'arp', dimension: 'roofing near me [2026-11-01..2026-11-30]', value: 5.1 },
     { metric_date: today, source: 'local_falcon', metric: 'avg_rank', dimension: 'Kirkwood', value: 4.2 },
     { metric_date: today, source: 'ga4', metric: 'sessions', dimension: '', value: 90 },
   ] })
   const r = await call(c, 'rankings_local', {})
-  assert.equal(r.out.count, 1)
-  assert.deepEqual(r.out.rankings[0], { date: today, metric: 'avg_rank', area: 'Kirkwood', value: 4.2 })
+  assert.equal(r.out.count, 2)
+  assert.deepEqual(r.out.rankings[0], { date: today, metric: 'avg_rank', area: 'Kirkwood', value: 4.2, source: 'api' })
+  assert.equal(r.out.rankings[1].source, 'import')
   const empty = await call(mk(), 'rankings_local', {})
   assert.equal(empty.out.count, 0)
   assert.match(empty.out.hint, /LOCAL_FALCON_API_KEY/)

@@ -13,6 +13,7 @@ function mockClient(resolve, seen = []) {
     const builder = {
       select(cols, opt) { ops.select = cols; if (opt) { ops.head = !!opt.head; ops.count = opt.count ?? null }; return builder },
       eq(col, val) { ops.filters.push(['eq', col, val]); return builder },
+      neq(col, val) { ops.filters.push(['neq', col, val]); return builder },
       gte(col, val) { ops.filters.push(['gte', col, val]); return builder },
       order(col, o) { ops.order = [col, o]; return builder },
       limit(n) { ops.limit = n; return builder },
@@ -131,10 +132,11 @@ test('tools/call shapes leads_recent rows and only selects allow-listed columns'
   const leadsOp = seen.find((o) => o.table === 'leads')
   assert.ok(!leadsOp.select.includes('*'))
   assert.ok(!/gclid|fbclid|gbraid|wbraid|landing_page|page_url/.test(leadsOp.select))
+  assert.deepEqual(leadsOp.filters.find((f) => f[0] === 'neq'), ['neq', 'status', 'test']) // T-18: test leads left out
 })
 
 test('business_snapshot summarises counts and the latest run', async () => {
-  const { client } = mockClient((ops) => {
+  const { client, seen } = mockClient((ops) => {
     if (ops.table === 'recommendations') return { data: null, error: null, count: 4 }
     if (ops.table === 'leads') return { data: null, error: null, count: 9 }
     if (ops.table === 'competitor_changes') return { data: [{ scan_date: '2026-11-15' }], error: null }
@@ -146,6 +148,7 @@ test('business_snapshot summarises counts and the latest run', async () => {
   const payload = JSON.parse(r.data.result.content[0].text)
   assert.equal(payload.open_recommendations, 4)
   assert.equal(payload.leads_last_14_days, 9)
+  assert.deepEqual(seen.find((o) => o.table === 'leads').filters.find((f) => f[0] === 'neq'), ['neq', 'status', 'test'])
   assert.equal(payload.latest_competitor_scan, '2026-11-15')
   assert.equal(payload.latest_sync_run.state, 'ok')
 })

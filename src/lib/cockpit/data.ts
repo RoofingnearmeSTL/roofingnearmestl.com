@@ -11,6 +11,7 @@ import { type Department, getDepartment } from './departments'
 import { buildInbox, type Inbox } from './inbox'
 import { listLeadCards, type LeadCard } from './leads'
 import { buildRankings, type RankingRow } from './rankings'
+import { LOCAL_FALCON_SOURCES } from '../connectors/sources'
 
 // Loads everything the cockpit home shows. Each part loads on its own, so one missing table or one failed query only
 // blanks that section ("not set up yet") instead of the whole page. Only fixed error words leave this module.
@@ -47,7 +48,7 @@ export async function loadCockpit(db: SupabaseClient | null, deptSlug: unknown, 
   const [queue, facts, runs, posts, report, rankings, leads] = await Promise.all([
     queueP, factsP, runsP, postsP,
     part(() => latestReport(db)),
-    part(async () => buildRankings(await listMetrics(db, { source: 'local_falcon', since, limit: 1000 }))),
+    part(async () => buildRankings((await Promise.all(LOCAL_FALCON_SOURCES.map((source) => listMetrics(db, { source, since, limit: 1000 })))).flat())),
     part(() => listLeadCards(db, 12)),
   ])
 
