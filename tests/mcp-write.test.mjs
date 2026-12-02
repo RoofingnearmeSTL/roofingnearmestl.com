@@ -7,7 +7,6 @@ import { fakeSupabase } from './helpers/fake-supabase.mjs'
 
 const cache = new Map()
 const server = loadTs('src/lib/mcp/server.ts', { cache })
-const tools = loadTs('src/lib/mcp/tools.ts', { cache })
 
 const DEPTS = ['marketing', 'marketing-research', 'website', 'website-repairs', 'ads', 'operations'].map((slug) => ({ slug, name: slug, parent: null, description: null }))
 const UUID = '11111111-2222-3333-4444-555555555555'
