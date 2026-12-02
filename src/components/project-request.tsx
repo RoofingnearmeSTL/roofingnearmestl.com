@@ -13,7 +13,7 @@ import { ILLINOIS_ROOFING_NOTICE, isIllinoisRoofingRequest } from "@/lib/illinoi
 import { PHONES, SERVICE_AREA_LINE } from "@/lib/business";
 import { PITCHES, SHINGLE_OPTIONS, SQ_MAX, SQ_MIN, isCustom, usd, type PitchKey, type ShingleKey } from "@/lib/pricing";
 import {
-  ESTIMATE_OFFER_TEXT, ESTIMATE_SERVICE, ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, SUCCESS_MESSAGES,
+  ESTIMATE_OFFER_TEXT, ESTIMATE_SERVICE, PRICE_FACTORS, PRICE_FACTORS_HEADING, SCREEN_ESTIMATE_HEADLINE, SCREEN_ESTIMATE_NOTICE, SUCCESS_MESSAGES,
   canShowNumber, roughEstimate, type EstimateInputs, type EstimateOutcome, type RoughEstimate,
 } from "@/lib/estimate-offer";
 import { FORM_ID, yellowButton, MO_ROOFING_SERVICES, SERVICES_BY_STATE, issueChoices } from "@/lib/free-inspection";
@@ -220,7 +220,9 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     pitch: pitch || null,
   };
   const numberPossible = showEstimator && !sizeUnknown && Number.isInteger(inputs.size) && canShowNumber(inputs);
-  const submitLabel = numberPossible ? "Get My Preliminary Estimate" : "Get My Free Inspection →";
+  // Roof replacement is the estimate path, unless the homeowner already said it needs measuring or a custom quote.
+  const estimatePath = showEstimator && !sizeUnknown && !(material && isCustom(material));
+  const submitLabel = estimatePath ? "Get My Free Rough Estimate" : "Get My Free Inspection →";
 
   // Read the value right away: React clears e.currentTarget once the handler returns, before a state updater runs.
   function contactBlur(e: React.FocusEvent<HTMLInputElement>) {
@@ -479,7 +481,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
         {contact("name", "Your name", { autoComplete: "name", maxLength: 100 })}
         {contact("phone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 30 })}
       </div>
-      {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "We email a copy of your preliminary estimate here." : "We send your request details here.")}
+      {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "We email a copy of your estimate here." : "We send your request details here.")}
       {emailSuggestion && (
         <p className={`-mt-2 text-sm ${t.body}`}>
           Did you mean <strong>{emailSuggestion}</strong>?{" "}
@@ -600,8 +602,9 @@ function EstimateBlock({ t, stored, initialEstimate }: { t: Theme; stored: Store
   return (
     <div className="space-y-4">
       <div className={`rounded-2xl border-2 p-4 ${t.card}`}>
-        <h3 className={`text-lg font-extrabold ${t.text}`}>{ROUGH_ESTIMATE_HEADLINE}</h3>
-        <div className="mt-3 grid gap-4 md:grid-cols-[1fr_1fr]">
+        <h3 className={`text-lg font-extrabold ${t.text}`}>{SCREEN_ESTIMATE_HEADLINE}</h3>
+        <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="space-y-3">
           <div aria-live="polite">
             {display ? (
               <>
@@ -613,7 +616,12 @@ function EstimateBlock({ t, stored, initialEstimate }: { t: Theme; stored: Store
               <p className={`text-base font-bold ${t.text}`}>{outcome.status === "custom_quote" ? `${outcome.materialLabel} is a custom quote: no instant number.` : "Choose a size, material and pitch to see a number."}</p>
             )}
           </div>
-          <p className="rounded-xl bg-[#FFD400] p-3 text-sm font-bold leading-snug text-black">{ROUGH_ESTIMATE_NOTICE}</p>
+          <p className="rounded-xl bg-[#FFD400] p-3 text-sm font-bold leading-snug text-black">{SCREEN_ESTIMATE_NOTICE}</p>
+          </div>
+          <div data-price-factors className={`space-y-2 text-sm leading-relaxed ${t.body}`}>
+            <h4 className={`text-base font-extrabold leading-snug ${t.text}`}>{PRICE_FACTORS_HEADING}</h4>
+            {PRICE_FACTORS.map((text) => <p key={text}>{text}</p>)}
+          </div>
         </div>
       </div>
 
@@ -650,7 +658,11 @@ function EstimateBlock({ t, stored, initialEstimate }: { t: Theme; stored: Store
 
 // ── Estimator boxes (Mike, Nov 15): where the old instant-price estimator was. Roof size, material and pitch are
 // picked here and carried into the request form as they change; no price is shown until the form is sent and saved.
-export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: { headingLevel?: "h2" | "h3"; targetId?: string }) {
+export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate", wide = false }: {
+  headingLevel?: "h2" | "h3"; targetId?: string;
+  /** Homepage: size, material and pitch across one row where there is room. */
+  wide?: boolean;
+}) {
   const Heading = headingLevel;
   const uid = useId();
   const [size, setSize] = useState("");
@@ -678,10 +690,11 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
   }
   const select = "mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-3 font-medium text-black";
   return (
-    <div className="rounded-2xl border-2 border-brand/25 bg-white p-6 text-black shadow-sm" data-estimate-boxes="">
-      <Heading className="text-xl font-bold">Preliminary Roof Replacement Estimate</Heading>
+    <div className={`rounded-2xl border-2 border-brand/25 bg-white text-black shadow-sm ${wide ? "p-5" : "p-6"}`} data-estimate-boxes="">
+      <Heading className="text-xl font-bold">Free Rough Roof Replacement Estimate</Heading>
       <p className="mt-1 text-sm text-zinc-600">Missouri roof replacement. Pick your roof size, material and pitch.</p>
-      <div className="mt-4">
+      <div className={wide ? "mt-4 grid gap-4 xl:grid-cols-3" : "contents"}>
+      <div className={wide ? "" : "mt-4"}>
         <label htmlFor={`${uid}-size`} className="flex items-baseline justify-between gap-3 text-base leading-snug font-bold">
           <span>Roof size in squares</span>
           {size && !unknown && <span className="text-sm font-semibold text-zinc-600">≈ {(Number(size) * 100 || 0).toLocaleString("en-US")} sq ft of roof</span>}
@@ -698,7 +711,7 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
           I don&apos;t know my roof size
         </label>
       </div>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className={wide ? "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:contents" : "mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"}>
         <label className="text-base leading-snug font-bold">Material
           <select value={material} onChange={(e) => change({ material: e.target.value as ShingleKey | "" })} className={select}>
             <option value="">Choose a material</option>
@@ -712,11 +725,12 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate" }: {
           </select>
         </label>
       </div>
+      </div>
       <div className="mt-4 rounded-xl border border-brand/20 bg-brand-light p-4 text-center">
-        <p className="text-sm font-bold">{custom ? "Clay, metal and slate are custom quotes: we price them after looking at your roof." : unknown ? "No problem: we measure your roof and quote it properly. Send the request form to get started." : "Your preliminary estimate shows on this page as soon as you submit the form, and we email you a copy."}</p>
+        <p className="text-sm font-bold">{custom ? "Clay, metal and slate are custom quotes: we price them after looking at your roof." : unknown ? "No problem: we measure your roof and quote it properly. Send the request form to get started." : ESTIMATE_OFFER_TEXT}</p>
         <button type="button" onClick={goToForm} className="mt-3 rounded-full bg-brand-ink px-6 py-3 font-bold text-white shadow-md shadow-brand/20 hover:bg-brand-ink-dark">Continue to the Request Form</button>
       </div>
-      <p className="mt-2 text-sm leading-snug text-zinc-600">Preliminary estimate only. Your free inspection sets the final price.</p>
+      <p className="mt-2 text-sm leading-snug text-zinc-600">Rough estimate only. Your free inspection sets the final price.</p>
     </div>
   );
 }
