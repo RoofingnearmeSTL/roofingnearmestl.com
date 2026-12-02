@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_DASHBOARD_PASSWORD, E2E_STAFF_PASSWORD } from "./e2e/test-env";
+import { E2E_DASHBOARD_PASSWORD, E2E_DB_BASE, E2E_DB_PORT, E2E_FAKE_SUPABASE, E2E_FAKE_SUPABASE_PORT, E2E_OAUTH_SIGNING_SECRET, E2E_STAFF_PASSWORD } from "./e2e/test-env";
 
 // Browser tests of the lead form, the thank-you page and the owner dashboard (e2e/). They run against the built site
 // (`next build` first) and intercept /api/lead, so no real lead is ever saved or emailed.
@@ -58,6 +58,27 @@ export default defineConfig({
       reuseExistingServer: local,
       timeout: 120_000,
       env: { ...noSecrets, DASHBOARD_PASSWORD: "", DASHBOARD_STAFF_PASSWORD: "", INTRO_VIDEO_URL: "http://video.example.invalid/hello" },
+    },
+    // In-memory fake Supabase (synthetic rows, 127.0.0.1 only) and a third site server wired to it, so the cockpit inbox,
+    // the publish flow and the MCP OAuth flow can be tested with data. Still no real key: the "service role key" and the
+    // OAuth signing secret are test-only strings, and every other secret stays empty.
+    {
+      command: `node e2e/fake-supabase.mjs`,
+      url: `${E2E_FAKE_SUPABASE}/health`,
+      reuseExistingServer: local,
+      timeout: 30_000,
+      env: { FAKE_SUPABASE_PORT: String(E2E_FAKE_SUPABASE_PORT) },
+    },
+    {
+      command: `npx next start -p ${E2E_DB_PORT}`,
+      url: E2E_DB_BASE,
+      reuseExistingServer: local,
+      timeout: 120_000,
+      env: {
+        ...noSecrets, DASHBOARD_PASSWORD: E2E_DASHBOARD_PASSWORD, DASHBOARD_STAFF_PASSWORD: E2E_STAFF_PASSWORD, INTRO_VIDEO_URL: "https://video.example.invalid/hello",
+        NEXT_PUBLIC_SUPABASE_URL: E2E_FAKE_SUPABASE, SUPABASE_SERVICE_ROLE_KEY: "e2e-fake-service-role-key-not-real",
+        OAUTH_SIGNING_SECRET: E2E_OAUTH_SIGNING_SECRET, OAUTH_ISSUER_URL: E2E_DB_BASE,
+      },
     },
   ],
 });
