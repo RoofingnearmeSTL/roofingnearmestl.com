@@ -15,7 +15,7 @@ export default function ProofPackagePage() {
       <p className="mt-1 max-w-3xl text-sm text-zinc-600">
         Builds a roof system evidence package (proof package) for an insurance claim in the same order as Mike&apos;s: cover and
         construction opinion, damage summary, weather and hail, code and manufacturer requirements with the ice &amp; water shield
-        and ventilation math, scope and cost, the photo report and the attachments. Photos and documents stay on this computer;
+        and ventilation math, scope and cost, the photo report and the attachments. Photos and documents stay on this computer unless you use Publish to website;
         drafts save in this browser as you type.
       </p>
       <div className="mt-6">

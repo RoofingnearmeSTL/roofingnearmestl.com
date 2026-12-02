@@ -10,11 +10,17 @@ import EstimateLink from "@/components/estimate-link";
 import { SERVICE_FILTERS, serviceFilters, visibleProjects } from "@/lib/projects";
 import { BRAND_PROMISE } from "@/lib/business";
 import { GOOGLE_BUSINESS_URL, SITE_URL, businessSchema } from "@/lib/site-pages";
+import PublishedProjectCard from "@/components/published-project-card";
+import { serverSupabase } from "@/lib/data-store/server-client";
+import { loadPublishedProjects } from "@/lib/proof-package/public";
 import ProjectGallery from "./project-gallery";
 
 const title = "Our Work: Before & After Projects | RoofingnearmeSTL";
 const description = "Real before & after photos of our roofing (Missouri) and siding, gutter, soffit and fascia projects (MO and IL) around St. Louis.";
 const path = "/our-work";
+
+// Projects published from the dashboard (JB-002) appear here within 5 minutes.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title,
@@ -33,17 +39,22 @@ const schema = {
   ],
 };
 
-export default function OurWork() {
+export default async function OurWork() {
   const list = visibleProjects();
-  if (list.length === 0) notFound();
-  const filters = SERVICE_FILTERS.filter((f) => list.some((p) => serviceFilters(p).includes(f)));
+  const published = await loadPublishedProjects(serverSupabase(process.env));
+  if (list.length === 0 && published.length === 0) notFound();
+  const filters = SERVICE_FILTERS.filter((f) => list.some((p) => serviceFilters(p).includes(f)) || published.some((p) => p.filters.includes(f)));
+  const cards = [
+    ...list.map((p) => ({ filters: serviceFilters(p) as string[], node: p.placeholder ? <ProjectCard project={p} /> : <ProjectShowcase project={p} /> })),
+    ...published.map((p) => ({ filters: p.filters, node: <PublishedProjectCard project={p} /> })),
+  ];
   return (
     <ContentShell breadcrumbs={crumbs} schema={schema}>
       <h1 className="text-4xl font-black tracking-tight text-black">Our Work: Before &amp; After</h1>
       <p className="mt-3 text-lg text-zinc-700">{BRAND_PROMISE}</p>
       <p className="mt-2 text-zinc-600">Every photo here is from our own jobs, shared with the homeowner&apos;s OK. Roofing projects are in Missouri; siding, gutters, soffit and fascia in Missouri and Illinois.</p>
       <div className="mt-8">
-        <ProjectGallery filters={[...filters]} cards={list.map((p) => ({ filters: serviceFilters(p), node: p.placeholder ? <ProjectCard project={p} /> : <ProjectShowcase project={p} /> }))} />
+        <ProjectGallery filters={[...filters]} cards={cards} />
       </div>
       <div className="mt-10 rounded-2xl border border-brand/30 bg-brand-light p-6 text-center">
         <p className="text-xl font-extrabold text-black">Want results like these on your home?</p>
