@@ -95,7 +95,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
           </div>
 
           <div className="space-y-6 lg:col-start-1 lg:row-start-2">
-            <IntakeProof variant={model.scope === "il-exterior" ? "illinois" : "standard"} />
+            <IntakeProof startLine variant={model.scope === "il-exterior" ? "illinois" : "standard"} />
             <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
               {[["5.0★", "Google Rating"], ["10-Yr", "Workmanship Warranty"], ["Same Day", roofing ? "Free Honest Evaluation" : "Free Estimates"]].map(([value, label]) => (
                 <div key={label} className="bg-brand border border-brand rounded-xl px-2 sm:px-5 py-4 text-center shadow-sm"><div className="text-white font-extrabold text-xl sm:text-2xl">{value}</div><div className="text-white/90 text-[10px] sm:text-xs font-semibold uppercase tracking-wide">{label}</div></div>

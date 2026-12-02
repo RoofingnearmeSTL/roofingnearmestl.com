@@ -7,6 +7,7 @@
 // once the visitor chooses Illinois.
 import Image from "next/image";
 import { AdVideo, ShowForState } from "@/components/project-request";
+import { TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_SENTENCE } from "@/lib/free-inspection";
 import { IL_REPORT_LABEL, MEET_MIKE, MEET_MIKE_TEXT, SAMPLE_REPORT, SAMPLE_REPORT_PREVIEW } from "@/lib/site-media";
 
 type Tone = "dark" | "light";
@@ -25,10 +26,13 @@ const NOTE: Record<Variant, string> = {
 };
 
 /** The whole 9:16 Short, tap to play (nothing loads before the tap): up to 300px wide on phones, 320px on desktop. */
-function MeetMike({ tone, wide }: { tone: Tone; wide: boolean }) {
+function MeetMike({ tone, wide, startLine }: { tone: Tone; wide: boolean; startLine: boolean }) {
   return (
     <section data-meet-mike aria-label="Meet Mike" className={`rounded-2xl border p-4 ${wide ? "lg:p-3" : ""} ${box(tone)}`}>
       <div data-meet-mike-player className="mx-auto mb-3 w-full max-w-[300px] lg:max-w-[320px]"><AdVideo video={MEET_MIKE} /></div>
+      {startLine && TWO_WEEK_START_CONFIRMED && (
+        <p data-start-line className={`mb-3 text-center text-base font-extrabold leading-snug ${tone === "dark" ? "text-[#FFD400]" : "text-brand-ink"}`}>{TWO_WEEK_START_SENTENCE}</p>
+      )}
       <h2 className="text-xl font-extrabold">Meet Mike</h2>
       <p className={`mt-2 text-base leading-relaxed ${body(tone)}`}>{MEET_MIKE_TEXT}</p>
     </section>
@@ -48,11 +52,12 @@ function ReportCard({ tone, variant, wide = false }: { tone: Tone; variant: Vari
   );
 }
 
-/** wide (homepage, desktop): the video sits at the left edge and the report preview gets more room. Phones are the same. */
-export default function IntakeProof({ tone = "light", variant = "standard", wide = false }: { tone?: Tone; variant?: Variant; wide?: boolean }) {
+/** wide (homepage, desktop): the video sits at the left edge and the report preview gets more room. Phones are the same.
+ * startLine: the two-week start line under the video, for pages that do not already show it (once per page). */
+export default function IntakeProof({ tone = "light", variant = "standard", wide = false, startLine = false }: { tone?: Tone; variant?: Variant; wide?: boolean; startLine?: boolean }) {
   return (
     <div data-intake-proof={variant} className={wide ? "grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[22rem_minmax(0,1fr)]" : "grid items-stretch gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"}>
-      <MeetMike tone={tone} wide={wide} />
+      <MeetMike tone={tone} wide={wide} startLine={startLine} />
       {variant === "illinois" ? <ReportCard tone={tone} variant="illinois" /> : (
         <ShowForState illinois={<ReportCard tone={tone} variant="illinois" wide={wide} />}><ReportCard tone={tone} variant="standard" wide={wide} /></ShowForState>
       )}
