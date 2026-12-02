@@ -5,6 +5,7 @@ import BrandFooter from "@/components/brand-footer";
 import EmergencyBar from "@/components/emergency-bar";
 import EstimateLink from "@/components/estimate-link";
 import { SITE_URL, businessSchema, jsonLd, servicePages } from "@/lib/site-pages";
+import { PhoneLink } from "@/components/phone-link";
 
 const title = "Roofing, Siding & Gutter Services St. Louis | RoofingnearmeSTL";
 const description = "Roof repair, roof replacement, storm damage inspections, siding, gutters, downspouts, soffit and fascia in St. Louis & the Metro East. One local crew.";
@@ -64,8 +65,8 @@ export default function ServicesPage() {
             ))}
           </ul>
           <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <a href="tel:+16186125192" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Illinois: 618-612-5192</a>
-            <a href="tel:+13142027663" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Missouri: 314-202-7663</a>
+            <PhoneLink state="IL" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Illinois: 618-612-5192</PhoneLink>
+            <PhoneLink state="MO" className="rounded-full bg-white px-6 py-3 text-center font-bold text-black shadow-sm hover:bg-zinc-100">Missouri: 314-202-7663</PhoneLink>
             <EstimateLink className="rounded-full bg-brand-ink px-6 py-3 text-center font-bold text-white hover:bg-brand-ink-dark">Free Photo-Documented Report</EstimateLink>
           </div>
           <p className="mt-8 text-center text-sm text-zinc-600">Serving the St. Louis Metro Area: roofing in Missouri, exteriors in Missouri and Illinois. <Link href="/areas-we-serve" className="font-bold text-brand-ink underline">See all areas we serve</Link></p>

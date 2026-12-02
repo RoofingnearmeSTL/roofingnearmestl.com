@@ -8,6 +8,7 @@ import { EXTERIOR_HEADING, EXTERIOR_NOTE } from "@/lib/job-galleries";
 import { ShowForState } from "@/components/project-request";
 import { IL_REPORT_LABEL, PAGE_PHOTOS, SAMPLE_REPORT, type TeachingPhoto } from "@/lib/site-media";
 import type { Scope } from "@/lib/site-pages";
+import { PhoneLink } from "@/components/phone-link";
 
 /** Above real roof photos (Mike, Nov 30 2026). */
 export const ROOF_PHOTOS_NOTE = "These photos show a real roof replacement we completed. Our sample report includes these same photos on its last page.";
@@ -56,7 +57,7 @@ export default function SiteProof({ scope, photoKey }: { scope: Scope; photoKey?
           </>
         )}
         <p className={photos.length > 0 ? "mt-6" : ""}><EstimateLink className="inline-block rounded-full bg-brand-ink px-6 py-3 font-bold text-white hover:bg-brand-ink-dark">Request a free inspection</EstimateLink></p>
-        {scope === "il-exterior" && <p className="mt-3 text-base text-zinc-700">Or call our Illinois line: <a href={PHONES.IL.href} className="font-bold text-brand-ink underline">{PHONES.IL.display}</a></p>}
+        {scope === "il-exterior" && <p className="mt-3 text-base text-zinc-700">Or call our Illinois line: <PhoneLink state="IL" className="font-bold text-brand-ink underline">{PHONES.IL.display}</PhoneLink></p>}
         {roofing && <div className="mt-4"><SampleReportLink /></div>}
       </div>
     </section>

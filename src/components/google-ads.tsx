@@ -4,7 +4,8 @@ import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { rememberLandingSource } from "./lead-form";
-import { ADS_TAG_ID, LIVE_HOST, META_PIXEL_ID } from "@/lib/tracking";
+import { ADS_ENHANCED_CONVERSIONS, ADS_TAG_ID, LIVE_HOST, META_PIXEL_ID } from "@/lib/tracking";
+import { reportPhoneTap } from "@/lib/call-conversion";
 
 // Marketing tags:
 // - Google Ads: always on; conversion IDs live in src/lib/tracking.ts (Vercel env vars can override them)
@@ -18,20 +19,27 @@ const googleTagIds = [
 const metaPixelId = META_PIXEL_ID;
 
 type TrackingWindow = Window & {
-  gtag?: (command: "event", name: string, parameters: Record<string, string>) => void;
+  gtag?: (command: "event", name: string, parameters: Record<string, unknown>) => void;
   fbq?: (command: "track", name: string, parameters?: Record<string, string>) => void;
 };
 
-// Reports taps on phone links as a plain "click_to_call" analytics event (read in GA4 once it is on).
-// A tap is not a lead: it is NOT sent as a Google Ads or Meta conversion (Engineering Package 001, Oct 28).
+// Reports taps on phone links: a plain "click_to_call" analytics event (read in GA4 once it is on) and, when a Google
+// Ads "Calls from your website" destination is set for that line (NEXT_PUBLIC_GOOGLE_ADS_CALL_SEND_TO_MO / _IL), one call
+// conversion in callback mode (src/lib/call-conversion.ts). One listener covers every tel: link on the site.
 function useCallTracking() {
   useEffect(() => {
     function onClick(event: MouseEvent) {
       const link = (event.target as Element | null)?.closest?.('a[href^="tel:"]');
       if (!link) return;
-      const phone = link.getAttribute("href")!.slice(4);
-      const w = window as TrackingWindow;
-      w.gtag?.("event", "click_to_call", { phone_number: phone, page_path: location.pathname });
+      const modified = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented;
+      const { prevented } = reportPhoneTap({
+        href: link.getAttribute("href")!,
+        pagePath: location.pathname,
+        w: window as TrackingWindow,
+        modified,
+        navigate: (href) => { window.location.href = href; },
+      });
+      if (prevented) event.preventDefault();
     }
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
@@ -63,7 +71,7 @@ export default function GoogleAds() {
         window.dataLayer = window.dataLayer || [];
         window.gtag = window.gtag || function(){window.dataLayer.push(arguments);};
         window.gtag('js', new Date());
-        ${googleTagIds.map((id) => `window.gtag('config', ${JSON.stringify(id)});`).join("\n        ")}
+        ${googleTagIds.map((id) => `window.gtag('config', ${JSON.stringify(id)}${id === ADS_TAG_ID && ADS_ENHANCED_CONVERSIONS ? ", { allow_enhanced_conversions: true }" : ""});`).join("\n        ")}
       `}</Script>
     </>}
     {/* Meta Pixel base code (Events Manager). One copy, here only; it loads on the live host only (LIVE_HOST). */}

@@ -16,6 +16,7 @@ import { IL_REPORT_LABEL, SAMPLE_REPORT } from "@/lib/site-media";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
 import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
+import { PhoneLink } from "@/components/phone-link";
 
 export const metadata: Metadata = {
   title: "Free Inspection | RoofingnearmeSTL",
@@ -93,8 +94,8 @@ export default function FreeInspectionPage() {
               <Image src="/logo-white.png" alt="RoofingnearmeSTL" width={1400} height={1085} sizes="96px" priority className="h-12 w-auto sm:h-16" />
             </Link>
             <div className="text-right text-xs leading-tight sm:text-sm">
-              <a href={PHONES.MO.href} className="block font-bold text-white hover:text-[#1CA3D8]">Missouri roofing &amp; exterior <span className="text-[#1CA3D8]">{PHONES.MO.display}</span></a>
-              <a href={PHONES.IL.href} className="mt-1 block font-bold text-white hover:text-[#1CA3D8]">Illinois exterior <span className="text-[#1CA3D8]">{PHONES.IL.display}</span></a>
+              <PhoneLink state="MO" className="block font-bold text-white hover:text-[#1CA3D8]">Missouri roofing &amp; exterior <span className="text-[#1CA3D8]">{PHONES.MO.display}</span></PhoneLink>
+              <PhoneLink state="IL" className="mt-1 block font-bold text-white hover:text-[#1CA3D8]">Illinois exterior <span className="text-[#1CA3D8]">{PHONES.IL.display}</span></PhoneLink>
             </div>
           </div>
         </header>
@@ -219,7 +220,7 @@ export default function FreeInspectionPage() {
             <h2 className="text-3xl font-extrabold">Let&apos;s Talk About Your Project.</h2>
             <p className="mt-2 text-zinc-300">One short form, then a real person gets back to you.</p>
             <a href={`#${FORM_ID}`} className={`${yellowButton} mt-6`}>Request a Free Inspection</a>
-            <p className="mt-4 text-base leading-relaxed text-zinc-300">Or call Missouri <a href={PHONES.MO.href} className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.MO.display}</a> · Illinois exterior <a href={PHONES.IL.href} className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.IL.display}</a></p>
+            <p className="mt-4 text-base leading-relaxed text-zinc-300">Or call Missouri <PhoneLink state="MO" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.MO.display}</PhoneLink> · Illinois exterior <PhoneLink state="IL" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.IL.display}</PhoneLink></p>
           </section>
         </main>
 
