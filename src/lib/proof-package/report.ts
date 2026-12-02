@@ -7,6 +7,7 @@ import { INSURANCE_SENTENCE, LEGAL_NAME, PHONES } from '../business'
 import { CODE_LIBRARY } from './code-library'
 import { CLADDING, FRAMING, iceBarrier, numberFrom } from './ice-barrier'
 import { COMPONENTS, fillPlaceholders, inspectionDates, REPORT_TYPES, scopeLines, type ProofPackage } from './model'
+import { contactBlockHtml, PRICING_LINE, repairOrReplaceHtml, roofDiagramHtml, similarMarksHtml, warrantyFinancingHtml } from './report-sections'
 import { describeMagnitude, formatCentralTime, KIND_LABEL, type NearbyReport } from './storms'
 import { sanitizeVentInput, ventilation } from './ventilation'
 
@@ -241,7 +242,7 @@ ${p.opinionConclusion.trim() ? rich(fill(p.opinionConclusion)) : ''}
     }
     if (c.id === 'shingles' && squares.length) {
       lines.push(`<p>Test squares were marked and photographed on each slope listed below (hits counted inside a 10 ft by 10 ft square):</p>` +
-        `<table><thead><tr><th>Slope</th><th>Hits per 10' x 10'</th><th>Notes</th></tr></thead><tbody>${squares.map((t) => `<tr><td>${escapeHtml(t.slope)}</td><td>${escapeHtml(t.hits)}</td><td>${escapeHtml(t.notes)}</td></tr>`).join('')}</tbody></table>`)
+        `<table><thead><tr><th>Slope</th><th>Hits per 10' x 10'</th><th>Notes</th></tr></thead><tbody>${squares.map((t) => `<tr><td>${escapeHtml(t.slope)}</td><td>${escapeHtml(t.hits)}</td><td>${escapeHtml(t.notes)}</td></tr>`).join('')}</tbody></table>` + roofDiagramHtml(squares) + similarMarksHtml())
     }
     if (comp?.findings.trim()) lines.push(bulletList(fill(comp.findings)))
     if (comp?.notes.trim()) lines.push(rich(fill(comp.notes)))
@@ -354,9 +355,12 @@ ${p.opinionConclusion.trim() ? rich(fill(p.opinionConclusion)) : ''}
       (p.totalPrice.trim() ? `<p class="total">Total Contract Price for Roofing System Replacement: ${escapeHtml(money(p.totalPrice))}</p>` : '') +
       (p.costNote.trim() ? rich(fill(p.costNote)) : ''))
   }
+  scopeParts.push(repairOrReplaceHtml())
+  if (!p.totalPrice.trim() && !costRows.length) scopeParts.push(`<p>${escapeHtml(PRICING_LINE)}</p>`)
+  scopeParts.push(warrantyFinancingHtml())
   const signature = `<div class="sign"><p>${escapeHtml(`Respectfully submitted${p.preparedFor.trim() ? ` for ${p.preparedFor.trim()}'s construction review` : ''},`)}</p>` +
     `<p><strong>${escapeHtml(createdBy || BRAND)}</strong><br>${BRAND}<br>Ph: ${escapeHtml(phone)}${p.email.trim() ? `<br>Email: ${escapeHtml(p.email.trim())}` : ''}</p>` +
-    `<p class="note">This report records the storm information and the conditions we observed and photographed. It is not an engineering report and does not decide insurance coverage.</p></div>`
+    `<p class="note">This report records the storm information and the conditions we observed and photographed. It is not an engineering report and does not decide insurance coverage.</p></div>${contactBlockHtml(il)}`
 
   // ---- Photo report and attachments -----------------------------------------------------------------------------------
   const photoReport = photos.length ? COMPONENTS.map((c) => {

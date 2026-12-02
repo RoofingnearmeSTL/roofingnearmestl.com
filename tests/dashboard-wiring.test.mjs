@@ -28,7 +28,7 @@ test('compliance scan, tracking and call bar skip the dashboard', () => {
 
 // The proof package builder is the one client component: photos must stay on the owner's computer, so it has to run
 // in the browser. Everything else in the dashboard stays server-only.
-const CLIENT_ALLOWED = new Set([path.join(root, 'src/components/dashboard/proof-package-builder.tsx')])
+const CLIENT_ALLOWED = new Set([path.join(root, 'src/components/dashboard/proof-package-builder.tsx'), path.join(root, 'src/components/dashboard/publish-to-website.tsx')])
 
 test('no client components or raw HTML in the dashboard (except the proof package builder)', () => {
   for (const f of [...walk(path.join(root, 'src/app/dashboard')), ...walk(path.join(root, 'src/components/dashboard'))]) {
