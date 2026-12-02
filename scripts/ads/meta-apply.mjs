@@ -85,7 +85,8 @@ export function leadFormSpec() {
 // What Ads Manager must still do by hand (not available in the public API docs).
 export const MANUAL_FORM_STEPS = [
   'Q1 "Where is the property?": Missouri continues to Q2; Illinois ends the form with the Illinois ending; Somewhere else ends the form.',
-  `Illinois ending text: "We do siding, gutters, soffit, fascia and wraps in Illinois. Roofing coming soon after IL license. Call ${PHONES.IL}."`,
+  // Exterior only, and no roofing or license wording at all (Mike, Dec 1 2026; scripts/compliance-scan.mjs, lintContent).
+  `Illinois ending text: "We do siding, gutters, soffit, fascia and wraps in Illinois. Call ${PHONES.IL} and we'll talk through your project."`,
   'Then attach it: node scripts/ads/meta-apply.mjs copy --ad-id <id> --lead-form-id <new form id> --apply',
 ]
 

@@ -18,8 +18,9 @@ This repo is public: never add anything here you would not publish.
 
 - **Missouri:** roofing, siding, gutters, soffit and fascia.
 - **Illinois:** siding, gutters, soffit and fascia **only**. No roofing offers, prices, CTAs or roofing
-  service URLs for Illinois until the Illinois roofing license is issued. Allowed wording:
-  "Roofing coming soon after IL license".
+  service URLs for Illinois until the Illinois roofing license is issued. No "roofing coming soon" or license-promise
+  wording either (Mike, Dec 1 2026; `scripts/compliance-scan.mjs` and `src/lib/content-lint.ts` check it): Illinois
+  roofing is added only when Mike confirms the license.
 - The build enforces this (`assertIllinoisExteriorOnly` in `src/lib/site-pages.ts` and the guards in
   `src/lib/service-grid.ts`). Never weaken or bypass these checks to make a build pass.
 - Phones: Illinois 618-612-5192, Missouri 314-202-7663 (`src/lib/business.ts`). Roofing CTAs use the
@@ -68,6 +69,9 @@ This repo is public: never add anything here you would not publish.
    plus a secret scan on every PR (`.github/workflows/pr-checks.yml`); never merge with a red check.
 3. Open a pull request; the owner reviews and merges. Never push to `main` directly
    (it is protected), never force-push, never merge your own PR.
+   Exception (decision Dec 1 2026, recorded in Brain-Data `docs/memory/decisions.md`): the autoship bot's own PRs
+   (`autoship/<queue id>`, `docs/autoship.md`) merge automatically once the five `autoship/*` checks and the PR checks
+   pass. They can only touch the files `scripts/autoship/config.mjs` allows; the rules in sections 1-3 and 5 still apply.
 4. Save multi-step plans in `docs/plans/` so the next agent can pick up the work.
 5. After a merge, confirm the change on the live site (pages load, Google/Meta tags fire).
 

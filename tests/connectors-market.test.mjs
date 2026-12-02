@@ -336,8 +336,11 @@ test('meta-apply: copy passes the site content lint, phones match business.ts, f
   const spec = M.leadFormSpec()
   assert.ok(!/\$\d/.test(JSON.stringify(spec)))
   assert.equal(spec.privacy_policy.url, 'https://roofingnearmestl.com/privacy')
-  // the form text for Illinois must not promise roofing
-  assert.ok(M.MANUAL_FORM_STEPS.some((s) => s.includes('Roofing coming soon after IL license')))
+  // the form text for Illinois must not promise roofing, mention a license, or fail the content lint for Illinois
+  const ending = M.MANUAL_FORM_STEPS.find((s) => s.startsWith('Illinois ending text'))
+  assert.ok(ending && ending.includes(business.PHONES.IL.display))
+  assert.doesNotMatch(ending, /roof|license|coming soon/i)
+  assert.deepEqual(lint.lintContent(ending.slice(ending.indexOf('"') + 1, -1), { state: 'IL' }).errors, [])
 })
 
 test('meta-apply: the created form is flat and the script says it must not be attached before branching is added', async () => {
