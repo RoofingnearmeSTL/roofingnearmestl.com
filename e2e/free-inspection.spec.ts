@@ -254,6 +254,8 @@ test("the sticky bar calls the chosen state's number, through every switch", asy
 
 for (const [w, h] of [[360, 740], [375, 812]]) for (const choice of ["", "Missouri", "Illinois"]) {
   test(`${w}px ${choice || "nothing chosen"}: the call bar never touches a field, and returns after the form`, async ({ page }) => {
+    // Scrolls the whole page in 150px steps; the full-size Meet Mike video made the page longer (about 29s locally).
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
     const form = await open(page);
     const bar = page.locator('nav[aria-label="Call or start your project"]');
