@@ -19,7 +19,7 @@ export function plan({ sha, queueId, reason = '', repo }) {
   const branch = `autoship/revert-${queueId.toLowerCase()}-${sha.slice(0, 7)}`
   const title = `${PR_TITLE_PREFIX}(${queueId}): revert`
   const body = `Reverts the automatic change for ${queueId} (commit ${sha.slice(0, 7)}).${reason ? ` Reason: ${String(reason).replace(/[^\w .,:()/-]/g, '').slice(0, 200)}` : ''}\n\nOpened automatically. The same gates run before it merges.`
-  return { branch, title, body, repo }
+  return { branch, title, body, repo, sha }
 }
 
 export function revert(p, { run = (cmd, args, opts) => execFileSync(cmd, args, { encoding: 'utf8', ...opts }), token } = {}) {
