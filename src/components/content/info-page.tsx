@@ -1,7 +1,8 @@
-// Plain information page (headline, sections, optional crew grid, FAQ, request button). Used by the fact-gated pages.
+// Plain information page (headline, sections, optional crew grid, FAQ, short request form). Used by the fact-gated pages.
 import Image from "next/image";
 import ContentShell, { crumbSchema } from "@/components/content-shell";
-import EstimateLink from "@/components/estimate-link";
+import QuickRequestBox from "@/components/quick-request-box";
+import { PhoneLink } from "@/components/phone-link";
 import { PHONES } from "@/lib/business";
 import type { CrewMember } from "@/lib/content-blocks";
 import type { InfoPage } from "@/lib/gated-pages";
@@ -52,9 +53,9 @@ export default function InfoPageView({ page, crew = [] }: { page: InfoPage; crew
             </div>
           </section>
         )}
-        <p className="mt-8 flex flex-wrap items-center gap-4">
-          <EstimateLink className="inline-block rounded-full bg-brand-ink px-6 py-3 font-bold text-white hover:bg-brand-ink-dark">Request a free inspection</EstimateLink>
-          <a href={PHONES.MO.href} className="font-bold text-brand-ink underline">Missouri: {PHONES.MO.display}</a>
+        <QuickRequestBox className="mt-8" heading="Request a free inspection" />
+        <p className="mt-4">
+          <PhoneLink state="MO" className="font-bold text-brand-ink underline">Missouri: {PHONES.MO.display}</PhoneLink>
         </p>
       </article>
     </ContentShell>

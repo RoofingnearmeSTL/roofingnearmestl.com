@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import ContentShell, { crumbSchema } from "@/components/content-shell";
 import ProjectCard from "@/components/project-card";
 import ProjectShowcase from "@/components/project-showcase";
-import EstimateLink from "@/components/estimate-link";
+import QuickRequestBox from "@/components/quick-request-box";
 import { SERVICE_FILTERS, serviceFilters, visibleProjects } from "@/lib/projects";
 import { BRAND_PROMISE } from "@/lib/business";
 import { GOOGLE_BUSINESS_URL, SITE_URL, businessSchema } from "@/lib/site-pages";
@@ -59,7 +59,7 @@ export default async function OurWork() {
       <div className="mt-10 rounded-2xl border border-brand/30 bg-brand-light p-6 text-center">
         <p className="text-xl font-extrabold text-black">Want results like these on your home?</p>
         <p className="mt-1 text-zinc-700">One short form, then a real person gets back to you. <Link href={GOOGLE_BUSINESS_URL} target="_blank" rel="noopener noreferrer" className="underline">See our reviews on Google</Link>.</p>
-        <EstimateLink className="mt-4 inline-block rounded-xl bg-brand px-6 py-3 font-bold text-white">Request a Free Inspection</EstimateLink>
+        <QuickRequestBox framed={false} className="mx-auto mt-6 max-w-md text-left" heading="Request a free inspection" />
       </div>
     </ContentShell>
   );

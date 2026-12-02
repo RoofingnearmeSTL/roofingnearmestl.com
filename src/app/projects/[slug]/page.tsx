@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ContentShell, { crumbSchema } from "@/components/content-shell";
-import EstimateLink from "@/components/estimate-link";
+import QuickRequestBox from "@/components/quick-request-box";
 import { serverSupabase } from "@/lib/data-store/server-client";
 import { loadPublishedProject } from "@/lib/proof-package/public";
 import { BRAND_PROMISE } from "@/lib/business";
@@ -61,7 +61,7 @@ export default async function ProjectPage({ params }: Props) {
       <div className="mt-10 rounded-2xl border border-brand/30 bg-brand-light p-6 text-center">
         <p className="text-xl font-extrabold text-black">Want results like these on your home?</p>
         <p className="mt-1 text-zinc-700">One short form, then a real person gets back to you. <Link href="/our-work" className="underline">See more of our work</Link>.</p>
-        <EstimateLink className="mt-4 inline-block rounded-xl bg-brand px-6 py-3 font-bold text-white">Request a Free Inspection</EstimateLink>
+        <QuickRequestBox framed={false} className="mx-auto mt-6 max-w-md text-left" heading="Request a free inspection" defaultState={p.state === "MO" || p.state === "IL" ? p.state : ""} defaultService={p.service} />
       </div>
     </ContentShell>
   );
