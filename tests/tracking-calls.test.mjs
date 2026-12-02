@@ -13,7 +13,7 @@ function load(env = {}) {
   return { store, call, conv, tracking }
 }
 
-function tap(m, href, { sendTo = SEND, withGtag = true, modified = false, now = 1000, calls = [] } = {}) {
+function tap(m, href, { sendTo = SEND, withGtag = true, modified = false, now = 1000 } = {}) {
   const events = []
   const navs = []
   const timers = []

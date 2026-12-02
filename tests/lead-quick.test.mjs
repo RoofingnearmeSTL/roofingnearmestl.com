@@ -149,3 +149,55 @@ test('CAPI: a failing or throwing Meta call never fails the saved lead', async (
     })
   }
 })
+
+// ── QuickRequest (browser form) logic ──────────────────────────────────────────────────────────
+const quick = loadTs('src/lib/quick-request.ts')
+
+test('quickState: the ZIP decides the state, the page default is the fallback', () => {
+  assert.equal(quick.quickState('62298'), 'IL')
+  assert.equal(quick.quickState('63011'), 'MO')
+  assert.equal(quick.quickState('90210', 'MO'), 'MO')
+  assert.equal(quick.quickState('', ''), '')
+})
+
+test('quickServices: Illinois never lists roofing; Missouri does', () => {
+  const il = quick.quickServices('IL')
+  assert.equal(il.some((s) => /^Roof|Leak|Storm Damage/.test(s)), false)
+  assert.ok(il.includes('Siding'))
+  assert.ok(quick.quickServices('MO').includes('Roof Repair'))
+  assert.ok(quick.quickServices('').includes('Roof Repair'))
+})
+
+test('quickErrors needs exactly name, phone, ZIP and service', () => {
+  assert.deepEqual(Object.keys(quick.quickErrors({ name: '', phone: '', zip: '', service: '' })).sort(), ['name', 'phone', 'service', 'zip'])
+  assert.deepEqual(quick.quickErrors({ name: 'Pat', phone: '314-555-0200', zip: '63011', service: 'Roof Repair' }), {})
+  assert.ok(quick.quickErrors({ name: 'Pat', phone: '314-555-0200', zip: '6301', service: 'Roof Repair' }).zip)
+})
+
+test('quickNotice warns about Illinois roofing and nothing else', () => {
+  assert.match(quick.quickNotice('IL', 'Roof Repair', '62298'), /Illinois/)
+  assert.equal(quick.quickNotice('IL', 'Siding', '62298'), null)
+  assert.equal(quick.quickNotice('MO', 'Roof Repair', '63011'), null)
+})
+
+test('quickPayload carries completion=quick and the four answers (and is accepted by the route)', async () => {
+  const body = quick.quickPayload({ name: ' Pat Example ', phone: '314-555-0199', zip: '63011', service: 'Roof Repair', state: 'MO', formMs: 9000, attribution: { gclid: 'g1', page: 'https://www.roofingnearmestl.com/' } })
+  assert.equal(body.completion, 'quick')
+  assert.equal(body.name, 'Pat Example')
+  assert.equal(body.property_state, 'MO')
+  assert.equal(body.gclid, 'g1')
+  const t = load()
+  const r = await t.post(body)
+  assert.equal(r.status, 200)
+  assert.equal(t.calls.inserts[0][0].completion, 'quick')
+})
+
+test('QuickRequest renders four fields, the spam trap and no hard-coded phone number; step 2 uses the phone link', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('src/components/quick-request.tsx', 'utf8')
+  assert.equal(/tel:|\d{3}-\d{3}-\d{4}/.test(src), false)
+  assert.match(src, /name="company"/)
+  assert.match(src, /<PhoneLink state=\{result\.state\}/)
+  assert.match(src, /reportLeadConversion\(/)
+  assert.equal(/project-request/.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false) // imports nothing from the PR #96 file
+})
