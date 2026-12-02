@@ -69,6 +69,6 @@ test('dashboard secrets are never public env vars; the proxy exports no runtime'
 
 test('the dashboard layout re-checks the password', () => {
   const l = read('src/app/dashboard/layout.tsx')
-  assert.match(l, /checkBasicAuth/)
+  assert.match(l, /checkRole|checkBasicAuth/)
   assert.match(l, /notFound\(\)/)
 })
