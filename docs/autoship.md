@@ -38,7 +38,7 @@ A second variable, `AUTOSHIP_PROMOTE` (`auto` default, or `staged`), is explaine
    -> failure: promote the previous deployment, open a revert PR, record rolled_back
  autoship-undo.yml      the cockpit's Undo button (or you): opens a revert PR for a shipped change
  autoship-facts.yml     every 30 min: site_facts -> src/lib/facts.ts through a one-file PR (facts gate profile)
- autoship-report.yml    Mondays 11:00 UTC: calls /api/report/weekly (section 6)
+ autoship-report.yml    Mondays 11:45 UTC: backup call of /api/report/weekly (Vercel Cron calls it at 11:00; section 6)
 ```
 
 ### Limits (all in `scripts/autoship/config.mjs`, all tested)
@@ -107,8 +107,8 @@ skipped required check counts as passing.
 
 ## 6. The Monday report
 
-`GET /api/report/weekly` (Bearer `CRON_SECRET`, 503 when unset, 401 otherwise), triggered Mondays 11:00 UTC by
-`autoship-report.yml` (a Vercel cron entry works too; the route skips a week that was already emailed).
+`GET /api/report/weekly` (Bearer `CRON_SECRET`, 503 when unset, 401 otherwise), triggered Mondays 11:00 UTC by Vercel Cron
+(`vercel.json`) and again at 11:45 UTC by `autoship-report.yml` as a backup (the route skips a week that was already emailed).
 
 1. `src/lib/reports/compile.ts`: numbers for the 7 days before Monday against the 7 before that. Metrics from
    `metrics_daily` (totals only; sums for counts, averages for rates and positions), queue state (questions, decisions,
@@ -126,6 +126,8 @@ Query options: `?week=YYYY-MM-DD`, `?send=0`, `?analyze=0`, `?force=1`. Tests: `
 
 ## 7. Setup checklist (what Mike or the integrator must do once)
 
+The full list for every service (not only autoship) is `docs/automation-setup.md`.
+
 1. Run `supabase/migrations/20261201120000_automation_system.sql` (WP-A) in the Supabase SQL editor.
 2. Create a GitHub App (name it autoship) with repository permissions Contents: write, Pull requests: write, Metadata: read.
    Install it on the website repo. Save its id and private key as Actions secrets `AUTOSHIP_APP_ID` and `AUTOSHIP_APP_PRIVATE_KEY`.
@@ -139,7 +141,7 @@ Query options: `?week=YYYY-MM-DD`, `?send=0`, `?analyze=0`, `?force=1`. Tests: `
    Use a dedicated Anthropic key with a spend limit for autoship.
 5. Vercel environment variables for the site: `CRON_SECRET`, `OWNER_EMAIL`, `ANTHROPIC_API_KEY` (or `VERCEL_ANTHROPIC_API_KEY`),
    `RESEND_API_KEY`, `GITHUB_DISPATCH_TOKEN` (cockpit Undo / Run now; a fine-grained token with Actions: write on this repo).
-6. Add the package `@anthropic-ai/sdk` to the website's dependencies (the weekly report imports it; `package.json` is not owned by this work package).
+6. ~~Add the package `@anthropic-ai/sdk` to the website's dependencies~~ (done at integration, Dec 1 2026).
 7. Start in `shadow`. Look at the build artifacts for a week (`autoship-result-<ID>`: the diff, `autoship-verify.json`,
    `autoship-critic.json`). When the diffs look right, set `AUTOSHIP=on`.
 8. Optional: pin `anthropics/claude-code-action` and the other actions to commit SHAs.

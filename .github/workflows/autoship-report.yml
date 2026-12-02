@@ -1,12 +1,13 @@
-# Monday report trigger. Calls the site's /api/report/weekly (Bearer CRON_SECRET), which compiles the numbers, has the analyzer and
-# critic discuss them, saves the dashboard copy and emails the owner. The route skips a week that was already emailed, so a
-# second trigger (Vercel Cron, if you add one in vercel.json) is harmless. Needs Actions secret CRON_SECRET (same value as
+# Monday report backup trigger. Vercel Cron calls /api/report/weekly first (Mondays 11:00 UTC, vercel.json); this job calls it
+# again at 11:45 UTC in case that run failed. The route (Bearer CRON_SECRET) compiles the numbers, has the analyzer and critic
+# discuss them, saves the dashboard copy and emails the owner. It skips a week that was already emailed, so the second call is
+# harmless; 45 minutes apart so the two never run at the same time. Needs Actions secret CRON_SECRET (same value as
 # the Vercel env var) and, optionally, repository variable SITE_URL (default https://www.roofingnearmestl.com).
 name: Monday report
 
 on:
   schedule:
-    - cron: "0 11 * * 1"
+    - cron: "45 11 * * 1"
   workflow_dispatch:
     inputs:
       week:

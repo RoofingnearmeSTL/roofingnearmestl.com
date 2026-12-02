@@ -292,9 +292,9 @@ test('config: limits match the plan', () => {
   assert.equal(MODELS.implement, 'claude-sonnet-5-5')
 })
 
-test('monday report workflow: Monday 11:00 UTC, Bearer CRON_SECRET, week validated', () => {
+test('monday report workflow: backup run Monday 11:45 UTC (Vercel Cron runs 11:00), Bearer CRON_SECRET, week validated', () => {
   const w = wf('autoship-report.yml')
-  assert.equal(w.on.schedule[0].cron, '0 11 * * 1')
+  assert.equal(w.on.schedule[0].cron, '45 11 * * 1')
   const t = wfText('autoship-report.yml')
   assert.match(t, /Authorization: Bearer \$\{CRON_SECRET\}/)
   assert.match(t, /\^\[0-9\]\{4\}/)
