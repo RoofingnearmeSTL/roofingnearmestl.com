@@ -7,6 +7,9 @@ import { MIGRATION_HINT, TOOLS, toolList } from './tools'
 // easy to vet in a public repo. The route handler (src/app/api/mcp/route.ts) owns HTTP concerns; this module is the
 // pure logic: a constant-time bearer check and a single-message dispatcher. Everything is read-only.
 
+// The cockpit chat panel and tests call these directly (same dispatcher the HTTP route uses).
+export { toolList }
+
 export const PROTOCOL_VERSION = '2024-11-05'
 export const SERVER_INFO = { name: 'roofingnearmestl-brain', version: '1.0.0' } as const
 
@@ -40,7 +43,7 @@ function error(id: JsonRpcId, code: number, message: string, data?: unknown): Rp
   return { jsonrpc: '2.0', id, error: data === undefined ? { code, message } : { code, message, data } }
 }
 
-type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean }
+export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean }
 
 function textResult(value: unknown, isError = false): ToolResult {
   const out: ToolResult = { content: [{ type: 'text' as const, text: JSON.stringify(value) }] }
@@ -49,7 +52,7 @@ function textResult(value: unknown, isError = false): ToolResult {
 
 // Run one tool and shape it as an MCP tool result. A missing data store (null client / MissingTableError) and query
 // failures become clear tool results, never thrown — the client sees the problem instead of a dropped connection.
-async function callTool(name: unknown, args: unknown, ctx: Ctx): Promise<ToolResult | { __unknownTool: true }> {
+export async function callTool(name: unknown, args: unknown, ctx: Ctx): Promise<ToolResult | { __unknownTool: true }> {
   const tool = typeof name === 'string' ? TOOLS.get(name) : undefined
   if (!tool) return { __unknownTool: true }
   const client = ctx.getClient()

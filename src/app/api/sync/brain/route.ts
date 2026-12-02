@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { serverSupabase } from '@/lib/data-store/server-client'
 import { createSupabaseBrainStore } from '@/lib/data-store/brain-store'
 import { runBrainSync } from '@/lib/brain/sync'
+import { upsertQueueFromBrain } from '@/lib/data-store/queue-store'
 
 // Daily copy of the Brain-Data notes into Supabase (DATA-04). Vercel Cron calls this once a day (vercel.json) with
 // "Authorization: Bearer <CRON_SECRET>"; it can also be called by hand with the same header. GitHub stays the source of
@@ -26,6 +27,7 @@ export async function GET(req: Request) {
       env: process.env,
       fetch: globalThis.fetch,
       store: createSupabaseBrainStore(client),
+      queue: { upsertQueueFromBrain: (items) => upsertQueueFromBrain(client, items) },
       trigger,
       full: url.searchParams.get('full') === '1',
       allowLargeDelete: url.searchParams.get('allow_large_delete') === '1',
