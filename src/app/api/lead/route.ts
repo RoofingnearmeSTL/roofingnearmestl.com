@@ -59,7 +59,7 @@ async function looksAutomated(formMs: unknown): Promise<{ suspected: boolean; re
 const MAX_BODY_BYTES = 20_000
 // Columns added by README migrations (lead source + ZIP). Until they exist, an insert that carries them fails with
 // PGRST204 and is retried once without them, so a lead is never lost whichever happens first (migration or deploy).
-const OPTIONAL_COLUMNS = new Set(['gbraid', 'wbraid', 'referrer', 'zip'])
+const OPTIONAL_COLUMNS = new Set(['gbraid', 'wbraid', 'referrer', 'zip', 'completion'])
 
 export async function POST(req: Request) {
   try {
@@ -91,6 +91,12 @@ export async function POST(req: Request) {
     const zipGiven = String(body.zip ?? '').trim() !== ''
     const zipResult = zipCheck.ok ? 'ok' : zipGiven ? 'invalid' : 'missing'
     console.log('LEAD ZIP CHECK', { result: zipResult })
+    // Quick request (the short first step of the two-step form): name, phone, ZIP and service are all it needs. Unlike the
+    // full form, a missing ZIP or service is refused here, because nothing else on the lead says where or what it is.
+    const quick = body.completion === 'quick'
+    if (quick && (!zipCheck.ok || !field(body.service_type ?? body.service, 80))) {
+      return NextResponse.json({ error: 'quick request needs name, phone, ZIP and service' }, { status: 400 })
+    }
     // Illinois rule: no roof work on Illinois homes until the IL roofing license (225 ILCS 335/9). The request is
     // still saved, tagged il_license_pending, and the team email says not to quote or schedule roofing.
     // The /free-inspection form asks for the property state first; Illinois always counts as Illinois.
@@ -137,6 +143,8 @@ export async function POST(req: Request) {
       roof_material: field(body.roof_material ?? body.est_material, 40),
       ...(estimateInputs ? estimateLeadFields(estimateInputs) : {}),
       emergency: body.emergency === true || urgentExterior,
+      // Only a quick request names itself; every full lead keeps the table default ('full').
+      ...(quick ? { completion: 'quick' } : {}),
       // Every other lead keeps the table default ("new").
       ...(bot.suspected ? { status: SUSPECTED_BOT } : ilLicensePending ? { status: IL_LICENSE_PENDING } : {}),
       message: field(body.message ?? body.details, 2000),
@@ -162,7 +170,7 @@ export async function POST(req: Request) {
     const firstTry = await supabase.from('leads').insert([lead])
     let error = firstTry.error
     if (error?.code === 'PGRST204' && Object.keys(lead).some((key) => OPTIONAL_COLUMNS.has(key))) {
-      console.error('SUPABASE INSERT RETRY WITHOUT gbraid/wbraid/referrer/zip (run the README lead-source and ZIP migrations)', { code: error.code })
+      console.error('SUPABASE INSERT RETRY WITHOUT gbraid/wbraid/referrer/zip/completion (run the README lead-source, ZIP and automation migrations)', { code: error.code })
       const retry = await supabase.from('leads').insert([Object.fromEntries(Object.entries(lead).filter(([key]) => !OPTIONAL_COLUMNS.has(key)))])
       error = retry.error
     }
@@ -170,6 +178,27 @@ export async function POST(req: Request) {
       console.error('SUPABASE INSERT FAILED', { code: error.code })
       return NextResponse.json({ error: 'Unable to save lead' }, { status: 500 })
     }
+    // One id for this saved request: the browser reports its ad conversion with it (dedupe) and the Meta server event
+    // uses the same id as event_id. It carries no customer data.
+    const ref = randomUUID()
+    // Meta Conversions API: best-effort and in parallel with the emails below; awaited before answering so the
+    // serverless function is not frozen mid-request. Never for a suspected bot or an Illinois license-pending roofing
+    // request (the same people the browser does not report), and loaded only when META_CAPI_TOKEN is set.
+    const capi: Promise<unknown> = !process.env.META_CAPI_TOKEN || bot.suspected || ilLicensePending
+      ? Promise.resolve()
+      : (async () => {
+          const { sendLeadToMeta } = await import('../../../lib/meta-capi')
+          await sendLeadToMeta({
+            eventId: ref,
+            contact: { email: lead.email, phone: leadValue(lead.phone), name: leadValue(lead.name), zip: zip5 },
+            sourceUrl: leadValue(lead.page_url) || leadValue(lead.landing_page) || null,
+            contentName: quick ? 'Quick request' : 'Project request',
+            fbclid: leadValue(lead.fbclid) || null,
+            cookieHeader: req.headers?.get('cookie'),
+            clientIp: req.headers?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+            userAgent: req.headers?.get('user-agent'),
+          })
+        })().catch(() => console.error('META CAPI CRASH'))
     const emailCheck = await emailCheckPending.catch(() => 'unknown' as const)
     const mailDomain = lead.email ? emailDomain(lead.email) : ''
     if (emailCheck === 'no_mail_server') console.log('LEAD EMAIL CHECK', { result: emailCheck })
@@ -179,6 +208,7 @@ export async function POST(req: Request) {
         console.error('RESEND CONFIGURATION MISSING: RESEND_API_KEY or LEAD_TO_EMAIL')
       } else {
         const fields = [
+          ...(quick ? [['Request type', 'QUICK request: name, phone, ZIP and service only. Call to get the rest (address, roof details).']] : []),
           ...(bot.suspected ? [['Possible spam', `YES - ${bot.reason === TEST_ENTRY ? 'looks like a test entry' : `looks automated (${bot.reason})`}. Saved anyway; no confirmation email was sent to the address given. Check before calling.`]] : []),
           ...(ilLicensePending ? [['Illinois License Pending', 'YES - roofing request for an Illinois home. Do NOT quote, schedule or do any roof work. Call back fast, help with exterior work, and point roof needs to a licensed Illinois roofer.']] : []),
           ['Name', leadValue(lead.name)],
@@ -358,6 +388,7 @@ export async function POST(req: Request) {
                 : urgentExterior ? 'URGENT - storm damage to siding, gutters or trim (call back fast)' : '',
               service && `Service: ${service}`,
               leadValue(lead.issue_type) && `Issue: ${leadValue(lead.issue_type)}`,
+              quick && 'Quick request: only name, phone, ZIP and service so far - call for the rest',
               !leadValue(lead.address) && 'No street address given - call to confirm',
               !zip5 && 'No ZIP code given - ask for it',
               phoneProblem ? `Phone check: looks invalid (${PHONE_REASON[phoneProblem]}) - double-check before calling` : '',
@@ -404,12 +435,12 @@ export async function POST(req: Request) {
     // Tells the form which thank-you page to show (a license-pending lead is not reported as an ad conversion).
     const area = ilLicensePending ? { area: 'il-pending' } : illinois ? { area: 'il' } : {}
     if (projectRequest) {
-      // ref: a random id for this saved request (ad conversion dedupe and the update token); no customer data.
-      const ref = randomUUID()
+      // ref (above) is also the update token's id.
       const firstName = leadValue(lead.name).split(/\s+/)[0] || ''
       // Updated-estimate emails only for a real (not flagged) request with a number and a deliverable address.
       const estimateToken = serverEstimate && lead.email && !bot.suspected && emailCheck !== 'no_mail_server'
         ? sealEstimateToken({ ref, email: lead.email, firstName, exp: Date.now() + TOKEN_TTL_MS }, process.env) : null
+      await capi
       return NextResponse.json({
         ok: true, ref, ...(bot.suspected ? { suspected: true } : {}), ...area,
         email: customerEmailStatus,
@@ -417,7 +448,8 @@ export async function POST(req: Request) {
         ...(estimateToken ? { estimate_token: estimateToken } : {}),
       })
     }
-    return NextResponse.json({ ok: true, ...(bot.suspected ? { suspected: true } : {}), ...area })
+    await capi
+    return NextResponse.json({ ok: true, ...(quick ? { ref, completion: 'quick' } : {}), ...(bot.suspected ? { suspected: true } : {}), ...area })
   } catch (error) {
     console.error('LEAD API FAILED', { name: error instanceof Error ? error.name : 'UnknownError' })
     return NextResponse.json({ error: 'Unable to submit lead' }, { status: 500 })

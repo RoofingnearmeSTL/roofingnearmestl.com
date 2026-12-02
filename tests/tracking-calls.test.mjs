@@ -18,7 +18,7 @@ function tap(m, href, { sendTo = SEND, withGtag = true, modified = false, now = 
   const navs = []
   const timers = []
   const w = withGtag ? { gtag: (...a) => events.push(a) } : {}
-  const res = m.call.reportPhoneTap({ href, pagePath: '/x', w, modified, navigate: (h) => navs.push(h), sendTo, now, setTimer: (fn, ms) => timers.push({ fn, ms }) })
+  const res = m.call.reportPhoneTap({ href, w, modified, navigate: (h) => navs.push(h), sendTo, now, setTimer: (fn, ms) => timers.push({ fn, ms }) })
   return { res, events, navs, timers }
 }
 
@@ -36,7 +36,6 @@ test('callback mode: Missouri tap holds the tap, sends the MO conversion, starts
   const { res, events, navs, timers } = tap(m, 'tel:+13142027663')
   assert.equal(res.prevented, true)
   assert.equal(res.state, 'MO')
-  assert.equal(events[0][1], 'click_to_call')
   const conversion = events.find((e) => e[1] === 'conversion')
   assert.equal(conversion[2].send_to, SEND.MO)
   assert.equal(navs.length, 0)
@@ -74,7 +73,7 @@ test('no destination set: only click_to_call, the browser follows the link itsel
   const m = load()
   const { res, events } = tap(m, 'tel:+13142027663', { sendTo: { MO: '', IL: '' } })
   assert.equal(res.prevented, false)
-  assert.deepEqual(events.map((e) => e[1]), ['click_to_call'])
+  assert.deepEqual(events, [])
 })
 
 test('tag blocked (no gtag) or modified click: never prevents the dialer', () => {
@@ -92,7 +91,7 @@ test('a number that is not ours is never reported as a call conversion', () => {
 
 test('a throwing gtag never breaks the link', () => {
   const m = load()
-  const res = m.call.reportPhoneTap({ href: 'tel:+13142027663', pagePath: '/', w: { gtag: () => { throw new Error('boom') } }, navigate: () => {}, sendTo: SEND })
+  const res = m.call.reportPhoneTap({ href: 'tel:+13142027663', w: { gtag: () => { throw new Error('boom') } }, navigate: () => {}, sendTo: SEND })
   assert.equal(res.prevented, false)
 })
 
@@ -131,4 +130,12 @@ test('reportLeadConversion sends user_data first for a real lead and nothing for
     conv.reportLeadConversion('lead-2', true, 'Quick request', { email: 'a@example.com' })
     assert.equal(events.some((e) => e[1] === 'user_data' || e[1] === 'conversion'), false)
   } finally { Object.assign(g, saved) }
+})
+
+test('google-ads.tsx keeps the plain click_to_call event and holds no conversion destination itself', async () => {
+  const fs = await import('node:fs')
+  const tags = fs.readFileSync('src/components/google-ads.tsx', 'utf8')
+  assert.match(tags, /w\.gtag\?\.\("event", "click_to_call"/)
+  assert.doesNotMatch(tags, /"conversion"|send_to/)
+  assert.match(tags, /allow_enhanced_conversions: true/)
 })

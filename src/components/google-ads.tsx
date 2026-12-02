@@ -23,19 +23,20 @@ type TrackingWindow = Window & {
   fbq?: (command: "track", name: string, parameters?: Record<string, string>) => void;
 };
 
-// Reports taps on phone links: a plain "click_to_call" analytics event (read in GA4 once it is on) and, when a Google
-// Ads "Calls from your website" destination is set for that line (NEXT_PUBLIC_GOOGLE_ADS_CALL_SEND_TO_MO / _IL), one call
-// conversion in callback mode (src/lib/call-conversion.ts). One listener covers every tel: link on the site.
+// Reports taps on phone links: a plain click_to_call analytics event (read in GA4 once it is on) and, when a Google
+// Ads call destination is set for that line (NEXT_PUBLIC_GOOGLE_ADS_CALL_SEND_TO_MO / _IL), one call report in
+// callback mode (src/lib/call-conversion.ts). One listener covers every tel: link on the site.
 function useCallTracking() {
   useEffect(() => {
     function onClick(event: MouseEvent) {
       const link = (event.target as Element | null)?.closest?.('a[href^="tel:"]');
       if (!link) return;
+      const w = window as TrackingWindow;
+      w.gtag?.("event", "click_to_call", { phone_number: link.getAttribute("href")!.slice(4), page_path: location.pathname });
       const modified = event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented;
       const { prevented } = reportPhoneTap({
         href: link.getAttribute("href")!,
-        pagePath: location.pathname,
-        w: window as TrackingWindow,
+        w,
         modified,
         navigate: (href) => { window.location.href = href; },
       });
