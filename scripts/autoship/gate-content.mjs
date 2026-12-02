@@ -49,6 +49,7 @@ export function checkContent(files, { lintContent, allowedHosts, allow = [] } = 
       for (const m of line.matchAll(EMAIL_RE)) {
         if (!OK_EMAIL_DOMAINS.includes(m[1].toLowerCase())) errors.push(`${where}: email_address (no real contact data in the repo): ${m[1]}`)
       }
+      if (/\bprocess\.env\b(?!\.NEXT_PUBLIC_)|child_process|\bspawn(?:Sync)?\s*\(|\bexec(?:Sync|File)\s*\(/.test(line) && !f.path.startsWith('docs/')) errors.push(`${where}: env_or_process_access: "${line.trim().slice(0, 60)}"`)
       if (/(?:sk-ant|ghp_|github_pat_|AKIA|xox[bp]-|eyJ[A-Za-z0-9_-]{20,}\.)/.test(line) || /(?:api[_-]?key|secret|token|password)\s*[:=]\s*['"][^'"]{12,}['"]/i.test(line)) errors.push(`${where}: secret_like_text`)
     })
     // removing guard wording

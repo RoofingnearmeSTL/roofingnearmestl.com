@@ -29,8 +29,7 @@ Hard rules (a check blocks the change if you break any of them):
 - No invented facts, prices, discounts, coupons, review counts, ratings, guarantees or certifications. No written roof prices. Content that needs a fact not listed above must render nothing until \`hasFact(key)\` from src/lib/facts.ts is true.
 - Use only the two business phone numbers from src/lib/business.ts. No competitor names. No new scripts, iframes, trackers, outside links or forms. No personal data, secrets or real customer names.
 - Do not remove or noindex any page. Do not delete tests; add or update a test for what you change (node:test files in tests/, never network).
-- Do not run git commands, install packages, or use the network.
-Before finishing run: npx eslint on the files you changed, npx tsc --noEmit, and node --test tests/*.mjs. Fix what fails.
+- You cannot run commands. Lint, type check and the tests run automatically after you finish; write code that will pass them (check imports, types and existing test patterns by reading the code).
 When done, reply with two sentences: what you changed and why it satisfies the item. If the item cannot be done within these rules, change nothing and say why.
 `
 }

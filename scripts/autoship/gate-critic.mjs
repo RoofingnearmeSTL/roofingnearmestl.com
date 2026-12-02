@@ -131,6 +131,7 @@ export async function makeClient(env = process.env) {
 }
 
 export async function run(ctx) {
+  if (ctx.profile === 'facts' || ctx.profile === 'revert') return { gate: 'autoship/critic', ok: true, skipped: true, errors: [], warnings: [`not applicable to a ${ctx.profile} change`] }
   const rulesPath = String(ctx.args.rules ?? path.join(ctx.repo, 'AGENTS.md'))
   const rules = fs.existsSync(rulesPath) ? fs.readFileSync(rulesPath, 'utf8') : ''
   const item = ctx.args.item ? JSON.parse(fs.readFileSync(String(ctx.args.item), 'utf8')) : null

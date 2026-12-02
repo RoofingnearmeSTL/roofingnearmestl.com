@@ -1,0 +1,276 @@
+# Autoship: pick the next ready item from the single queue, let a model implement it, run the gates, and (only when the
+# repository variable AUTOSHIP is "on") open a pull request that auto-merges once every required check is green.
+#   AUTOSHIP = off     nothing runs.
+#   AUTOSHIP = shadow  (default) everything runs except the push, the PR and the merge; the diff and gate results are kept
+#                      as a build artifact so you can see what autoship WOULD have done.
+#   AUTOSHIP = on      full pipeline.
+# Weekdays 9:00-15:00 Central, one bot PR at a time, at most one change per day (scripts/autoship/config.mjs).
+# Full explanation: docs/autoship.md.
+name: Autoship
+
+on:
+  schedule:
+    - cron: "17 14-20 * * 1-5" # hourly in UTC; scripts/autoship/pick.mjs enforces the Central-time window
+  workflow_dispatch:
+    inputs:
+      item_id:
+        description: "Run now: build this queue item (for example WW-001) even outside the window"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autoship-build
+  cancel-in-progress: false
+
+env:
+  AUTOSHIP: ${{ vars.AUTOSHIP || 'shadow' }}
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  pick:
+    name: Pick the next item
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ (vars.AUTOSHIP || 'shadow') != 'off' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.pick.outputs.go }}
+      reason: ${{ steps.pick.outputs.reason }}
+      item_id: ${{ steps.pick.outputs.item_id }}
+      run_id: ${{ steps.pick.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Decide and pick
+        id: pick
+        env:
+          AUTOSHIP_SUPABASE_URL: ${{ secrets.AUTOSHIP_SUPABASE_URL }}
+          AUTOSHIP_SUPABASE_SERVICE_KEY: ${{ secrets.AUTOSHIP_SUPABASE_SERVICE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE_ITEM: ${{ inputs.item_id }}
+        run: node scripts/autoship/pick.mjs
+      - name: Keep the item for the build job
+        if: steps.pick.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoship-item
+          path: autoship-item.json
+          retention-days: 3
+
+  build:
+    name: Build, gate and open the PR
+    needs: pick
+    if: needs.pick.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      outcome: ${{ steps.final.outputs.outcome }}
+      detail: ${{ steps.final.outputs.detail }}
+      pr_url: ${{ steps.pr.outputs.pr_url }}
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+    env:
+      ITEM_ID: ${{ needs.pick.outputs.item_id }}
+    # No Supabase, Vercel or deploy secret exists in this job. The model gets only the Anthropic key and read/edit tools
+    # (no shell); lint, types and tests run afterwards with a stripped environment (scripts/autoship/verify.mjs).
+    steps:
+      - name: Check the item id
+        run: |
+          [[ "$ITEM_ID" =~ ^([A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})$ ]] || { echo "bad item id"; exit 1; }
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: autoship-item
+      - name: Keep helper files out of the change
+        run: |
+          printf '.claude/\nautoship-item.json\nautoship-prompt.md\nautoship-errors.txt\nautoship-verify.json\nautoship-change.diff\ntrusted/\n' >> .git/info/exclude
+          node scripts/autoship/prompt.mjs --item autoship-item.json --out autoship-prompt.md
+      - name: Implement (model edits files; no shell)
+        id: implement
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: "Read autoship-prompt.md and do exactly what it says. Edit files only; you cannot run commands."
+          claude_args: --model claude-sonnet-5-5 --max-turns 40 --allowedTools "Read,Edit,Write,Glob,Grep"
+
+      # Verification always runs from a fresh checkout of main, never from files the model could have touched.
+      - name: Fresh trusted checkout (1)
+        run: rm -rf trusted
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - name: Install trusted tools (1)
+        run: npm ci --prefix trusted --no-audit --no-fund
+      - name: Verify (gates first, then lint/types/tests)
+        id: verify1
+        run: node trusted/scripts/autoship/verify.mjs --work . --repo trusted --base origin/main --diff autoship-change.diff --out autoship-verify.json
+
+      - name: Read verify result (1)
+        id: v1
+        run: |
+          echo "ok=$(node -p "require('./autoship-verify.json').ok")" >> "$GITHUB_OUTPUT"
+          echo "stage=$(node -p "require('./autoship-verify.json').stage")" >> "$GITHUB_OUTPUT"
+          node -e "const v=require('./autoship-verify.json');require('fs').writeFileSync('autoship-errors.txt', v.errors.join('\n\n').slice(0,6000))"
+
+      # One repair round, only for lint/type/test failures. A gate failure (scope, content, seo) is final.
+      - name: Repair once (lint, types or tests failed)
+        id: repair
+        if: steps.v1.outputs.ok != 'true' && steps.v1.outputs.stage == 'checks'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: "Your change failed the automatic checks. Read autoship-prompt.md for the rules and autoship-errors.txt for the failures, fix them with the smallest edit, and keep every rule. Edit files only; you cannot run commands."
+          claude_args: --model claude-sonnet-5-5 --max-turns 30 --allowedTools "Read,Edit,Write,Glob,Grep"
+      - name: Fresh trusted checkout (2)
+        if: steps.repair.outcome != 'skipped'
+        run: rm -rf trusted
+      - uses: actions/checkout@v5
+        if: steps.repair.outcome != 'skipped'
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - name: Install trusted tools (2)
+        if: steps.repair.outcome != 'skipped'
+        run: npm ci --prefix trusted --no-audit --no-fund
+      - name: Verify again
+        id: verify2
+        if: steps.repair.outcome != 'skipped'
+        run: node trusted/scripts/autoship/verify.mjs --work . --repo trusted --base origin/main --diff autoship-change.diff --out autoship-verify.json
+
+      - name: Critic (second model reviews the diff against AGENTS.md)
+        id: critic
+        run: |
+          if [ "$(node -p "require('./autoship-verify.json').ok")" != "true" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; echo "skipped: verification failed"; exit 0; fi
+          node trusted/scripts/autoship/gate-critic.mjs --repo trusted --diff autoship-change.diff --item autoship-item.json --mode "$AUTOSHIP" --out autoship-critic.json && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Outcome
+        id: final
+        run: |
+          VERIFY_OK=$(node -p "require('./autoship-verify.json').ok")
+          VERIFY_STAGE=$(node -p "require('./autoship-verify.json').stage")
+          CHANGED=$(node -p "require('./autoship-verify.json').files.length")
+          if [ "$CHANGED" = "0" ]; then OUT=no_change; DETAIL="the model made no change"
+          elif [ "$VERIFY_OK" != "true" ]; then OUT=failed; DETAIL="verification failed at $VERIFY_STAGE"
+          elif [ "${{ steps.critic.outputs.ok }}" != "true" ]; then OUT=failed; DETAIL="critic did not pass"
+          elif [ "$AUTOSHIP" = "on" ]; then OUT=ready_for_pr; DETAIL="gates passed"
+          else OUT=shadow; DETAIL="gates passed (shadow mode: no PR)"; fi
+          echo "outcome=$OUT" >> "$GITHUB_OUTPUT"
+          echo "detail=$DETAIL" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Autoship $ITEM_ID: $OUT"
+            echo "$DETAIL"
+            echo '```'; node -e "const v=require('./autoship-verify.json');console.log(v.files.join('\n')); if(v.errors.length)console.log('\n'+v.errors.map(e=>e.slice(0,300)).join('\n'))"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the diff and results (in shadow mode this is the output)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoship-result-${{ needs.pick.outputs.item_id }}
+          path: |
+            autoship-change.diff
+            autoship-verify.json
+            autoship-critic.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Only now (and only in "on" mode) does the App key exist in this job.
+      - name: App token
+        id: app
+        if: steps.final.outputs.outcome == 'ready_for_pr'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.AUTOSHIP_APP_ID }}
+          private-key: ${{ secrets.AUTOSHIP_APP_PRIVATE_KEY }}
+      - name: Open the pull request and turn on auto-merge
+        id: pr
+        if: steps.final.outputs.outcome == 'ready_for_pr'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          TITLE=$(node -p "JSON.parse(require('fs').readFileSync('autoship-item.json','utf8')).title.replace(/[^\w .,:()&'/-]/g,'').slice(0,80)")
+          BRANCH="autoship/$(echo "$ITEM_ID" | tr 'A-Z' 'a-z')"
+          git config user.name "autoship[bot]"
+          git config user.email "autoship@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add -A
+          git commit -m "autoship($ITEM_ID): $TITLE" -m "Automatic change for queue item $ITEM_ID. Gates: scope, content, seo, critic (see the PR checks)." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH" --force
+          URL=$(gh pr create --base main --head "$BRANCH" --title "autoship($ITEM_ID): $TITLE" --label autoship \
+            --body "Automatic change for queue item $ITEM_ID. It merges by itself once autoship/scope, autoship/content, autoship/seo, autoship/critic and autoship/preview and the normal PR checks are green. Undo: Autoship undo workflow.")
+          gh pr merge "$URL" --auto --squash
+          echo "pr_url=$URL" >> "$GITHUB_OUTPUT"
+          echo "pr_number=${URL##*/}" >> "$GITHUB_OUTPUT"
+
+  record:
+    name: Record the outcome
+    needs: [pick, build]
+    if: always() && needs.pick.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write to autoship_runs and the queue
+        env:
+          AUTOSHIP_SUPABASE_URL: ${{ secrets.AUTOSHIP_SUPABASE_URL }}
+          AUTOSHIP_SUPABASE_SERVICE_KEY: ${{ secrets.AUTOSHIP_SUPABASE_SERVICE_KEY }}
+          ITEM_ID: ${{ needs.pick.outputs.item_id }}
+          RUN_ID: ${{ needs.pick.outputs.run_id }}
+          OUTCOME: ${{ needs.build.outputs.outcome }}
+          DETAIL: ${{ needs.build.outputs.detail }}
+          PR_NUMBER: ${{ needs.build.outputs.pr_number }}
+          PR_URL: ${{ needs.build.outputs.pr_url }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          case "$OUTCOME" in
+            ready_for_pr) STATE=gates; RUNTIME="" ;;
+            shadow)       STATE=shadow; RUNTIME="" ;;
+            no_change)    STATE=failed; RUNTIME=failed ;;
+            failed)       STATE=failed; RUNTIME=failed ;;
+            *)            STATE=failed; RUNTIME=failed; DETAIL="build job $BUILD_RESULT" ;;
+          esac
+          if [ "$AUTOSHIP" != "on" ]; then RUNTIME=""; fi
+          ARGS=(--run-id "$RUN_ID" --queue-id "$ITEM_ID" --state "$STATE" --detail "$DETAIL")
+          [ -n "$PR_NUMBER" ] && ARGS+=(--pr "$PR_NUMBER" --pr-url "$PR_URL")
+          [ -n "$RUNTIME" ] && ARGS+=(--runtime "$RUNTIME")
+          node scripts/autoship/record.mjs "${ARGS[@]}"

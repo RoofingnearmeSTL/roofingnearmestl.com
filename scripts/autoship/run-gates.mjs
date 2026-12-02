@@ -15,10 +15,10 @@ export async function runAllGates(ctx, { critic = true, client, item = null, rul
   const set = factsSet(ctx.repo)
   const allow = [...(set.discount ? ['discount'] : []), ...(set.coupon ? ['coupon'] : [])]
   const results = [
-    checkScope(ctx.files, { profile: ctx.profile, repo: ctx.repo }),
+    checkScope(ctx.files, { profile: ctx.profile, repo: ctx.work ?? ctx.repo }),
     checkContent(ctx.files, { lintContent: lint.lintContent, allowedHosts: lint.ALLOWED_HOSTS, allow }),
   ]
-  if (ctx.profile !== 'facts') {
+  if (ctx.profile === 'content') {
     results.push(checkSeo(ctx.files, { repo: ctx.repo, recentNewPages: ctx.args?.['recent-new-pages'] !== undefined ? Number(ctx.args['recent-new-pages']) : countRecentNewPages(ctx.repo) }))
     if (critic) results.push(await checkCritic({ client, diffText: ctx.diffText, item, rules, mode }))
   }

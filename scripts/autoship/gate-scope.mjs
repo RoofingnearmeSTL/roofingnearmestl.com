@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// autoship/scope: which files may change, and how much. Profiles: "content" (default) and "facts" (facts-sync PR).
+// autoship/scope: which files may change, and how much. Profiles: "content" (default), "facts" (facts-sync PR) and
+// "revert" (a revert of an autoship change: same paths, tests may be removed again).
 // Usage: node gate-scope.mjs --repo <dir> --base <ref> [--profile content|facts]   |   --diff <file>
 import fs from 'node:fs'
 import path from 'node:path'
@@ -30,7 +31,7 @@ export function checkScope(files, { profile = 'content', repo = null, allow, den
     }
     if (f.mode && /^1007(?:55|75)$/.test(f.mode)) errors.push(`executable_file: ${f.path}`)
     if (f.mode && f.mode === '120000') errors.push(`symlink: ${f.path}`)
-    if (f.status === 'deleted' && /^(?:tests|e2e)\//.test(f.path)) errors.push(`test_deleted: ${f.path} (tests may be added or changed, never removed)`)
+    if (f.status === 'deleted' && profile !== 'revert' && /^(?:tests|e2e)\//.test(f.path)) errors.push(`test_deleted: ${f.path} (tests may be added or changed, never removed)`)
     if (f.status === 'deleted' && /^src\/app\/(?:.*\/)?(?:page|route)\.tsx?$/.test(f.path)) warnings.push(`page_deleted: ${f.path} (autoship/seo requires a redirect)`)
     if (f.binary && repo) {
       try {
@@ -43,6 +44,6 @@ export function checkScope(files, { profile = 'content', repo = null, allow, den
 }
 
 export async function run(ctx) {
-  return checkScope(ctx.files, { profile: ctx.profile, repo: ctx.repo })
+  return checkScope(ctx.files, { profile: ctx.profile, repo: ctx.work ?? ctx.repo })
 }
 runCli(import.meta.url, run)

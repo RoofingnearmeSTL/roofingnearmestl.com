@@ -1,0 +1,78 @@
+# Facts sync: Mike's answers live in the site_facts table (cockpit). This job writes them into src/lib/facts.ts (the block
+# between BEGIN:SITE_FACTS and END:SITE_FACTS) through a PR that only the "facts" gate profile checks (one file, wording
+# linted). Merged facts switch on the pages and blocks that were waiting for them (hasFact in src/lib/facts.ts).
+#   AUTOSHIP = off  nothing; shadow: shows the change in the run summary only; on: opens the PR and auto-merges it.
+name: Autoship facts
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autoship-facts
+  cancel-in-progress: false
+
+env:
+  AUTOSHIP: ${{ vars.AUTOSHIP || 'shadow' }}
+
+jobs:
+  sync:
+    name: Sync facts into facts.ts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ (vars.AUTOSHIP || 'shadow') != 'off' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Rewrite the facts block from site_facts
+        id: sync
+        env:
+          AUTOSHIP_SUPABASE_URL: ${{ secrets.AUTOSHIP_SUPABASE_URL }}
+          AUTOSHIP_SUPABASE_SERVICE_KEY: ${{ secrets.AUTOSHIP_SUPABASE_SERVICE_KEY }}
+        run: node scripts/autoship/facts-sync.mjs
+      - name: Run the facts gates locally
+        id: gates
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          git add -A
+          git diff --cached --no-color -M origin/main > facts.diff
+          node scripts/autoship/run-gates.mjs --repo . --diff facts.diff --profile facts --no-critic 1
+          {
+            echo '### Facts change'; echo '```diff'; head -c 6000 facts.diff; echo; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: App token
+        id: app
+        if: steps.sync.outputs.changed == 'true' && env.AUTOSHIP == 'on'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.AUTOSHIP_APP_ID }}
+          private-key: ${{ secrets.AUTOSHIP_APP_PRIVATE_KEY }}
+      - name: Open the facts PR and turn on auto-merge
+        if: steps.sync.outputs.changed == 'true' && env.AUTOSHIP == 'on'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          OPEN=$(gh pr list --label autoship-facts --state open --json number --jq 'length')
+          if [ "$OPEN" != "0" ]; then echo "a facts PR is already open; the next run picks up any newer answers"; exit 0; fi
+          BRANCH="autoship/facts-${GITHUB_RUN_ID}"
+          git config user.name "autoship[bot]"
+          git config user.email "autoship@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add -A
+          git commit -m "autoship(FACTS): update site facts" -m "Written from the owner's answers (site_facts). Only src/lib/facts.ts changes." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH" --force
+          URL=$(gh pr create --base main --head "$BRANCH" --title "autoship(FACTS): update site facts" --label autoship --label autoship-facts --body "Facts the owner answered, written into src/lib/facts.ts. Gates: facts profile (one file, wording linted) and the Vercel preview smoke.")
+          gh pr merge "$URL" --auto --squash

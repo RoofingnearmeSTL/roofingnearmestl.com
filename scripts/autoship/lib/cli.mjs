@@ -31,7 +31,9 @@ export function loadContext(args) {
   let text
   if (args.diff) text = fs.readFileSync(String(args.diff), 'utf8')
   else text = gitDiff(repo, String(args.base ?? 'origin/main'), args.head ? String(args.head) : null)
-  return { repo, files: parseDiff(text), diffText: text, profile: String(args.profile ?? 'content'), args }
+  // repo = where the TRUSTED scripts and rules live; work = the tree that holds the change (defaults to repo)
+  const work = path.resolve(String(args.work ?? repo))
+  return { repo, work, files: parseDiff(text), diffText: text, profile: String(args.profile ?? 'content'), args }
 }
 
 export function runCli(metaUrl, run) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Post-merge commands used by autoship-release.yml (trusted job). One subcommand per step so each shows as its own step.
-//   wait      --sha <sha>                      wait for the production deployment of the commit; outputs url, deployment_id
+//   wait      --sha <sha> [--target production|preview]   wait for the commit's deployment; outputs url, deployment_id
 //   smoke     --url <deployment url>           smoke the new deployment before it goes live (staged mode)
 //   promote   --id <deployment id>             point production at it (only when AUTOSHIP_PROMOTE=staged)
 //   watch     [--url <site>] [--minutes 120]   poll the live site; exit 1 when it breaks
@@ -22,7 +22,7 @@ async function main() {
   const headers = bypass ? { 'x-vercel-protection-bypass': bypass } : {}
   if (cmd !== 'watch' && cmd !== 'smoke' && !cfg) { console.log('vercel not configured (VERCEL_TOKEN, VERCEL_PROJECT_ID)'); setOutput('skipped', 'true'); return 0 }
   if (cmd === 'wait') {
-    const d = await waitForDeployment(cfg, String(args.sha), { target: 'production' })
+    const d = await waitForDeployment(cfg, String(args.sha), { target: args.target === 'preview' ? undefined : 'production' })
     setOutput('url', d.url); setOutput('deployment_id', d.id)
     return 0
   }

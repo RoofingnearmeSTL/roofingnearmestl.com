@@ -95,7 +95,7 @@ export function countRecentNewPages(repo, { days = 7, ref = 'origin/main', run =
 }
 const defaultGit = (repo, args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 
-export function checkSeo(files, { repo, recentNewPages = 0, limits = LIMITS, similarityPages } = {}) {
+export function checkSeo(files, { repo, recentNewPages = 0, limits = LIMITS, similarityPages, profile = 'content' } = {}) {
   const errors = []
   const warnings = []
   const redirects = repo ? redirectText(repo) : ''
@@ -104,7 +104,8 @@ export function checkSeo(files, { repo, recentNewPages = 0, limits = LIMITS, sim
 
   for (const f of files) {
     // removed or moved pages
-    if (f.status === 'deleted' || f.status === 'renamed') {
+    // (a revert removes pages the reverted change added; those are allowed to go)
+    if (profile !== 'revert' && (f.status === 'deleted' || f.status === 'renamed')) {
       const old = f.status === 'renamed' ? f.oldPath : f.path
       const r = routeOf(old ?? '')
       if (r && !(f.status === 'renamed' && routeOf(f.path) === r) && !hasRedirectFor(r, redirects)) errors.push(`url_removed_without_redirect: ${r} (add a redirect in next.config first)`)
@@ -123,7 +124,7 @@ export function checkSeo(files, { repo, recentNewPages = 0, limits = LIMITS, sim
     if (DATA_FILES.includes(f.path)) {
       const addedSlugs = f.added.map((l) => SLUG_LINE.exec(l)?.[1]).filter(Boolean)
       const removedSlugs = f.removed.map((l) => SLUG_LINE.exec(l)?.[1]).filter(Boolean)
-      for (const s of removedSlugs) if (!addedSlugs.includes(s) && !hasRedirectFor(`/${s}`, redirects)) errors.push(`url_removed_without_redirect: /${s} (add a redirect in next.config first)`)
+      if (profile !== 'revert') for (const s of removedSlugs) if (!addedSlugs.includes(s) && !hasRedirectFor(`/${s}`, redirects)) errors.push(`url_removed_without_redirect: /${s} (add a redirect in next.config first)`)
       newDataPages += addedSlugs.filter((s) => !removedSlugs.includes(s)).length
     }
     // titles over 60 characters (the build enforces it too; this reports early)
@@ -156,7 +157,8 @@ export function checkSeo(files, { repo, recentNewPages = 0, limits = LIMITS, sim
 }
 
 export async function run(ctx) {
+  if (ctx.profile === 'facts') return { gate: 'autoship/seo', ok: true, skipped: true, errors: [], warnings: ['not applicable to a facts update'] }
   const recent = ctx.args['recent-new-pages'] !== undefined ? Number(ctx.args['recent-new-pages']) : countRecentNewPages(ctx.repo)
-  return checkSeo(ctx.files, { repo: ctx.repo, recentNewPages: Number.isFinite(recent) ? recent : 0 })
+  return checkSeo(ctx.files, { repo: ctx.repo, recentNewPages: Number.isFinite(recent) ? recent : 0, profile: ctx.profile })
 }
 runCli(import.meta.url, run)
