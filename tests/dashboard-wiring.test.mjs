@@ -28,7 +28,7 @@ test('compliance scan, tracking and call bar skip the dashboard', () => {
 
 // The proof package builder is the one client component: photos must stay on the owner's computer, so it has to run
 // in the browser. Everything else in the dashboard stays server-only.
-const CLIENT_ALLOWED = new Set([path.join(root, 'src/components/dashboard/proof-package-builder.tsx')])
+const CLIENT_ALLOWED = new Set([path.join(root, 'src/components/dashboard/proof-package-builder.tsx'), path.join(root, 'src/components/dashboard/publish-to-website.tsx')])
 
 test('no client components or raw HTML in the dashboard (except the proof package builder)', () => {
   for (const f of [...walk(path.join(root, 'src/app/dashboard')), ...walk(path.join(root, 'src/components/dashboard'))]) {
@@ -69,6 +69,6 @@ test('dashboard secrets are never public env vars; the proxy exports no runtime'
 
 test('the dashboard layout re-checks the password', () => {
   const l = read('src/app/dashboard/layout.tsx')
-  assert.match(l, /checkBasicAuth/)
+  assert.match(l, /checkRole|checkBasicAuth/)
   assert.match(l, /notFound\(\)/)
 })

@@ -14,6 +14,7 @@ import SiteProof from "@/components/site-proof";
 import CityReviews from "@/components/city-reviews";
 import { INSURANCE_SHORT, PHONES } from "@/lib/business";
 import { jsonLd, type Scope, type SitePage } from "@/lib/site-pages";
+import { PhoneLink } from "@/components/phone-link";
 
 export type LandingModel = {
   scope: Scope;
@@ -82,7 +83,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
             <p className="text-zinc-200 text-lg leading-relaxed mt-5">{model.intro}</p>
             <p className="mt-6 text-sm font-bold text-white">{call.prompt}</p>
             <div className="mt-2 flex flex-col sm:flex-row gap-3">
-              {call.phones.map((phone) => <a key={phone.href} href={phone.href} className="text-center bg-white hover:bg-zinc-200 text-black px-6 py-3 rounded-full font-bold">{phone.label}</a>)}
+              {call.phones.map((phone) => <PhoneLink key={phone.href} state={phone === PHONES.IL ? "IL" : "MO"} className="text-center bg-white hover:bg-zinc-200 text-black px-6 py-3 rounded-full font-bold">{phone.label}</PhoneLink>)}
             </div>
           </div>
 

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_DASHBOARD_PASSWORD } from "./e2e/test-env";
+import { E2E_DASHBOARD_PASSWORD, E2E_DB_BASE, E2E_DB_PORT, E2E_FAKE_SUPABASE, E2E_FAKE_SUPABASE_PORT, E2E_OAUTH_SIGNING_SECRET, E2E_STAFF_PASSWORD } from "./e2e/test-env";
 
 // Browser tests of the lead form, the thank-you page and the owner dashboard (e2e/). They run against the built site
 // (`next build` first) and intercept /api/lead, so no real lead is ever saved or emailed.
@@ -17,6 +17,16 @@ const noSecrets = {
   LEAD_WEBHOOK_URL: "", LEAD_WEBHOOK_SECRET: "", TWILIO_ACCOUNT_SID: "", TWILIO_AUTH_TOKEN: "",
   TWILIO_FROM_NUMBER: "", LEAD_ALERT_PHONE: "", BRAIN_GITHUB_TOKEN: "", CRON_SECRET: "",
   N8N_API_URL: "", N8N_API_KEY: "", N8N_MONTHLY_EXECUTION_LIMIT: "", ESTIMATE_TOKEN_SECRET: "",
+  // Automation system (Dec 1 2026): chat, OAuth, dispatch, Meta, Google and market keys. Empty, so a local run with a
+  // filled .env.local can never call Anthropic, GitHub, Meta, Google or a data vendor from a test.
+  ANTHROPIC_API_KEY: "", VERCEL_ANTHROPIC_API_KEY: "", GITHUB_DISPATCH_TOKEN: "", OAUTH_SIGNING_SECRET: "", MCP_AUTH_TOKEN: "",
+  OWNER_EMAIL: "", META_CAPI_TOKEN: "", META_CAPI_TEST_CODE: "", META_APP_SECRET: "", META_WEBHOOK_VERIFY_TOKEN: "",
+  META_SYSTEM_USER_TOKEN: "", META_AD_ACCOUNT_ID: "", META_PAGE_ID: "", META_IG_USER_ID: "",
+  GOOGLE_SERVICE_ACCOUNT_JSON: "", GA4_PROPERTY_ID: "", GSC_SITE_URL: "", GOOGLE_ADS_DEVELOPER_TOKEN: "", GOOGLE_ADS_CLIENT_ID: "",
+  GOOGLE_ADS_CLIENT_SECRET: "", GOOGLE_ADS_REFRESH_TOKEN: "", GOOGLE_ADS_CUSTOMER_ID: "", GOOGLE_ADS_LOGIN_CUSTOMER_ID: "",
+  GBP_ACCOUNT_ID: "", GBP_LOCATION_ID: "", GOOGLE_BUSINESS_REFRESH_TOKEN: "", ADS_AUTOMATION: "",
+  LOCAL_FALCON_API_KEY: "", AHREFS_API_KEY: "", BUILTWITH_API_KEY: "", APIFY_TOKEN: "", FIRECRAWL_API_KEY: "",
+  PLEPER_API_KEY: "", PLEPER_API_BASE: "", PERPLEXITY_API_KEY: "",
 };
 
 export default defineConfig({
@@ -40,14 +50,35 @@ export default defineConfig({
       url: `http://localhost:${PORT}`,
       reuseExistingServer: local,
       timeout: 120_000,
-      env: { ...noSecrets, DASHBOARD_PASSWORD: E2E_DASHBOARD_PASSWORD, INTRO_VIDEO_URL: "https://video.example.invalid/hello" },
+      env: { ...noSecrets, DASHBOARD_PASSWORD: E2E_DASHBOARD_PASSWORD, DASHBOARD_STAFF_PASSWORD: E2E_STAFF_PASSWORD, INTRO_VIDEO_URL: "https://video.example.invalid/hello" },
     },
     {
       command: `npx next start -p ${PORT_NO_DASHBOARD}`,
       url: `http://localhost:${PORT_NO_DASHBOARD}`,
       reuseExistingServer: local,
       timeout: 120_000,
-      env: { ...noSecrets, DASHBOARD_PASSWORD: "", INTRO_VIDEO_URL: "http://video.example.invalid/hello" },
+      env: { ...noSecrets, DASHBOARD_PASSWORD: "", DASHBOARD_STAFF_PASSWORD: "", INTRO_VIDEO_URL: "http://video.example.invalid/hello" },
+    },
+    // In-memory fake Supabase (synthetic rows, 127.0.0.1 only) and a third site server wired to it, so the cockpit inbox,
+    // the publish flow and the MCP OAuth flow can be tested with data. Still no real key: the "service role key" and the
+    // OAuth signing secret are test-only strings, and every other secret stays empty.
+    {
+      command: `node e2e/fake-supabase.mjs`,
+      url: `${E2E_FAKE_SUPABASE}/health`,
+      reuseExistingServer: local,
+      timeout: 30_000,
+      env: { FAKE_SUPABASE_PORT: String(E2E_FAKE_SUPABASE_PORT) },
+    },
+    {
+      command: `npx next start -p ${E2E_DB_PORT}`,
+      url: E2E_DB_BASE,
+      reuseExistingServer: local,
+      timeout: 120_000,
+      env: {
+        ...noSecrets, DASHBOARD_PASSWORD: E2E_DASHBOARD_PASSWORD, DASHBOARD_STAFF_PASSWORD: E2E_STAFF_PASSWORD, INTRO_VIDEO_URL: "https://video.example.invalid/hello",
+        NEXT_PUBLIC_SUPABASE_URL: E2E_FAKE_SUPABASE, SUPABASE_SERVICE_ROLE_KEY: "e2e-fake-service-role-key-not-real",
+        OAUTH_SIGNING_SECRET: E2E_OAUTH_SIGNING_SECRET, OAUTH_ISSUER_URL: E2E_DB_BASE,
+      },
     },
   ],
 });

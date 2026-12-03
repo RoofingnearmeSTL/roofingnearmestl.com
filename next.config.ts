@@ -38,6 +38,9 @@ const nextConfig: NextConfig = {
       ...Object.entries(serviceHubs).map(([key, hub]) => ({ source: `/services/${key}`, destination: hub, permanent: true })),
       // There is no contact page: send /contact (old links, guesses) to the homepage quote form.
       { source: "/contact", destination: "/#estimate", permanent: true },
+      // Old links and directory listings (GA4: 2 landing sessions each, Growth Plan v4): send them to the page that answers.
+      { source: "/gutter-cleaning", destination: "/gutters-downspouts", permanent: true },
+      { source: "/about", destination: "/", permanent: true },
       // One page per search (Brain-Data docs/playbooks/local-pages.md): the Missouri cost question repeated
       // the cost guide and split cost searches three ways, so it now lives in the guide's FAQ.
       { source: "/questions/how-much-does-a-new-roof-cost-in-missouri", destination: "/blog/roof-replacement-cost-st-louis-mo", permanent: true },

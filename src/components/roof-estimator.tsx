@@ -5,9 +5,9 @@ import EstimateLink from "./estimate-link";
 import type { LeadExtras } from "./lead-form";
 import { cityPages } from "@/lib/site-pages";
 import { IL_ROOFING_NOTE, PITCHES, SHINGLES, SHINGLE_OPTIONS, SQ_DEFAULT, SQ_MAX, SQ_MIN, clampSquares, estimate, estimatorExtras, isCustom, priceRange, usd, type PitchKey, type ShingleKey } from "@/lib/pricing";
+import { PhoneLink } from "@/components/phone-link";
+import { PHONES } from "@/lib/business";
 
-const MO_PHONE = { href: "tel:+13142027663", label: "314-202-7663" };
-const IL_PHONE = { href: "tel:+16186125192", label: "618-612-5192" };
 
 // Property location decides whether roofing can be priced: Missouri yes, Illinois exterior only.
 const places = [
@@ -59,7 +59,7 @@ export default function RoofEstimator({ onChange, defaultPlace = "St. Louis, MO"
         <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-black">
           <p className="font-bold">{IL_ROOFING_NOTE}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <a href={IL_PHONE.href} className="bg-brand-ink hover:bg-brand-ink-dark text-white px-5 py-2 rounded-full font-bold">Call {IL_PHONE.label}</a>
+            <PhoneLink state="IL" className="bg-brand-ink hover:bg-brand-ink-dark text-white px-5 py-2 rounded-full font-bold">Call {PHONES.IL.display}</PhoneLink>
             <Link href="/siding" className="border border-brand text-black px-4 py-2 rounded-full font-bold">Siding</Link>
             <Link href="/gutters-downspouts" className="border border-brand text-black px-4 py-2 rounded-full font-bold">Gutters</Link>
           </div>
@@ -96,7 +96,7 @@ export default function RoofEstimator({ onChange, defaultPlace = "St. Louis, MO"
                 <div className="text-sm font-bold">{shingleLabel}</div>
                 <div className="text-2xl font-black text-brand-ink mt-1">Custom - Call to Lock Price</div>
                 <p className="text-xs text-zinc-600 mt-1">Custom Quote Required: clay, metal and slate are priced after an in-person look.</p>
-                <a href={MO_PHONE.href} className="inline-block mt-3 bg-brand-ink hover:bg-brand-ink-dark text-white px-5 py-2 rounded-full font-bold shadow-md shadow-brand/20">Call Mike to Lock Price</a>
+                <PhoneLink state="MO" className="inline-block mt-3 bg-brand-ink hover:bg-brand-ink-dark text-white px-5 py-2 rounded-full font-bold shadow-md shadow-brand/20">Call Mike to Lock Price</PhoneLink>
               </>
             ) : (
               <>
@@ -105,7 +105,7 @@ export default function RoofEstimator({ onChange, defaultPlace = "St. Louis, MO"
                 <p className="text-xs text-zinc-600 mt-1">Full range {usd(range.low)} - {usd(range.high)}. {PITCHES[pitch].label.split(" (")[0]} uses the {PITCHES[pitch].rule}.</p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   <EstimateLink className="bg-brand-ink hover:bg-brand-ink-dark text-white px-5 py-2 rounded-full font-bold shadow-md shadow-brand/20">Lock This Price</EstimateLink>
-                  <a href={MO_PHONE.href} className="border border-brand text-black px-5 py-2 rounded-full font-bold">Call Mike to Lock Price</a>
+                  <PhoneLink state="MO" className="border border-brand text-black px-5 py-2 rounded-full font-bold">Call Mike to Lock Price</PhoneLink>
                 </div>
               </>
             )}

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ContentShell, { crumbSchema } from "@/components/content-shell";
 import { SampleReportLink } from "@/components/site-proof";
-import EstimateLink from "@/components/estimate-link";
+import QuickRequestBox from "@/components/quick-request-box";
 import { SITE_URL, businessSchema, faqSchema } from "@/lib/site-pages";
 import { getQuestion, questions } from "@/lib/questions";
 
@@ -54,7 +54,8 @@ export default async function QuestionPage({ params }: PageProps<"/questions/[sl
           <ul className="mt-2 flex flex-wrap gap-2">{q.related.map((r) => <li key={r.href}><Link href={r.href} className="inline-block rounded-full border border-brand/20 bg-brand-light px-4 py-2 text-sm font-bold text-black hover:border-brand">{r.label} →</Link></li>)}</ul>
         </div>
         {q.slug === "will-insurance-pay-for-a-new-roof-in-missouri" && <div className="mt-6"><SampleReportLink /></div>}
-        <p className="mt-6"><EstimateLink className="inline-block rounded-full bg-brand-ink px-6 py-3 font-bold text-white hover:bg-brand-ink-dark">{q.slug === "will-insurance-pay-for-a-new-roof-in-missouri" ? "Request a free inspection" : "Get a free estimate"}</EstimateLink></p>
+        {/* Two-step request (T-17): four answers here; the full form is optional. */}
+        <QuickRequestBox className="mt-6" heading={q.slug === "will-insurance-pay-for-a-new-roof-in-missouri" ? "Request a free inspection" : "Get a free estimate"} />
         <p className="mt-6 text-xs text-zinc-500">Answered by Mike Williamson, RoofingnearmeSTL. Published {new Date(`${q.datePublished}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.</p>
       </article>
     </ContentShell>

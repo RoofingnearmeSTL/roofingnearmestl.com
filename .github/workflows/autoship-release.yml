@@ -1,0 +1,150 @@
+# After a merge to main: wait for the Vercel production deployment, smoke it, (optionally) promote it, watch the live site for
+# two hours, and roll back if it breaks (promote the previous deployment, then open a revert PR). Two rollbacks in seven days
+# pause autoship (scripts/autoship/pick.mjs).
+#   AUTOSHIP_PROMOTE = auto    (default) Vercel makes the new deployment live by itself; we verify and can roll back.
+#   AUTOSHIP_PROMOTE = staged  the Vercel project must have "Auto-assign custom production domains" OFF; we smoke the
+#                              deployment and promote it ourselves. This then applies to EVERY merge to main.
+# Runs only for autoship commits ("autoship(ID): ...") unless AUTOSHIP_PROMOTE is "staged". Docs: docs/autoship.md.
+name: Autoship release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: autoship-release
+  cancel-in-progress: false
+
+env:
+  AUTOSHIP: ${{ vars.AUTOSHIP || 'shadow' }}
+  AUTOSHIP_PROMOTE: ${{ vars.AUTOSHIP_PROMOTE || 'auto' }}
+
+jobs:
+  release:
+    name: Verify, promote, watch, roll back
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    if: ${{ (vars.AUTOSHIP || 'shadow') != 'off' && (startsWith(github.event.head_commit.message, 'autoship') || vars.AUTOSHIP_PROMOTE == 'staged') }}
+    env:
+      COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      SHA: ${{ github.sha }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      AUTOSHIP_SUPABASE_URL: ${{ secrets.AUTOSHIP_SUPABASE_URL }}
+      AUTOSHIP_SUPABASE_SERVICE_KEY: ${{ secrets.AUTOSHIP_SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      - name: Which change is this
+        id: who
+        run: |
+          FIRST=$(printf '%s' "$COMMIT_MESSAGE" | head -n1)
+          if [[ "$FIRST" =~ ^autoship\(([A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})\):\ revert ]]; then echo "kind=revert" >> "$GITHUB_OUTPUT"; echo "id=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          elif [[ "$FIRST" =~ ^autoship\(([A-Z]{1,6}-[0-9]{1,5}|[A-Z]{2,8})\): ]]; then echo "kind=autoship" >> "$GITHUB_OUTPUT"; echo "id=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          else echo "kind=other" >> "$GITHUB_OUTPUT"; echo "id=" >> "$GITHUB_OUTPUT"; fi
+          # a squash merge ends the subject with " (#123)": that is the PR the queue row and the cockpit link to
+          if [[ "$FIRST" =~ \(#([0-9]{1,7})\)$ ]]; then echo "pr=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"; echo "pr_url=https://github.com/${GITHUB_REPOSITORY}/pull/${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"; else echo "pr=" >> "$GITHUB_OUTPUT"; echo "pr_url=" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Wait for the production deployment of this commit
+        id: wait
+        run: node scripts/autoship/release.mjs wait --target production --sha "$SHA"
+      # In "auto" mode Vercel has already made this deployment live, so a failed smoke must roll back (below), not just stop
+      # the job: the step keeps going and every later step looks at its outcome.
+      - name: Smoke the new deployment
+        id: smoke
+        if: steps.wait.outputs.url != ''
+        continue-on-error: true
+        run: node scripts/autoship/release.mjs smoke --url "${{ steps.wait.outputs.url }}"
+      - name: Promote (staged mode only, and only after a clean smoke)
+        id: promote
+        if: steps.wait.outputs.url != '' && env.AUTOSHIP_PROMOTE == 'staged' && steps.smoke.outcome == 'success'
+        run: node scripts/autoship/release.mjs promote --id "${{ steps.wait.outputs.deployment_id }}"
+      - name: Record the merge
+        if: steps.who.outputs.kind == 'autoship' && steps.smoke.outcome != 'failure'
+        env:
+          WHO: ${{ steps.who.outputs.id }}
+          PR: ${{ steps.who.outputs.pr }}
+          PR_URL: ${{ steps.who.outputs.pr_url }}
+        run: |
+          ARGS=(--queue-id "$WHO" --state merged --runtime shipped --detail "merged and deployed")
+          [ -n "$PR" ] && ARGS+=(--pr "$PR" --pr-url "$PR_URL")
+          node scripts/autoship/record.mjs "${ARGS[@]}"
+      # A revert landed (cockpit Undo, or the revert PR a rollback opened): the change is no longer live. Recorded once:
+      # when the rollback below already wrote rolled_back for this id, only the queue row is updated.
+      - name: Record the undo
+        if: steps.who.outputs.kind == 'revert'
+        env:
+          WHO: ${{ steps.who.outputs.id }}
+          PR: ${{ steps.who.outputs.pr }}
+        run: |
+          ARGS=(--queue-id "$WHO" --state rolled_back --runtime rolled_back --detail "undone: the revert is merged" --once 1)
+          [ -n "$PR" ] && ARGS+=(--pr "$PR")
+          node scripts/autoship/record.mjs "${ARGS[@]}"
+
+      - name: Watch the live site for two hours
+        id: watch
+        if: steps.who.outputs.kind == 'autoship' && steps.wait.outputs.url != '' && steps.smoke.outcome == 'success'
+        continue-on-error: true
+        run: node scripts/autoship/release.mjs watch --minutes 120 --interval 600
+
+      # Rollback: production goes back to the previous deployment when the smoke (auto mode: already live) or the watch
+      # failed. In staged mode a failed smoke never went live, so there is nothing to roll back, but main still holds the
+      # change, so the revert PR below is opened either way.
+      - name: Roll back production (promote the previous deployment)
+        id: rollback
+        if: always() && steps.who.outputs.kind == 'autoship' && ((steps.smoke.outcome == 'failure' && env.AUTOSHIP_PROMOTE != 'staged') || steps.watch.outcome == 'failure')
+        run: node scripts/autoship/release.mjs rollback --current "${{ steps.wait.outputs.deployment_id }}"
+      - name: App token for the revert PR
+        id: app
+        if: always() && steps.who.outputs.kind == 'autoship' && (steps.smoke.outcome == 'failure' || steps.watch.outcome == 'failure')
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.AUTOSHIP_APP_ID }}
+          private-key: ${{ secrets.AUTOSHIP_APP_PRIVATE_KEY }}
+      - name: Open the revert PR
+        if: always() && steps.who.outputs.kind == 'autoship' && (steps.smoke.outcome == 'failure' || steps.watch.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          WHO: ${{ steps.who.outputs.id }}
+          WHY: "${{ steps.smoke.outcome == 'failure' && 'the new deployment failed its smoke test' || 'live-site check failed within two hours' }}"
+        run: node scripts/autoship/revert.mjs --sha "$SHA" --queue-id "$WHO" --reason "$WHY"
+      - name: Record the rollback
+        if: always() && steps.who.outputs.kind == 'autoship' && (steps.smoke.outcome == 'failure' || steps.watch.outcome == 'failure')
+        env:
+          WHO: ${{ steps.who.outputs.id }}
+          PR: ${{ steps.who.outputs.pr }}
+          WHAT: "${{ steps.smoke.outcome == 'failure' && 'rolled back, the new deployment failed its smoke test' || 'rolled back after a failed live-site check' }}"
+        run: |
+          ARGS=(--queue-id "$WHO" --state rolled_back --runtime rolled_back --detail "$WHAT")
+          [ -n "$PR" ] && ARGS+=(--pr "$PR")
+          node scripts/autoship/record.mjs "${ARGS[@]}"
+      - name: Record success
+        if: steps.who.outputs.kind == 'autoship' && steps.watch.outcome == 'success'
+        env:
+          WHO: ${{ steps.who.outputs.id }}
+          PR: ${{ steps.who.outputs.pr }}
+          PR_URL: ${{ steps.who.outputs.pr_url }}
+        run: |
+          ARGS=(--queue-id "$WHO" --state promoted --runtime shipped --detail "watched two hours, healthy")
+          [ -n "$PR" ] && ARGS+=(--pr "$PR" --pr-url "$PR_URL")
+          node scripts/autoship/record.mjs "${ARGS[@]}"
+      - name: Fail the run when the smoke test failed
+        if: always() && steps.smoke.outcome == 'failure'
+        run: |
+          echo "The new deployment failed its smoke test (see the step above)."
+          exit 1

@@ -3,7 +3,8 @@
 // BUSINESS RULES (do not break):
 // - Missouri: roofing + siding + gutters + soffit/fascia.
 // - Illinois: siding + gutters + soffit/fascia ONLY. No roofing services, prices, inspections or tarping
-//   are offered or advertised for Illinois until the Illinois roofing license ("Roofing coming soon after IL license").
+//   are offered or advertised for Illinois until the Illinois roofing license, and no "coming soon" or license-promise
+//   wording (Mike, Dec 1 2026; see AGENTS.md section 1).
 
 export type State = "IL" | "MO";
 

@@ -1,0 +1,49 @@
+# Monday report backup trigger. Vercel Cron calls /api/report/weekly first (Mondays 11:00 UTC, vercel.json); this job calls it
+# again at 11:45 UTC in case that run failed. The route (Bearer CRON_SECRET) compiles the numbers, has the analyzer and critic
+# discuss them, saves the dashboard copy and emails the owner. It skips a week that was already emailed, so the second call is
+# harmless; 45 minutes apart so the two never run at the same time. Needs Actions secret CRON_SECRET (same value as
+# the Vercel env var) and, optionally, repository variable SITE_URL (default https://www.roofingnearmestl.com).
+name: Monday report
+
+on:
+  schedule:
+    - cron: "45 11 * * 1"
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Rebuild the report for the week containing this date (YYYY-MM-DD); leave empty for this week"
+        required: false
+        type: string
+      force:
+        description: "Send the email again even if this week was already sent"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Build and email the Monday report
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Call the report route
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: ${{ vars.SITE_URL || 'https://www.roofingnearmestl.com' }}
+          WEEK: ${{ inputs.week }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then echo "CRON_SECRET is not set as an Actions secret"; exit 1; fi
+          PARAMS=()
+          if [ -n "$WEEK" ]; then
+            [[ "$WEEK" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad week"; exit 1; }
+            PARAMS+=("week=$WEEK")
+          fi
+          if [ "$FORCE" = "true" ]; then PARAMS+=("force=1"); fi
+          QUERY=""
+          if [ ${#PARAMS[@]} -gt 0 ]; then QUERY="?$(IFS='&'; echo "${PARAMS[*]}")"; fi
+          curl --fail-with-body --silent --show-error --max-time 330 -H "Authorization: Bearer ${CRON_SECRET}" "${SITE%/}/api/report/weekly${QUERY}"

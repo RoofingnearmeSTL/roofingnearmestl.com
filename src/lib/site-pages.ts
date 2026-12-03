@@ -12,6 +12,7 @@
 import { areaNames, buildAreaPages, regions, type RegionId } from "./service-areas";
 import { IL_LEAD_SERVICES, INSURANCE, INSURANCE_SENTENCE, LEGAL_NAME, PHONES } from "./business";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "./estimate-offer";
+import { EMERGENCY, emergencyRepairBlock, estimateArrivesBlock, estimateArrivesFaq, factBlocks, fitTitle, insuranceInspectionBlock, insuranceLimitsBlock, repairInsuranceBlock, repairOrReplaceBlock, warrantyBlock } from "./content-blocks";
 
 /**
  * Which services a page offers, which decides phones, process copy, certifications and lead-form choices:
@@ -101,7 +102,7 @@ const corePages: SitePage[] = [
     faqs: [
       [
         "How do I know if I need a full roof replacement?",
-        "Start with a Free Photo-Documented Report. We photograph every slope, identify your shingle and show you the damage. If a repair makes more sense, we recommend the repair.",
+        "Start with a Free Photo-Documented Report. We photograph every slope, identify your shingle and show you the damage, then give you honest options. If your roof can still be repaired, our roof repair page explains how that works.",
       ],
       [
         "What roofing materials do you install?",
@@ -128,18 +129,13 @@ const corePages: SitePage[] = [
     navLabel: "Roof Repair",
     title: "Roof Leak Repair in St. Louis, MO | RoofingnearmeSTL",
     description:
-      "Roof leaking? 24/7 emergency tarping and honest roof repair across the St. Louis area in Missouri. Photos before & after. Call 314-202-7663.",
+      `Roof leaking? ${EMERGENCY} tarping and honest roof repair across the St. Louis area in Missouri. Photos before & after. Call 314-202-7663.`,
     eyebrow: "Roof Repair",
     h1: "Roof Repair & Leak Repair in St. Louis, Missouri",
     intro:
       "A leak doesn't automatically mean a new roof. We find the source, stop the water, and show you photos of exactly what we fixed. No pushy replacement pitch unless the photos prove you need one.",
     defaultService: "Roof Repair",
     sections: [
-      {
-        heading: "Active leak? Call now",
-        body:
-          "Water coming in today? Call 314-202-7663. We offer 24/7 emergency roof repair across the St. Louis area in Missouri, including emergency tarping to protect your home until a permanent repair can be made.",
-      },
       {
         heading: "Common repairs we handle",
         body: "Most leaks come from a handful of spots. We check them all:",
@@ -156,11 +152,6 @@ const corePages: SitePage[] = [
         heading: "Photos before and after every repair",
         body:
           "You see what we see. We photograph the problem before we touch it and the finished repair afterward, so you know the job was done right, even on a roof you'll never climb.",
-      },
-      {
-        heading: "Repair or replace? We'll tell you honestly",
-        body:
-          "If your roof has plenty of life left, a repair is usually the smart move. If the damage is widespread, we'll show you the photos and walk through your options, including what a replacement would cost.",
       },
     ],
     faqs: [
@@ -433,6 +424,76 @@ const corePages: SitePage[] = [
   },
 ];
 
+// AL-001: free siding inspection (exterior only, so it works for Illinois visitors too). One page per search: this owns
+// "siding inspection"; /siding keeps repair and replacement. No roofing words (checked below and in tests/site-content.test.mjs).
+const sidingInspectionPage: SitePage = {
+  slug: "free-siding-inspection",
+  kind: "service",
+  scope: "exterior",
+  navLabel: "Free Siding Inspection",
+  title: "Free Siding Inspection in St. Louis | RoofingnearmeSTL",
+  description: `Free siding inspection in St. Louis & the Metro East: photos of hail, wind and water damage and honest options. MO ${PHONES.MO.display}, IL ${PHONES.IL.display}.`,
+  eyebrow: "Free Siding Inspection",
+  h1: "Free Siding Inspection in St. Louis & the Metro East",
+  intro:
+    "Not sure what your siding needs? We look at every wall, photograph what we find and tell you honestly whether a repair or a replacement makes sense. The photos are yours to keep, whether you hire us or not.",
+  defaultService: "Siding",
+  sections: [
+    {
+      heading: "What we look at",
+      body: "We walk the whole house and photograph anything that needs attention:",
+      bullets: [
+        "Cracked, chipped, dented or loose siding panels",
+        "Gaps and damaged trim where water can get behind the siding",
+        "Corners, windows and doors",
+        "Hail and wind damage after a storm",
+        "Gutters, downspouts, soffit and fascia along the same walls",
+      ],
+    },
+    {
+      heading: "What you get",
+      body: "Close-up photos of every problem area, plain repair vs replace options and a written estimate. No pressure. If a storm damaged your siding, the photos are yours to share with your insurance carrier.",
+    },
+    {
+      heading: "Missouri and Illinois",
+      body: `Siding inspections are available in Missouri and the Illinois Metro East. Call Missouri ${PHONES.MO.display} or Illinois ${PHONES.IL.display}, or request yours online.`,
+    },
+  ],
+  faqs: [
+    ["Is the siding inspection really free?", "Yes. The inspection and photos are free, and they're yours to keep whether you hire us, get other quotes or share them with your insurance carrier."],
+    ["Do you inspect siding in Illinois?", "Yes, in the Illinois Metro East, including Waterloo, Columbia, Belleville and Edwardsville, and in St. Louis-area Missouri towns."],
+    ["Can you look at my gutters, soffit and fascia at the same time?", "Yes. We photograph the siding, gutters, downspouts, soffit and fascia together, so problems along the eaves don't get missed."],
+    ["Do I have to hire you after the inspection?", "No. The photos and options are yours to keep."],
+  ],
+};
+
+// Extra blocks per core page (WP-I). Order matters: they come before the photos, the report link and the process steps.
+const extraSections: Record<string, SitePage["sections"]> = {
+  "roof-replacement": [warrantyBlock, estimateArrivesBlock("roofing")],
+  "roof-repair": [repairOrReplaceBlock, repairInsuranceBlock],
+  "storm-damage-insurance": [insuranceInspectionBlock, insuranceLimitsBlock],
+  siding: [estimateArrivesBlock("exterior")],
+  "gutters-downspouts": [estimateArrivesBlock("exterior")],
+  "soffit-fascia": [estimateArrivesBlock("exterior")],
+  "free-siding-inspection": [estimateArrivesBlock("exterior")],
+};
+const extraFaqs: Record<string, SitePage["faqs"]> = {
+  "roof-replacement": [estimateArrivesFaq("roofing")],
+  siding: [estimateArrivesFaq("exterior")],
+  "gutters-downspouts": [estimateArrivesFaq("exterior")],
+  "soffit-fascia": [estimateArrivesFaq("exterior")],
+};
+for (const page of [...corePages, sidingInspectionPage]) {
+  page.sections = [...(page.slug === "roof-repair" ? [emergencyRepairBlock()] : []), ...page.sections, ...(extraSections[page.slug] ?? []), ...factBlocks(page.slug)];
+  page.faqs = [...page.faqs, ...(extraFaqs[page.slug] ?? [])];
+  page.title = fitTitle(page.title);
+}
+corePages.push(sidingInspectionPage);
+const ROOF_WORDS = /\broof|shingle|tarp|re-?roof/i;
+for (const text of [sidingInspectionPage.title, sidingInspectionPage.description, sidingInspectionPage.h1, sidingInspectionPage.intro, ...sidingInspectionPage.sections.flatMap((x) => [x.heading, x.body, ...(x.bullets ?? [])]), ...sidingInspectionPage.faqs.flat()]) {
+  if (ROOF_WORDS.test(text.replace(/RoofingnearmeSTL/g, ""))) throw new Error(`Siding inspection page may not mention roofing: ${text.slice(0, 80)}`);
+}
+
 const coreNames: Record<string, string> = Object.fromEntries(corePages.map((page) => [page.slug, page.navLabel]));
 function nameOf(slug: string) {
   const name = coreNames[slug] ?? areaNames[slug];
@@ -440,7 +501,7 @@ function nameOf(slug: string) {
   return name;
 }
 
-export const sitePages: SitePage[] = [...corePages, ...buildAreaPages(nameOf)];
+export const sitePages: SitePage[] = [...corePages, ...buildAreaPages(nameOf).map((page) => ({ ...page, title: fitTitle(page.title) }))];
 
 // Fail the build on a broken page list instead of shipping a duplicate URL or a dead "nearby" link.
 for (const [index, page] of sitePages.entries()) {
@@ -488,7 +549,7 @@ export const homeFaqs: [question: string, answer: string][] = [
   ["Are you a local company?", `Yes. We're local, based in Waterloo, IL, and working across the St. Louis area. ${INSURANCE_SENTENCE}. Local. Reliable. Protecting What Matters.`],
   ["How fast do you respond?", "During business hours, we call as soon as we receive your request to reach out with the right information to help you take the next step. Fill out what's needed and we look forward to talking soon and sharing your free photo-documented options. Same-day evaluations when available."],
   ["What warranty?", "10-Year Workmanship Warranty on our work, plus the manufacturer warranty on the materials we install. 5.0★ Google Reviews."],
-  ["Do you offer emergency tarping?", "Yes, in Missouri. We offer 24/7 emergency roof repair and tarping across the St. Louis area in Missouri. Call 314-202-7663."],
+  ["Do you offer emergency tarping?", `Yes, in Missouri. We offer ${EMERGENCY} roof repair and tarping across the St. Louis area in Missouri. Call 314-202-7663.`],
   ["What areas do you serve?", "We serve the St. Louis Metro Area on both sides of the river. Roofing: St. Louis and communities across St. Louis County, St. Charles County, Jefferson County and Franklin County in Missouri, including St. Charles, St. Peters, O'Fallon, Wentzville, Chesterfield, Kirkwood, Florissant, Arnold, Festus and Washington. Siding, gutters, soffit, fascia and other exterior work: those Missouri communities plus the Illinois Metro East, including Waterloo, Columbia, Belleville, O'Fallon, Fairview Heights, Edwardsville, Collinsville, Granite City and Alton."],
   ["How much does a new roof cost?", `${ROOF_PRICE_HOW}
 
@@ -580,7 +641,7 @@ export const exteriorProcessSteps: [title: string, body: string][] = [
 ];
 
 export const processSteps: [title: string, body: string][] = [
-  ["Call or Request Online", "Tell us what's going on. During business hours, we call as soon as your request comes in. Active leak? We offer 24/7 emergency tarping."],
+  ["Call or Request Online", `Tell us what's going on. During business hours, we call as soon as your request comes in. Active leak? We offer ${EMERGENCY} tarping.`],
   ["Photo-Documented Inspection", "We inspect and photograph every slope, identify your shingle, and mark any hail or wind damage we find."],
   ["Honest Options, In Writing", "You get the photos plus honest Repair vs Replace options and a written estimate. No pressure, and the report is yours to keep."],
   ["Repair or Replace, Then Clean-Up", "Our crew does the work and cleans up the job site, backed by our 10-Year Workmanship Warranty."],

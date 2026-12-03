@@ -24,3 +24,30 @@ export function checkBasicAuth(header: string | null | undefined, password: stri
   // Digests are always 32 bytes, so different lengths never throw and never leak length.
   return timingSafeEqual(digest(given), digest(expected)) ? 'ok' : 'unauthorized'
 }
+
+// ---- Roles (cockpit) ----------------------------------------------------------------------------------------------
+// Two passwords: DASHBOARD_PASSWORD = owner, DASHBOARD_STAFF_PASSWORD = staff (limited role). The owner password must be
+// configured or the whole dashboard is closed. A staff password that is short, unset, or identical to the owner one is
+// ignored (the owner role always wins). Routes never trust the role header below on its own: they re-check the
+// Authorization header with checkRole, so a matcher mistake cannot let a client choose its role.
+
+export type DashboardRole = 'owner' | 'staff'
+export const ROLE_HEADER = 'x-dashboard-role'
+
+export type RoleResult = { result: AuthResult; role: DashboardRole | null }
+
+export function checkRole(
+  header: string | null | undefined,
+  ownerPassword: string | undefined,
+  staffPassword?: string | undefined,
+): RoleResult {
+  const owner = checkBasicAuth(header, ownerPassword)
+  if (owner === 'not_configured') return { result: 'not_configured', role: null }
+  // Evaluate both checks every time so timing does not reveal which password was configured.
+  const ownerPw = typeof ownerPassword === 'string' ? ownerPassword.trim() : ''
+  const staffPw = typeof staffPassword === 'string' ? staffPassword.trim() : ''
+  const staff = staffPw.length >= MIN_PASSWORD_LENGTH && staffPw !== ownerPw ? checkBasicAuth(header, staffPw) : 'unauthorized'
+  if (owner === 'ok') return { result: 'ok', role: 'owner' }
+  if (staff === 'ok') return { result: 'ok', role: 'staff' }
+  return { result: 'unauthorized', role: null }
+}

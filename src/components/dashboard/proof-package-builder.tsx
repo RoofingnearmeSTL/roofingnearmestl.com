@@ -11,6 +11,7 @@ import { TOOLS } from "@/lib/proof-package/tools";
 import { deleteDraft, listDrafts, loadDraft, saveDraft, type DraftSummary } from "@/lib/proof-package/drafts";
 import { certificatePages, logoDataUrl, MAX_PDF_PAGES, pdfToPages, pdfToText, photoToStored } from "@/lib/proof-package/browser-files";
 import { COVER_AUTOFILL_LABELS, extractCoverFields, mergeCoverAutofill, type CoverAutofillField } from "@/lib/proof-package/autofill";
+import PublishToWebsite from "./publish-to-website";
 import { Area, btnLine, btnMain, Card, Check, Pick, small, Sub, Text, ToolLink } from "./proof-package-fields";
 
 // Evidence package builder (owner dashboard), laid out like Mike's own evidence package. Photos and documents never
@@ -369,7 +370,7 @@ export default function ProofPackageBuilder() {
             )}
           </div>
 
-          <Card title="Drafts" hint="Everything is saved in this browser on this computer only. Photos are never uploaded.">
+          <Card title="Drafts" hint="Everything is saved in this browser on this computer only. Photos are never uploaded unless you use Publish to website.">
             <div className="flex flex-wrap items-end gap-2">
               <label className="block flex-1 text-sm font-bold">Open a draft
                 <select className="mt-1 block min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 font-normal" value={drafts.some((d) => d.id === pkg.id) ? pkg.id : ""} onChange={(e) => openDraft(e.target.value)}>
@@ -712,6 +713,8 @@ export default function ProofPackageBuilder() {
               ))}
             </ul>
           </Card>
+
+          <PublishToWebsite seed={pkg.photos.flatMap((ph) => (files[ph.fileId] ? [{ id: ph.id, dataUrl: files[ph.fileId].dataUrl, caption: ph.caption }] : []))} />
         </>
       )}
     </div>

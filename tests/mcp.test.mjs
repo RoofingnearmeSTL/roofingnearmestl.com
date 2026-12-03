@@ -13,6 +13,7 @@ function mockClient(resolve, seen = []) {
     const builder = {
       select(cols, opt) { ops.select = cols; if (opt) { ops.head = !!opt.head; ops.count = opt.count ?? null }; return builder },
       eq(col, val) { ops.filters.push(['eq', col, val]); return builder },
+      neq(col, val) { ops.filters.push(['neq', col, val]); return builder },
       gte(col, val) { ops.filters.push(['gte', col, val]); return builder },
       order(col, o) { ops.order = [col, o]; return builder },
       limit(n) { ops.limit = n; return builder },
@@ -73,18 +74,19 @@ test('initialize returns protocol 2024-11-05, serverInfo and tools capability', 
   assert.equal(r.status, 200)
   assert.equal(r.data.result.protocolVersion, '2024-11-05')
   assert.ok(r.data.result.serverInfo.name)
-  assert.deepEqual(r.data.result.capabilities, { tools: {} })
+  assert.deepEqual(r.data.result.capabilities, { tools: {}, prompts: {} })
+  assert.match(r.data.result.instructions, /context_pack/)
 })
 
-test('tools/list returns all ten read-only tools with schemas', async () => {
+test('tools/list still returns the ten original read-only tools (plus the brain tools) with schemas', async () => {
   const { call } = load()
   const r = await call(req({ jsonrpc: '2.0', id: 2, method: 'tools/list' }))
   assert.equal(r.status, 200)
   const names = r.data.result.tools.map((t) => t.name)
-  assert.deepEqual(
-    [...names].sort(),
-    ['ad_metrics_summary', 'brain_note', 'brain_recent', 'brain_search', 'business_snapshot', 'competitor_analyze', 'competitor_intel', 'leads_recent', 'metrics', 'recommendations_list'],
-  )
+  for (const n of ['ad_metrics_summary', 'brain_note', 'brain_recent', 'brain_search', 'business_snapshot', 'competitor_analyze', 'competitor_intel', 'leads_recent', 'metrics', 'recommendations_list']) {
+    assert.ok(names.includes(n), `missing ${n}`)
+  }
+  assert.ok(names.includes('context_pack') && names.includes('queue_add'))
   for (const t of r.data.result.tools) {
     assert.equal(typeof t.description, 'string')
     assert.equal(t.inputSchema.type, 'object')
@@ -130,10 +132,11 @@ test('tools/call shapes leads_recent rows and only selects allow-listed columns'
   const leadsOp = seen.find((o) => o.table === 'leads')
   assert.ok(!leadsOp.select.includes('*'))
   assert.ok(!/gclid|fbclid|gbraid|wbraid|landing_page|page_url/.test(leadsOp.select))
+  assert.deepEqual(leadsOp.filters.find((f) => f[0] === 'neq'), ['neq', 'status', 'test']) // T-18: test leads left out
 })
 
 test('business_snapshot summarises counts and the latest run', async () => {
-  const { client } = mockClient((ops) => {
+  const { client, seen } = mockClient((ops) => {
     if (ops.table === 'recommendations') return { data: null, error: null, count: 4 }
     if (ops.table === 'leads') return { data: null, error: null, count: 9 }
     if (ops.table === 'competitor_changes') return { data: [{ scan_date: '2026-11-15' }], error: null }
@@ -145,6 +148,7 @@ test('business_snapshot summarises counts and the latest run', async () => {
   const payload = JSON.parse(r.data.result.content[0].text)
   assert.equal(payload.open_recommendations, 4)
   assert.equal(payload.leads_last_14_days, 9)
+  assert.deepEqual(seen.find((o) => o.table === 'leads').filters.find((f) => f[0] === 'neq'), ['neq', 'status', 'test'])
   assert.equal(payload.latest_competitor_scan, '2026-11-15')
   assert.equal(payload.latest_sync_run.state, 'ok')
 })

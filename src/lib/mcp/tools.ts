@@ -1,17 +1,23 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { MissingTableError, StoreError, isMissingTable, safeCode } from '../data-store/errors'
+import { DATA_TOOLS } from './tools-data'
+import { FILE_TOOLS } from './tools-files'
+import { MEMORY_TOOLS } from './tools-memory'
+import { QUEUE_TOOLS } from './tools-queue'
+import { SKILL_TOOLS } from './tools-skills'
+import type { ToolDef } from './tools-shared'
 
-// Read-only MCP tools over the existing data store (DATA-03/DATA-04 tables + the leads table). Each tool is a pure
+// MCP tools. The tools defined in this file are read-only over the existing data store (DATA-03/DATA-04 tables + the
+// leads table); the brain write tools (memory, skills, folders, files, queue, facts, reports, rankings) live in
+// tools-*.ts and are merged into TOOL_DEFS at the bottom. Each tool is a pure
 // function of a Supabase client and its arguments, so it is unit-testable with a mocked client (tests/mcp.test.mjs).
 // Nothing here opens the data to the public: the route handler (src/app/api/mcp/route.ts) gates every call behind the
-// MCP_AUTH_TOKEN bearer, and serverSupabase() uses the server-only service-role key. Queries are read-only (no insert,
-// update, delete). Column lists are explicit allow-lists; never select '*'. "Tables not set up" is handled by the
+// MCP_AUTH_TOKEN bearer (or OAuth token), and serverSupabase() uses the server-only service-role key. The tools in this
+// file never insert, update or delete. Column lists are explicit allow-lists; never select '*'. "Tables not set up" is handled by the
 // dispatcher (null client / MissingTableError) as a clear tool result, never a crash.
 
 export const MIGRATION_HINT =
-  'Run supabase/migrations/20261109120000_data_store_dashboard_v1.sql in the Supabase SQL Editor'
+  'Run supabase/migrations/20261109120000_data_store_dashboard_v1.sql and 20261201120000_automation_system.sql in the Supabase SQL Editor'
 
-type Args = Record<string, unknown>
 type Row = Record<string, unknown>
 type DbErr = { code?: unknown } | null | undefined
 
@@ -54,14 +60,7 @@ function snippet(body: unknown): string {
   return (typeof body === 'string' ? body : '').replace(/\s+/g, ' ').trim().slice(0, 240)
 }
 
-export type ToolDef = {
-  name: string
-  description: string
-  inputSchema: Record<string, unknown>
-  // false = the tool never touches the database, so the dispatcher must not refuse it when Supabase is unset.
-  needsDb?: boolean
-  run: (client: SupabaseClient, args: Args) => Promise<unknown>
-}
+export type { ToolDef }
 
 // ---- competitor_analyze helpers (single-page, on-demand; no crawling) ----
 const FETCH_TIMEOUT_MS = 10_000
@@ -193,7 +192,7 @@ export function analyzeHtml(html: string, finalUrl: URL) {
   }
 }
 
-export const TOOL_DEFS: ToolDef[] = [
+const READ_TOOL_DEFS: ToolDef[] = [
   {
     name: 'brain_search',
     description:
@@ -554,6 +553,7 @@ export const TOOL_DEFS: ToolDef[] = [
         .from('leads')
         .select(cols)
         .gte('created_at', since)
+        .neq('status', 'test') // T-18: leads marked as tests in the cockpit never count as pipeline
         .order('created_at', { ascending: false })
         .limit(limit)
       throwOn(res.error as DbErr, 'leads')
@@ -589,7 +589,7 @@ export const TOOL_DEFS: ToolDef[] = [
       const since = sinceIso(14)
       const openRecs = await client.from('recommendations').select('rec_id', { count: 'exact', head: true }).eq('is_open', true)
       throwOn(openRecs.error as DbErr, 'recommendations')
-      const leads14 = await client.from('leads').select('created_at', { count: 'exact', head: true }).gte('created_at', since)
+      const leads14 = await client.from('leads').select('created_at', { count: 'exact', head: true }).gte('created_at', since).neq('status', 'test')
       throwOn(leads14.error as DbErr, 'leads')
       const scan = await client.from('competitor_changes').select('scan_date').order('scan_date', { ascending: false }).limit(1)
       throwOn(scan.error as DbErr, 'competitor_changes')
@@ -620,9 +620,23 @@ export const TOOL_DEFS: ToolDef[] = [
   },
 ]
 
+// Original read-only tools first (unchanged), then the brain write tools from tools-*.ts.
+export const TOOL_DEFS: ToolDef[] = [...READ_TOOL_DEFS, ...MEMORY_TOOLS, ...SKILL_TOOLS, ...FILE_TOOLS, ...QUEUE_TOOLS, ...DATA_TOOLS]
+
 export const TOOLS: Map<string, ToolDef> = new Map(TOOL_DEFS.map((t) => [t.name, t]))
 
 // Public listing (MCP tools/list): name, description and input schema only — never the run implementation.
 export function toolList(): { name: string; description: string; inputSchema: Record<string, unknown> }[] {
   return TOOL_DEFS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
+}
+
+// tools/list for MCP clients: the same list plus annotations (readOnlyHint) so clients can ask before a write. The
+// cockpit uses toolList() above, which keeps the plain name/description/inputSchema shape.
+export function mcpToolList(): { name: string; description: string; inputSchema: Record<string, unknown>; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[] {
+  return TOOL_DEFS.map(({ name, description, inputSchema, write }) => ({
+    name,
+    description,
+    inputSchema,
+    annotations: { readOnlyHint: write !== true, destructiveHint: false },
+  }))
 }
