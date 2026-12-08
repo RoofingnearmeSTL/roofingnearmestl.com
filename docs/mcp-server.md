@@ -44,6 +44,7 @@ Read tools:
 | `rankings_local(days=30, metric?, limit=200)` | Local Falcon map rankings by area (from `metrics_daily`: the weekly API pull and dashboard CSV imports) |
 | `keyword_ideas(seeds, geo?)` | Google Keyword Planner ideas (needs the Google Ads keys; says so when missing) |
 | `connections_status(only_missing?)` | Which outside services are switched on and the setting names still missing (names only, never values; see `docs/automation-setup.md`) |
+| `roof_report_build(kind, address, city_state_zip, ...)` | Builds a roof report as one self-contained HTML document: `kind: "homeowner"` is the Roof System Report in the look of the public sample, `kind: "evidence"` is the insurance Roof System Evidence Package. Stores and logs nothing; never shows a price in the homeowner report; refuses roof work for Illinois addresses. Photos are attachment ids held by the calling app and are written as `/__attachment__/{id}` image paths. The result has two parts: a text summary `{ ok, kind, title, photos, pages_hint, notes }` and a `resource` part (`uri: report://roofingnearmestl/{filename}`, `mimeType: text/html`, `title`, `text`: the HTML) |
 
 Write tools (annotated `readOnlyHint: false`; they refuse anything that looks like a key, token or password):
 
