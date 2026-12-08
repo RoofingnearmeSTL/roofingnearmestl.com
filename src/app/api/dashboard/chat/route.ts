@@ -62,7 +62,8 @@ export async function POST(req: Request) {
   const runTool = async (name: string, input: Record<string, unknown>) => {
     const out = await callTool(name, input, ctx)
     if ('__unknownTool' in out) return { text: 'Unknown tool.', isError: true }
-    return { text: out.content.map((c) => c.text).join('\n'), isError: out.isError === true }
+    // Text parts only: a document a tool returns (roof_report_build) is not passed back into the chat.
+    return { text: out.content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('\n'), isError: out.isError === true }
   }
 
   const encoder = new TextEncoder()

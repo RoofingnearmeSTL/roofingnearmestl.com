@@ -59,11 +59,40 @@ function error(id: JsonRpcId, code: number, message: string, data?: unknown): Rp
   return { jsonrpc: '2.0', id, error: data === undefined ? { code, message } : { code, message, data } }
 }
 
-export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean }
+export type ToolTextPart = { type: 'text'; text: string }
+export type ToolResourcePart = { type: 'resource'; resource: { uri: string; mimeType: 'text/html'; title: string; text: string } }
+// The first part is always text; a document tool adds one resource part after it.
+export type ToolResult = { content: [ToolTextPart, ...(ToolTextPart | ToolResourcePart)[]]; isError?: boolean }
 
 function textResult(value: unknown, isError = false): ToolResult {
   const out: ToolResult = { content: [{ type: 'text' as const, text: JSON.stringify(value) }] }
   return isError ? { ...out, isError: true } : out
+}
+
+// A tool may return a document (roof_report_build): an object with a `document` key shaped { title, filename, html }.
+// The dispatcher then answers with the rest of the object as the text part and the document as an embedded resource,
+// so the host app can save and show it without the HTML passing through the chat text. Every other tool result is
+// plain text, exactly as before.
+type ToolDocument = { title: string; filename: string; html: string }
+
+function documentOf(value: unknown): { rest: Record<string, unknown>; document: ToolDocument } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const { document, ...rest } = value as Record<string, unknown>
+  if (!document || typeof document !== 'object') return null
+  const d = document as Record<string, unknown>
+  if (typeof d.title !== 'string' || typeof d.filename !== 'string' || typeof d.html !== 'string') return null
+  return { rest, document: { title: d.title, filename: d.filename, html: d.html } }
+}
+
+function toolOutput(value: unknown): ToolResult {
+  const doc = documentOf(value)
+  if (!doc) return textResult(value)
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(doc.rest) },
+      { type: 'resource', resource: { uri: 'report://roofingnearmestl/' + doc.document.filename, mimeType: 'text/html', title: doc.document.title, text: doc.document.html } },
+    ],
+  }
 }
 
 // Run one tool and shape it as an MCP tool result. A missing data store (null client / MissingTableError) and query
@@ -76,7 +105,7 @@ export async function callTool(name: unknown, args: unknown, ctx: Ctx): Promise<
   const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
   try {
     const toolCtx: ToolCtx = { env: ctx.env ?? process.env, fetchImpl: ctx.fetchImpl }
-    return textResult(await tool.run(client as SupabaseClient, a, toolCtx))
+    return toolOutput(await tool.run(client as SupabaseClient, a, toolCtx))
   } catch (e) {
     if (e instanceof ToolInputError) return textResult({ error: 'invalid_input', reason: e.reason }, true)
     if (e instanceof StoreError && /^(bad_|too_large)/.test(e.code)) return textResult({ error: 'invalid_input', reason: e.code }, true)

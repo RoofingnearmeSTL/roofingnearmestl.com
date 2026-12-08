@@ -3,6 +3,7 @@ import { DATA_TOOLS } from './tools-data'
 import { FILE_TOOLS } from './tools-files'
 import { MEMORY_TOOLS } from './tools-memory'
 import { QUEUE_TOOLS } from './tools-queue'
+import { REPORT_TOOLS } from './tools-reports'
 import { SKILL_TOOLS } from './tools-skills'
 import type { ToolDef } from './tools-shared'
 
@@ -620,8 +621,8 @@ const READ_TOOL_DEFS: ToolDef[] = [
   },
 ]
 
-// Original read-only tools first (unchanged), then the brain write tools from tools-*.ts.
-export const TOOL_DEFS: ToolDef[] = [...READ_TOOL_DEFS, ...MEMORY_TOOLS, ...SKILL_TOOLS, ...FILE_TOOLS, ...QUEUE_TOOLS, ...DATA_TOOLS]
+// Original read-only tools first (unchanged), then the brain write tools from tools-*.ts, then the roof report builder.
+export const TOOL_DEFS: ToolDef[] = [...READ_TOOL_DEFS, ...MEMORY_TOOLS, ...SKILL_TOOLS, ...FILE_TOOLS, ...QUEUE_TOOLS, ...DATA_TOOLS, ...REPORT_TOOLS]
 
 export const TOOLS: Map<string, ToolDef> = new Map(TOOL_DEFS.map((t) => [t.name, t]))
 
