@@ -4,7 +4,8 @@ import { getAdsAccessToken } from './auth'
 // Thin Google Ads REST client (searchStream for reads, :mutate for writes). Pinned API version: v26 (released Oct 2026,
 // sunsets Nov 2027; v23 sunsets Feb 2027). Env: GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET,
 // GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_CUSTOMER_ID (+ optional GOOGLE_ADS_LOGIN_CUSTOMER_ID for a manager account).
-// Errors are fixed strings with an HTTP status only: Google error bodies can echo account details.
+// Errors are fixed strings: the HTTP status plus Google's own error code names (adsErrorCodes). Never the message text
+// or the rest of the body, which can echo account details.
 
 export const ADS_API_VERSION = 'v26'
 export const ADS_BASE = `https://googleads.googleapis.com/${ADS_API_VERSION}`
@@ -34,6 +35,35 @@ export function adsHeaders(env: Env, token: string): Record<string, string> {
   return h
 }
 
+const CODE_NAME = /^[A-Z][A-Z0-9_]{2,60}$/
+
+// Why Google refused, as its fixed code names only (e.g. "PERMISSION_DENIED, USER_PERMISSION_DENIED"). The names come
+// from Google's published enums, so they say what to fix without carrying anything about the account.
+export async function adsErrorCodes(res: Response): Promise<string> {
+  let body: unknown
+  try {
+    body = await res.json()
+  } catch {
+    return ''
+  }
+  const first = Array.isArray(body) ? body[0] : body
+  const error = (first as { error?: { status?: unknown; details?: unknown } } | null)?.error
+  const names: unknown[] = [error?.status]
+  for (const detail of Array.isArray(error?.details) ? error.details : []) {
+    for (const item of Array.isArray((detail as { errors?: unknown })?.errors) ? (detail as { errors: unknown[] }).errors : []) {
+      const code = (item as { errorCode?: unknown })?.errorCode
+      if (code && typeof code === 'object') names.push(...Object.values(code))
+    }
+  }
+  const safe = names.filter((n): n is string => typeof n === 'string' && CODE_NAME.test(n))
+  return [...new Set(safe)].slice(0, 4).join(', ')
+}
+
+export async function adsHttpError(label: string, res: Response): Promise<string> {
+  const codes = await adsErrorCodes(res)
+  return codes ? `${label} http ${res.status} (${codes})` : `${label} http ${res.status}`
+}
+
 export type AdsSession = { env: Env; token: string; fetchImpl?: typeof fetch }
 
 export async function openAdsSession(env: Env, fetchImpl?: typeof fetch): Promise<AdsSession> {
@@ -46,7 +76,7 @@ async function adsPost(s: AdsSession, path: string, body: unknown): Promise<unkn
     headers: adsHeaders(s.env, s.token),
     body: JSON.stringify(body),
   }, 30000)
-  if (!res.ok) throw new Error(`google ads http ${res.status}`)
+  if (!res.ok) throw new Error(await adsHttpError('google ads', res))
   return res.json()
 }
 

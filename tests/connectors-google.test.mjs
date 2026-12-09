@@ -196,6 +196,20 @@ test('Keyword Planner: empty seeds and http errors give fixed safe errors', asyn
   assert.equal(f.calls.find((c) => c.url.includes('generateKeywordIdeas')).body.geoTargetConstants[0], 'geoTargetConstants/2840')
 })
 
+test('Ads errors name Google\'s error codes and nothing else from the body', async () => {
+  const body = { error: { code: 403, status: 'PERMISSION_DENIED', message: 'account 123-456-7890 jane@example.com', details: [{ requestId: 'abc', errors: [
+    { errorCode: { authorizationError: 'USER_PERMISSION_DENIED' }, message: 'User jane@example.com has no access' },
+    { errorCode: { authorizationError: 'not a code name' } },
+  ] }] } }
+  const f = mockFetch([['oauth2', json({ access_token: 't' })], ['geoTargetConstants:suggest', json({}, 500)], [':generateKeywordIdeas', json(body, 403)]])
+  const r = await planner.keywordIdeas(ADS_ENV, { seeds: ['x'] }, f)
+  assert.equal(r.error, 'keyword planner http 403 (PERMISSION_DENIED, USER_PERMISSION_DENIED)')
+  // searchStream wraps the error in an array; a body that is not JSON still gives the plain status.
+  const client = L('ads-client')
+  assert.equal(await client.adsHttpError('google ads', json([body], 403)), 'google ads http 403 (PERMISSION_DENIED, USER_PERMISSION_DENIED)')
+  assert.equal(await client.adsHttpError('google ads', { ok: false, status: 502, json: async () => { throw new Error('html') } }), 'google ads http 502')
+})
+
 test('GP-05 plan: exact lists from Growth Plan v4, never-block terms stay open', () => {
   assert.deepEqual(plan.NEGATIVES_PHRASE, ['free roof replacement', 'roof for free', 'roof replaced for free', 'habitat for humanity', '$99 roof', 'window replacement'])
   assert.deepEqual(plan.NEGATIVES_EXACT, ['home improvements', 'home improvement', 'home repairs', 'roofyou com', 'us roofing', 'roofing 101'])
