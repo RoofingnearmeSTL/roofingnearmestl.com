@@ -74,17 +74,19 @@ Existing settings used: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 
 
 ### 3c. Google Ads API: numbers, Keyword Planner, negatives, remarketing (T-08, T-15, GP-05)
 
-1. Google Ads, Tools, API Center: request a **developer token** (Basic access).
-2. Google Cloud: an OAuth client (Desktop app); get a **refresh token** for the `https://www.googleapis.com/auth/adwords` scope
+1. Google Cloud Console, in the project that will own the OAuth client: enable the **Google Ads API** and apply for an
+   access level on its Overview page (Explorer is granted quickly; Keyword Planner may need Basic). Google retired
+   developer tokens on Sept 9 2026, so there is nothing to request in Google Ads' API Center any more.
+2. Google Cloud: an OAuth client in that project; get a **refresh token** for the `https://www.googleapis.com/auth/adwords` scope
    while signed in as a user with access to the Ads account.
 
 | Setting | Value | What it unlocks |
 | --- | --- | --- |
-| `GOOGLE_ADS_DEVELOPER_TOKEN` | from API Center | Ads metrics daily, the `keyword_ideas` tool, the apply script. |
-| `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | the OAuth client | Same; also reused to refresh the Business Profile token (3e). |
+| `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | the OAuth client | Ads metrics daily, the `keyword_ideas` tool, the apply script. Also reused to refresh the Business Profile token (3e). |
 | `GOOGLE_ADS_REFRESH_TOKEN` | from step 2 | Same. |
 | `GOOGLE_ADS_CUSTOMER_ID` | the Ads account id, digits only | Same. |
 | `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | only if you reach the account through a manager (MCC) account: its id, digits only | Same. |
+| `GOOGLE_ADS_DEVELOPER_TOKEN` | optional. Google retired developer tokens on Sept 9 2026; access now belongs to the Google Cloud project behind the OAuth client (apply on the Google Ads API page in Cloud Console). Leave it unset. A real token that is set is still sent; a filler such as `unused` is ignored. | Nothing by itself. |
 | `ADS_AUTOMATION` | `on` in your terminal only when you mean to change the ad account | Without it every ad script is a dry run. |
 
 The ad-account changes (GP-05: phrase + exact negatives on both campaigns, the four Search keywords, Presence targeting,

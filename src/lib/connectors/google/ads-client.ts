@@ -2,8 +2,9 @@ import { envPresent, fetchWithTimeout } from '../types'
 import { getAdsAccessToken } from './auth'
 
 // Thin Google Ads REST client (searchStream for reads, :mutate for writes). Pinned API version: v26 (released Oct 2026,
-// sunsets Nov 2027; v23 sunsets Feb 2027). Env: GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET,
-// GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_CUSTOMER_ID (+ optional GOOGLE_ADS_LOGIN_CUSTOMER_ID for a manager account).
+// sunsets Nov 2027; v23 sunsets Feb 2027). Env: GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN,
+// GOOGLE_ADS_CUSTOMER_ID (+ optional GOOGLE_ADS_LOGIN_CUSTOMER_ID for a manager account, and optional
+// GOOGLE_ADS_DEVELOPER_TOKEN for an account that still has one).
 // Errors are fixed strings: the HTTP status plus Google's own error code names (adsErrorCodes). Never the message text
 // or the rest of the body, which can echo account details.
 
@@ -12,7 +13,9 @@ export const ADS_BASE = `https://googleads.googleapis.com/${ADS_API_VERSION}`
 
 type Env = Record<string, string | undefined>
 
-export const ADS_REQUIRED_ENV = ['GOOGLE_ADS_DEVELOPER_TOKEN', 'GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET', 'GOOGLE_ADS_REFRESH_TOKEN', 'GOOGLE_ADS_CUSTOMER_ID']
+// Google retired developer tokens on Sept 9 2026: API access now belongs to the Google Cloud project behind the OAuth
+// client, so the token is no longer required. One that is set is still sent, unless it is only a filler word.
+export const ADS_REQUIRED_ENV = ['GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET', 'GOOGLE_ADS_REFRESH_TOKEN', 'GOOGLE_ADS_CUSTOMER_ID']
 
 export const adsConfigured = (env: Env): boolean => envPresent(env, ...ADS_REQUIRED_ENV)
 
@@ -24,12 +27,21 @@ export function customerId(env: Env): string {
   return id
 }
 
+const FILLER_TOKENS = new Set(['unused', 'none', 'null', 'na', 'n/a', 'placeholder', 'todo', 'tbd', 'x', '-'])
+
+/** The developer token to send, or '' when none is set or the value is a filler typed in to satisfy the old requirement. */
+export function realDeveloperToken(env: Env): string {
+  const token = (env.GOOGLE_ADS_DEVELOPER_TOKEN ?? '').trim()
+  return FILLER_TOKENS.has(token.toLowerCase()) ? '' : token
+}
+
 export function adsHeaders(env: Env, token: string): Record<string, string> {
   const h: Record<string, string> = {
     authorization: `Bearer ${token}`,
-    'developer-token': env.GOOGLE_ADS_DEVELOPER_TOKEN ?? '',
     'content-type': 'application/json',
   }
+  const developerToken = realDeveloperToken(env)
+  if (developerToken) h['developer-token'] = developerToken
   const login = digitsOnly(env.GOOGLE_ADS_LOGIN_CUSTOMER_ID)
   if (login) h['login-customer-id'] = login
   return h
