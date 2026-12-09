@@ -1,5 +1,5 @@
 import { fetchWithTimeout, notConfigured, runConnector, type Connector, type ConnectorResult } from '../types'
-import { ADS_BASE, adsConfigured, adsHeaders, customerId, openAdsSession } from './ads-client'
+import { ADS_BASE, adsConfigured, adsHeaders, adsHttpError, customerId, openAdsSession } from './ads-client'
 
 // Google Ads Keyword Planner ideas (generateKeywordIdeas). Signature fixed by WP-A; this is the real body.
 // Env: GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN,
@@ -65,7 +65,7 @@ const connector: Connector = {
       headers: adsHeaders(ctx.env, s.token),
       body: JSON.stringify({ keywordSeed: { keywords: seeds }, geoTargetConstants: [geo], language: ENGLISH, keywordPlanNetwork: 'GOOGLE_SEARCH', pageSize: 100 }),
     }, 30000)
-    if (!res.ok) return { ok: false, error: `keyword planner http ${res.status}` }
+    if (!res.ok) return { ok: false, error: await adsHttpError('keyword planner', res) }
     const j = (await res.json()) as { results?: Idea[] }
     const ideas = ideasFromResponse(j.results ?? [])
     return { ok: true, ideas } as ConnectorResult & { ideas: KeywordIdea[] }
