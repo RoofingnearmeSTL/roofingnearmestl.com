@@ -81,7 +81,7 @@ export const DATA_TOOLS: ToolDef[] = [
       const geo = strArg(args.geo, 80) || undefined
       const r = await keywordIdeas(ctx?.env ?? process.env, { seeds, geo }, ctx?.fetchImpl)
       if (r.skipped === 'not_configured') {
-        return { ok: true, configured: false, hint: 'Google Ads keys are not set yet (GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_CUSTOMER_ID).' }
+        return { ok: true, configured: false, hint: 'Google Ads keys are not set yet (GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_CUSTOMER_ID).' }
       }
       return { ok: r.ok, configured: true, ideas: (r.ideas ?? []).slice(0, 100), ...(r.error ? { error: r.error } : {}) }
     },

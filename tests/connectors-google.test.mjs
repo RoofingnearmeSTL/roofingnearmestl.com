@@ -196,6 +196,19 @@ test('Keyword Planner: empty seeds and http errors give fixed safe errors', asyn
   assert.equal(f.calls.find((c) => c.url.includes('generateKeywordIdeas')).body.geoTargetConstants[0], 'geoTargetConstants/2840')
 })
 
+test('the developer token is optional: a real one is sent, a filler or none is left out', () => {
+  const adsClient = L('ads-client')
+  const base = { ...ADS_ENV }
+  delete base.GOOGLE_ADS_DEVELOPER_TOKEN
+  assert.equal(adsClient.adsConfigured(base), true)
+  assert.equal('developer-token' in adsClient.adsHeaders(base, 'tok'), false)
+  for (const filler of ['unused', ' Unused ', 'none', 'placeholder', 'x', '']) {
+    assert.equal('developer-token' in adsClient.adsHeaders({ ...base, GOOGLE_ADS_DEVELOPER_TOKEN: filler }, 'tok'), false, filler)
+  }
+  assert.equal(adsClient.adsHeaders({ ...base, GOOGLE_ADS_DEVELOPER_TOKEN: ' AbCdEfGhIjKlMnOpQrStUv ' }, 'tok')['developer-token'], 'AbCdEfGhIjKlMnOpQrStUv')
+  assert.equal(adsClient.adsConfigured({ ...base, GOOGLE_ADS_REFRESH_TOKEN: '' }), false)
+})
+
 test('Ads errors name Google\'s error codes and nothing else from the body', async () => {
   const body = { error: { code: 403, status: 'PERMISSION_DENIED', message: 'account 123-456-7890 jane@example.com', details: [{ requestId: 'abc', errors: [
     { errorCode: { authorizationError: 'USER_PERMISSION_DENIED' }, message: 'User jane@example.com has no access' },

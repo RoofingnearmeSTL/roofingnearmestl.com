@@ -2,8 +2,8 @@ import { fetchWithTimeout, notConfigured, runConnector, type Connector, type Con
 import { ADS_BASE, adsConfigured, adsHeaders, adsHttpError, customerId, openAdsSession } from './ads-client'
 
 // Google Ads Keyword Planner ideas (generateKeywordIdeas). Signature fixed by WP-A; this is the real body.
-// Env: GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN,
-// GOOGLE_ADS_CUSTOMER_ID (+ GOOGLE_ADS_LOGIN_CUSTOMER_ID). Not configured => { ok: true, skipped: 'not_configured' }.
+// Env: GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_CUSTOMER_ID
+// (+ GOOGLE_ADS_LOGIN_CUSTOMER_ID). Not configured => { ok: true, skipped: 'not_configured' }.
 
 export type KeywordIdea = { keyword: string; avg_monthly_searches: number | null; low_bid_usd: number | null; high_bid_usd: number | null }
 
