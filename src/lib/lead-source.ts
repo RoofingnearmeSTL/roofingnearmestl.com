@@ -56,3 +56,14 @@ export function leadSourceLabel(lead: LeadSourceInput): string {
           : 'Direct (typed in, bookmark or app; no click ID)'
   return tags ? `${where} (tags: ${tags})` : where
 }
+
+/**
+ * The short value for RoofLink's own Source field (Mike, Dec 8 2026). It used to be "Website" for every lead, so no job
+ * ever looked like it came from an ad. Only a paid click ID changes it, and there are just three values, so RoofLink
+ * needs only two extra lead sources. The full wording stays in the job note.
+ */
+export function rooflinkSource(lead: LeadSourceInput): 'Google Ads' | 'Facebook Ads' | 'Website' {
+  if (text(lead.gclid) || text(lead.gbraid) || text(lead.wbraid)) return 'Google Ads'
+  if (text(lead.fbclid)) return 'Facebook Ads'
+  return 'Website'
+}

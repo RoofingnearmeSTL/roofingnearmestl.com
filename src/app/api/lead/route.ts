@@ -9,7 +9,7 @@ import { PHONES } from '../../../lib/business'
 import { buildCustomerEmail, escapeHtml, introVideoUrl } from '../../../lib/customer-email'
 import { ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, estimateEligible, estimateLeadFields, parseEstimateInputs, roughEstimate } from '../../../lib/estimate-offer'
 import { TOKEN_TTL_MS, sealEstimateToken } from '../../../lib/estimate-token'
-import { leadSourceLabel } from '../../../lib/lead-source'
+import { leadSourceLabel, rooflinkSource } from '../../../lib/lead-source'
 import { randomUUID } from 'node:crypto'
 
 // node:dns (email domain check) needs the Node.js runtime, which is also the Next 16 default.
@@ -367,7 +367,8 @@ export async function POST(req: Request) {
           ...(rest.length ? { last_name: rest.join(' ') } : {}),
           state,
           ...(zip5 ? { zipcode: zip5 } : {}),
-          source: 'Website',
+          // "Google Ads" or "Facebook Ads" for a paid click, else "Website" (src/lib/lead-source.ts).
+          source: rooflinkSource({ ...lead, referrer }),
           phone: leadValue(lead.phone),
           ...(lead.email ? { email: lead.email } : {}),
           customer: {
