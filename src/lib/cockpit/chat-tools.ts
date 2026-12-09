@@ -13,6 +13,7 @@ export function toolsForRole(role: DashboardRole, all: ToolInfo[]): ToolInfo[] {
 // null = allowed, otherwise a short reason returned to the model as the tool result.
 export function toolGuard(role: DashboardRole, name: string, input: unknown): string | null {
   if (role === 'owner') return null
+  if (name === 'tesseract_agent_run') return 'Only the owner can start an agent. Tell the person to ask the owner to start it; they can still read the result.'
   if (OWNER_ONLY_TOOLS.includes(name)) return 'Only the owner can do this. Tell the person the owner decides it on the home screen.'
   if (/fact/i.test(name) && input && typeof input === 'object') {
     for (const v of Object.values(input as Record<string, unknown>)) {

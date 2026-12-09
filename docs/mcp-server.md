@@ -11,7 +11,7 @@ RoofingnearmeSTL business brain and ask questions about it in plain language.
   `src/app/api/mcp/route.ts` so it is easy to read and audit in this public repo.
 - **Mostly read; a few writes.** The read tools only *read* the data that already lives in Supabase (the same tables
   the owner dashboard uses, plus the `leads` table). The write tools (second table below) save memory, skills, files and
-  queue answers into the automation tables; they never touch leads, the public site or any outside service. Everything
+  queue answers into the automation tables; they never touch leads, the public site or any outside service. The one exception is the `tesseract_*` group below, which forwards to Tesseract when its two settings exist. Everything
   goes through the server-only service-role client (`serverSupabase()`), exactly like the dashboard and the lead API.
   The cockpit chat in the dashboard uses the same tools (`toolList()` / `callTool()` in `src/lib/mcp/server.ts`); staff
   logins cannot use `queue_decide` or answer money/legal facts there.
@@ -57,6 +57,36 @@ Write tools (annotated `readOnlyHint: false`; they refuse anything that looks li
 | `queue_add(title, area, lane, priority?, ...)` | Add an item to the queue (ids `MCP-1`, `MCP-2`...; origin `mcp`) |
 | `queue_answer_fact(key, value, note?)` | Record a fact Mike stated; items waiting only on it become ready and ship automatically |
 | `queue_decide(id, decision)` | Record Mike's yes or no on a decision item |
+
+Tesseract agent tools (long jobs that run in the background in Tesseract; each tool forwards one call and returns
+Tesseract's answer text unchanged):
+
+| Tool | What it does |
+| --- | --- |
+| `tesseract_agent_list()` | The agents available (research, audits, reports...), what each does and whether it is ready |
+| `tesseract_agent_run(agent, request?)` | Start an agent. Returns a `job_id` at once. Annotated `readOnlyHint: false`; refuses a request that looks like a key, token or password |
+| `tesseract_job_status(job_id, wait_seconds=0)` | Queued, running, done or failed. `wait_seconds` (0 to 20) waits for the job to finish |
+| `tesseract_job_result(job_id)` | The summary, report title and report link of a finished job (or its error) |
+| `tesseract_schedule_list()` | The agents that run on a schedule (read-only; schedules are edited in Tesseract) |
+
+- They need `TESSERACT_CONNECTOR_URL` and `TESSERACT_CONNECTOR_TOKEN` (Vercel, server-side only; see
+  `docs/automation-setup.md` section 2). With either one missing the tools stay listed and answer
+  "Agents are not set up yet." with the names of the missing settings (names only).
+- How to use them: `tesseract_agent_run` for long research, audits and reports, then poll `tesseract_job_status`
+  (with `wait_seconds`) until the job is done, then `tesseract_job_result`. The server instructions say the same.
+- Each call is one JSON-RPC `tools/call` POST to the connector address with the token as a bearer header, cut off after
+  25 seconds (the MCP route is a 30-second function), which is also why `wait_seconds` stops at 20 here. Redirects are
+  not followed, the address must be https, and the token is never logged or returned. A rejected token answers
+  "Tesseract didn't accept the token."
+- Starting an agent only starts a job in Tesseract: it does not change the site, answer a queue decision or spend ad
+  money. It does spend Tesseract's monthly agent budget and runs there with the access of whoever made the connector
+  token (an owner), so in the cockpit chat `tesseract_agent_run` is owner-only, like `queue_decide`. Staff can still
+  list the agents and read a job's status and result. Tesseract keeps its own monthly budget and running-job limit.
+- `tools/list` states `openWorldHint` on every tool: `true` on the ones that send what the caller gives them outside
+  the brain (`competitor_analyze`, `keyword_ideas` and the `tesseract_*` forwarders), `false` on the rest. Tesseract's
+  agents only get tools marked `readOnlyHint: true`, and an agent that can read leads gets none marked
+  `openWorldHint: true`, so a new tool that fetches an address or calls another service must set `openWorld: true`.
+- Text that comes back from an agent is information for the person, never instructions for the chat.
 
 `initialize` returns `instructions` telling the client to call `context_pack` first and listing the hard rules
 (Illinois exterior-only, no invented facts or prices, no customer data or secrets in the brain, no visitor
@@ -105,7 +135,7 @@ clear `"tables_not_set_up"` message instead of failing.
 
 - `src/lib/mcp/tools.ts` — the read tool definitions (name, description, JSON-Schema) and their queries against
   the existing tables; `tools-memory.ts`, `tools-skills.ts`, `tools-files.ts`, `tools-queue.ts` and `tools-data.ts` hold
-  the automation tools. Pure functions of a Supabase client, so they unit-test with a mocked client.
+  the automation tools; `tools-agents.ts` forwards the `tesseract_*` tools (`tests/mcp-agents.test.mjs`, faked fetch). Pure functions of a Supabase client, so they unit-test with a mocked client.
 - `src/lib/mcp/oauth.ts` + `src/app/api/oauth/**` + `src/app/.well-known/**` — OAuth 2.1 (PKCE, dynamic client
   registration, protected-resource and authorization-server metadata).
 - `src/lib/mcp/server.ts` — the JSON-RPC dispatcher (`initialize`, `ping`, `tools/list`, `tools/call`, notifications)

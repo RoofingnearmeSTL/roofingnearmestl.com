@@ -1,4 +1,5 @@
 import { MissingTableError, StoreError, isMissingTable, safeCode } from '../data-store/errors'
+import { AGENT_TOOLS } from './tools-agents'
 import { DATA_TOOLS } from './tools-data'
 import { FILE_TOOLS } from './tools-files'
 import { MEMORY_TOOLS } from './tools-memory'
@@ -448,6 +449,7 @@ const READ_TOOL_DEFS: ToolDef[] = [
       additionalProperties: false,
     },
     needsDb: false,
+    openWorld: true,
     async run(_client, args) {
       const raw = strArg(args.url, 2000)
       let current = parseHttpUrl(raw)
@@ -621,8 +623,9 @@ const READ_TOOL_DEFS: ToolDef[] = [
   },
 ]
 
-// Original read-only tools first (unchanged), then the brain write tools from tools-*.ts, then the roof report builder.
-export const TOOL_DEFS: ToolDef[] = [...READ_TOOL_DEFS, ...MEMORY_TOOLS, ...SKILL_TOOLS, ...FILE_TOOLS, ...QUEUE_TOOLS, ...DATA_TOOLS, ...REPORT_TOOLS]
+// Original read-only tools first (unchanged), then the brain write tools from tools-*.ts, the roof report builder, and
+// the tools that forward to Tesseract's agents.
+export const TOOL_DEFS: ToolDef[] = [...READ_TOOL_DEFS, ...MEMORY_TOOLS, ...SKILL_TOOLS, ...FILE_TOOLS, ...QUEUE_TOOLS, ...DATA_TOOLS, ...REPORT_TOOLS, ...AGENT_TOOLS]
 
 export const TOOLS: Map<string, ToolDef> = new Map(TOOL_DEFS.map((t) => [t.name, t]))
 
@@ -631,13 +634,14 @@ export function toolList(): { name: string; description: string; inputSchema: Re
   return TOOL_DEFS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
 }
 
-// tools/list for MCP clients: the same list plus annotations (readOnlyHint) so clients can ask before a write. The
-// cockpit uses toolList() above, which keeps the plain name/description/inputSchema shape.
-export function mcpToolList(): { name: string; description: string; inputSchema: Record<string, unknown>; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[] {
-  return TOOL_DEFS.map(({ name, description, inputSchema, write }) => ({
+// tools/list for MCP clients: the same list plus annotations so clients can ask before a write (readOnlyHint) and can
+// tell which tools reach outside the brain (openWorldHint, always stated: a client must not have to guess). The cockpit
+// uses toolList() above, which keeps the plain name/description/inputSchema shape.
+export function mcpToolList(): { name: string; description: string; inputSchema: Record<string, unknown>; annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean } }[] {
+  return TOOL_DEFS.map(({ name, description, inputSchema, write, openWorld }) => ({
     name,
     description,
     inputSchema,
-    annotations: { readOnlyHint: write !== true, destructiveHint: false },
+    annotations: { readOnlyHint: write !== true, destructiveHint: false, openWorldHint: openWorld === true },
   }))
 }

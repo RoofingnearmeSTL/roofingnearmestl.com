@@ -74,6 +74,7 @@ export const DATA_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
     needsDb: false,
+    openWorld: true,
     async run(_client, args, ctx) {
       const seeds = strListArg(args.seeds, 10, 80)
       if (seeds.length === 0) return { ok: false, error: 'bad_seeds: give 1 to 10 seed keywords' }
