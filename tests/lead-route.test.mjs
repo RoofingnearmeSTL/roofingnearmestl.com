@@ -319,8 +319,28 @@ test('configured CRM webhook receives the saved lead as JSON', async () => {
   assert.equal(job.state, 'MO')
   assert.deepEqual(job.customer, { first_name: 'Pat', last_name: 'Q Customer', phone: '3145550100', email: 'customer@example.invalid' })
   assert.equal(job.platform, 'Website')
+  assert.equal(job.source, 'Website') // campaign tags alone are not a paid click
   assert.match(job.note.message, /^Website lead from roofingnearmestl\.com\nEMERGENCY - needs a tarp now\nService: repair\nIssue: leak/)
   assert.match(job.note.message, /Source: Tagged link \(tags: google \/ cpc\)/)
+})
+
+test('RoofLink source names the ad network for a paid click, else Website', () => {
+  assert.equal(leadSource.rooflinkSource({ gclid: 'abc' }), 'Google Ads')
+  assert.equal(leadSource.rooflinkSource({ gbraid: 'abc' }), 'Google Ads')
+  assert.equal(leadSource.rooflinkSource({ wbraid: 'abc', fbclid: 'fb1' }), 'Google Ads')
+  assert.equal(leadSource.rooflinkSource({ fbclid: 'fb1' }), 'Facebook Ads')
+  assert.equal(leadSource.rooflinkSource({ utm_source: 'google', utm_medium: 'cpc', referrer: 'https://www.google.com/' }), 'Website')
+  assert.equal(leadSource.rooflinkSource({ gclid: '  ' }), 'Website')
+  assert.equal(leadSource.rooflinkSource({}), 'Website')
+})
+
+test('RoofLink job source is Google Ads when the lead carries a Google click ID', async () => {
+  const { calls, post } = handler({ env: hook })
+  await post({ ...lead, gclid: 'abc' })
+  const job = JSON.parse(JSON.parse(calls.sms[0].body).rooflink_job_json)
+  assert.equal(job.source, 'Google Ads')
+  assert.equal(job.platform, 'Website')
+  assert.match(job.note.message, /Source: Google Ads click/)
 })
 
 test('RoofLink job uses the city when no street address is given', async () => {
