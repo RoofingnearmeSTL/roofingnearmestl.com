@@ -15,8 +15,10 @@ export const OWNER_ONLY_FACTS: readonly string[] = [
   'claim_denied_page_approved',
 ]
 
-// MCP tools staff may not use in chat (the owner decides money/legal items).
-export const OWNER_ONLY_TOOLS: readonly string[] = ['queue_decide']
+// MCP tools staff may not use in chat. The owner decides money/legal items, and starting a Tesseract agent spends the
+// owner's monthly agent budget and runs with the owner's access there, so that is the owner's too. Staff can still see
+// which agents exist and read the status and result of a job the owner started.
+export const OWNER_ONLY_TOOLS: readonly string[] = ['queue_decide', 'tesseract_agent_run']
 
 export type Guard = { ok: true; role: DashboardRole } | { ok: false; response: Response }
 

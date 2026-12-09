@@ -64,6 +64,7 @@ export const INTEGRATIONS: Integration[] = [
   { name: 'report_email', label: 'Monday report email', group: 'automation', env: ['RESEND_API_KEY', ['OWNER_EMAIL', 'LEAD_TO_EMAIL']], unlocks: 'The Monday report emailed to the owner (it is always saved in the dashboard).' },
   { name: 'cockpit_undo', label: 'Cockpit Undo / Run now', group: 'automation', env: ['GITHUB_DISPATCH_TOKEN'], unlocks: 'The Undo and Run now buttons for automatic site changes.' },
   { name: 'mcp_oauth', label: 'MCP sign-in for Claude.ai, ChatGPT, Gemini, Perplexity', group: 'automation', env: ['OAUTH_SIGNING_SECRET', 'DASHBOARD_PASSWORD'], unlocks: 'Adding the Brain as a connector in other AI apps (T-05).' },
+  { name: 'tesseract_agents', label: 'Tesseract agents', group: 'automation', env: ['TESSERACT_CONNECTOR_URL', 'TESSERACT_CONNECTOR_TOKEN'], unlocks: 'The tesseract_agent_run tools: start long research, audits and reports as background jobs from any chat connected to the Brain.' },
   { name: 'mcp_token', label: 'MCP static token', group: 'automation', env: ['MCP_AUTH_TOKEN'], unlocks: 'Claude Desktop / Claude Code access to the Brain with a bearer token.' },
 ]
 

@@ -18,7 +18,21 @@ export type ToolDef = {
   needsDb?: boolean
   // true = the tool changes stored data (sent to clients as annotations.readOnlyHint = false).
   write?: boolean
+  // true = the tool sends what the caller gives it to somewhere outside the brain: an address the caller names, another
+  // company's API, or another server (sent to clients as annotations.openWorldHint = true). Tesseract keeps these from
+  // an unattended agent that can read leads, so text planted in a lead message cannot make it carry records out.
+  openWorld?: boolean
   run: (client: SupabaseClient, args: Args, ctx?: ToolCtx) => Promise<unknown>
+}
+
+// A tool that forwards another server's answer (tools-agents.ts) returns this, and the dispatcher passes the text
+// content through as it is instead of wrapping it in JSON a second time.
+export type RawToolResult = { __raw: true; content: [{ type: 'text'; text: string }, ...{ type: 'text'; text: string }[]]; isError?: boolean }
+
+export function isRawToolResult(v: unknown): v is RawToolResult {
+  if (!v || typeof v !== 'object' || (v as { __raw?: unknown }).__raw !== true) return false
+  const c = (v as { content?: unknown }).content
+  return Array.isArray(c) && c.length > 0 && c.every((x) => !!x && typeof x === 'object' && (x as { type?: unknown }).type === 'text' && typeof (x as { text?: unknown }).text === 'string')
 }
 
 // A caller mistake (bad value, looks like a secret, unknown department). The dispatcher shows `reason` to the client.

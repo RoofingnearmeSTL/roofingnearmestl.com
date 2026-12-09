@@ -49,6 +49,7 @@ Existing settings used: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 
 | `GITHUB_DISPATCH_TOKEN` | new; fine-grained GitHub token, repository = this website repo only, permission Actions: read and write | The cockpit's **Undo** and **Run now** buttons. |
 | `OAUTH_SIGNING_SECRET` | new; `openssl rand -base64 48` | Sign-in from Claude.ai, ChatGPT, Gemini and Perplexity (`docs/mcp-connect.md`). Changing it signs every AI app out. |
 | `MCP_AUTH_TOKEN` | already set | Bearer-token access for Claude Desktop / Claude Code (unchanged). |
+| `TESSERACT_CONNECTOR_URL`, `TESSERACT_CONNECTOR_TOKEN` | optional; both from the Agents page of your Tesseract workspace: the connector address (it ends in `/connect/<workspace>/mcp`) and a static token made there (shown once) | The `tesseract_agent_*` tools: any chat connected to the Brain can start a long research, audit or report job in Tesseract and read the result. Without both, those tools answer "Agents are not set up yet". The token is a password: Vercel only, never in the repo or a chat. To rotate it, revoke it on the Agents page, make a new one and update Vercel. |
 | `OAUTH_ISSUER_URL` | leave unset in production | Only for testing OAuth on localhost or a preview domain. |
 
 ## 3. Google (Analytics, Search Console, Ads, Business Profile)
