@@ -1,14 +1,18 @@
 import { envPresent, type Connector, type ConnectorResult, type MetricRow } from './types'
-import { asRecord, dim, http, httpError, isoDay, num, MAX_MARKET_DOMAINS } from '../competitor/http'
-import { cleanDomain } from '../competitor/http'
+import { asArray, asRecord, cleanDomain, dim, http, httpError, isoDay, num, str, MAX_MARKET_DOMAINS } from '../competitor/http'
+import { AHREFS_DR_ATTRIBUTION } from './sources'
 
-// Ahrefs API v3 (Site Explorer): domain rating and organic totals for our site and each competitor domain.
-// Docs: https://docs.ahrefs.com/api/reference/site-explorer/get-domain-rating  GET https://api.ahrefs.com/v3/site-explorer/...
-// Auth: Authorization: Bearer <AHREFS_API_KEY>. PLAN NOTE: Ahrefs says direct API v3 access needs a paid plan (Lite or up,
-// each plan has a fixed unit allowance; extra units are Enterprise only), and 60 requests/minute. Without that the calls
-// return 401/403 and this connector reports a fixed error, never the body. Env: AHREFS_API_KEY.
+// Ahrefs free Domain Rating for our site and each competitor domain: ONE batch call per run.
+// Docs: https://docs.ahrefs.com/reference/public.json  POST https://api.ahrefs.com/v3/public/domain-rating-free
+// body {"targets": [...]} (up to 1000) -> {"domain_rating": {"targets": [{"target", "domain_rating"}], "license"}}.
+// Free: costs no API units and works with a free "API v3 for public endpoints" key (Ahrefs account settings, API keys).
+// Mike's account can only create those keys, so the paid Site Explorer endpoints this connector used before Dec 10 2026
+// (domain-rating + metrics, Lite plan and up, 50+ units a call) always answered 401. Restore them from git history if he
+// ever buys API units. Licence (https://ahrefs.com/legal/domain-rating-license): wherever a DR value is shown,
+// "Domain Rating by Ahrefs" linked to https://ahrefs.com/ must sit next to it (AHREFS_DR_ATTRIBUTION, which the MCP
+// metrics tools add); no reselling or redistributing. Errors are fixed strings, never the response body. Env: AHREFS_API_KEY.
 
-export const AHREFS_BASE = 'https://api.ahrefs.com/v3/site-explorer'
+export const AHREFS_DR_URL = 'https://api.ahrefs.com/v3/public/domain-rating-free'
 
 export const ahrefsConnector: Connector = {
   name: 'ahrefs',
@@ -17,33 +21,35 @@ export const ahrefsConnector: Connector = {
     const key = ctx.env.AHREFS_API_KEY!.trim()
     const now = (ctx.now ?? (() => new Date()))()
     const today = isoDay(now)
-    const domains = ((ctx.params?.domains as string[] | undefined) ?? []).map((d) => cleanDomain(String(d))).filter((d): d is string => !!d).slice(0, MAX_MARKET_DOMAINS)
+    const cleaned = ((ctx.params?.domains as string[] | undefined) ?? []).map((d) => cleanDomain(String(d))).filter((d): d is string => !!d)
+    const domains = [...new Set(cleaned)].slice(0, MAX_MARKET_DOMAINS)
     if (!domains.length) return { ok: true, metrics: [] }
-    const headers = { authorization: `Bearer ${key}`, accept: 'application/json' }
+    const res = await http(ctx.fetchImpl, AHREFS_DR_URL, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({ targets: domains }),
+    })
+    if (!res.ok) return { ok: false, error: httpError(res.status === 401 || res.status === 403 ? 'ahrefs (key not accepted)' : 'ahrefs', res.status) }
+    const wanted = new Set(domains)
     const metrics: MetricRow[] = []
-    const raw: Record<string, unknown> = {}
-    let failures = 0
-    for (const target of domains) {
-      const dr = await http(ctx.fetchImpl, `${AHREFS_BASE}/domain-rating?${new URLSearchParams({ target, date: today })}`, { headers })
-      const mt = await http(ctx.fetchImpl, `${AHREFS_BASE}/metrics?${new URLSearchParams({ target, date: today, country: 'us', mode: 'subdomains' })}`, { headers })
-      if (!dr.ok && !mt.ok) {
-        failures++
-        if (dr.status === 401 || dr.status === 403) return { ok: false, error: httpError('ahrefs (key or plan has no API access)', dr.status) }
-        continue
-      }
-      raw[target] = { domain_rating: dr.json, metrics: mt.json }
-      const d = dim(target)
-      const add = (metric: string, v: number | null) => {
-        if (v !== null) metrics.push({ metric_date: today, source: 'ahrefs', metric, dimension: d, value: v })
-      }
-      const drRec = asRecord(asRecord(dr.json).domain_rating)
-      add('domain_rating', num(drRec.domain_rating))
-      add('ahrefs_rank', num(drRec.ahrefs_rank))
-      const m = asRecord(asRecord(mt.json).metrics)
-      add('organic_keywords', num(m.org_keywords))
-      add('organic_traffic', num(m.org_traffic))
+    for (const item of asArray(asRecord(asRecord(res.json).domain_rating).targets)) {
+      const rec = asRecord(item)
+      const domain = cleanDomain(str(rec.target, 300))
+      const value = num(rec.domain_rating)
+      if (!domain || !wanted.has(domain) || value === null || value < 0 || value > 100) continue
+      wanted.delete(domain) // first answer per domain wins
+      metrics.push({ metric_date: today, source: 'ahrefs', metric: 'domain_rating', dimension: dim(domain), value })
     }
-    if (failures === domains.length) return { ok: false, error: 'ahrefs: every request failed' }
-    return { ok: true, metrics, files: [{ department: 'marketing-data', title: `Ahrefs domain metrics (${today})`, mime: 'application/json', content: JSON.stringify(raw), source: 'ahrefs', filename: 'ahrefs-domains.json' }] }
+    if (!metrics.length) return { ok: false, error: 'ahrefs: no domain rating in the answer' }
+    const content = JSON.stringify({
+      attribution: AHREFS_DR_ATTRIBUTION,
+      date: today,
+      ratings: metrics.map((m) => ({ domain: m.dimension, domain_rating: m.value })),
+    })
+    return {
+      ok: true,
+      metrics,
+      files: [{ department: 'marketing-data', title: `Ahrefs Domain Rating (${today})`, mime: 'application/json', content, source: 'ahrefs', filename: 'ahrefs-domain-rating.json' }],
+    }
   },
 }

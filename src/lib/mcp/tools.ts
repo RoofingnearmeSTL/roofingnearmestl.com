@@ -1,4 +1,5 @@
 import { MissingTableError, StoreError, isMissingTable, safeCode } from '../data-store/errors'
+import { AHREFS_DR_ATTRIBUTION } from '../connectors/sources'
 import { AGENT_TOOLS } from './tools-agents'
 import { DATA_TOOLS } from './tools-data'
 import { FILE_TOOLS } from './tools-files'
@@ -428,6 +429,7 @@ const READ_TOOL_DEFS: ToolDef[] = [
         source: source ?? null,
         metric: metric ?? null,
         since: since ?? null,
+        ...(rows.some((r) => r.source === 'ahrefs') ? { attribution: AHREFS_DR_ATTRIBUTION } : {}),
         rows: rows.map((r) => ({
           metric_date: r.metric_date ?? null,
           source: r.source ?? '',
@@ -530,7 +532,8 @@ const READ_TOOL_DEFS: ToolDef[] = [
       const summary = [...agg.values()]
         .sort((a, b) => a.source.localeCompare(b.source) || a.metric.localeCompare(b.metric))
         .map((e) => ({ ...e, today: round(e.today), last_7_days: round(e.last_7_days) }))
-      return { source: source ?? null, today, window_start: from, summary }
+      const ahrefs = summary.some((e) => e.source === 'ahrefs') ? { attribution: AHREFS_DR_ATTRIBUTION } : {}
+      return { source: source ?? null, today, window_start: from, ...ahrefs, summary }
     },
   },
   {

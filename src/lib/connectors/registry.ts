@@ -42,7 +42,7 @@ export const INTEGRATIONS: Integration[] = [
   // Weekly market run (/api/sync/market).
   { name: 'meta_ads', label: 'Meta ads insights', group: 'weekly_market', env: ['META_SYSTEM_USER_TOKEN', 'META_AD_ACCOUNT_ID'], unlocks: 'Meta ad results by day and region; the Meta ad/audience script (GP-01, GP-02, T-15).' },
   { name: 'local_falcon', label: 'Local Falcon', group: 'weekly_market', env: ['LOCAL_FALCON_API_KEY'], unlocks: 'Map rankings by area in the cockpit and the rankings_local tool.' },
-  { name: 'ahrefs', label: 'Ahrefs', group: 'weekly_market', env: ['AHREFS_API_KEY'], optional: ['MARKET_COMPETITOR_DOMAINS', 'MARKET_OWN_DOMAIN'], unlocks: 'Domain rating, backlinks and organic keywords for us and competitors.' },
+  { name: 'ahrefs', label: 'Ahrefs', group: 'weekly_market', env: ['AHREFS_API_KEY'], optional: ['MARKET_COMPETITOR_DOMAINS', 'MARKET_OWN_DOMAIN'], unlocks: 'Free Ahrefs Domain Rating for us and every competitor, once a day (a free API key is enough).' },
   { name: 'builtwith', label: 'BuiltWith', group: 'weekly_market', env: ['BUILTWITH_API_KEY'], unlocks: 'Competitor technology stacks (forms, chat, review widgets, tracking).' },
   { name: 'apify', label: 'Apify (Google Maps listings)', group: 'weekly_market', env: ['APIFY_TOKEN'], unlocks: 'Competitor Google Business Profile services, categories and review counts.' },
   { name: 'firecrawl', label: 'Firecrawl', group: 'weekly_market', env: ['FIRECRAWL_API_KEY'], optional: ['MARKET_COMPETITOR_DOMAINS'], unlocks: 'Competitor page breakdown: section order, photos, form fields, video, citations (T-10).' },
