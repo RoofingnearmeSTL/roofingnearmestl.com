@@ -5,6 +5,8 @@
 #                      as a build artifact so you can see what autoship WOULD have done.
 #   AUTOSHIP = on      full pipeline.
 # Weekdays 9:00-15:00 Central, one bot PR at a time, at most one change per day (scripts/autoship/config.mjs).
+# Started by Vercel Cron (vercel.json -> src/app/api/autoship/cron/route.ts, twice each weekday) through workflow_dispatch,
+# not by a GitHub schedule: GitHub delayed or skipped the hourly schedule so often that no run landed inside the window.
 # Full explanation: docs/autoship.md.
 #
 # Isolation: code the model wrote (its tests, components) runs only in the verify jobs, and those jobs hold no secret and
@@ -19,9 +21,7 @@
 name: Autoship
 
 on:
-  schedule:
-    - cron: "17 14-20 * * 1-5" # hourly in UTC; scripts/autoship/pick.mjs enforces the Central-time window
-  workflow_dispatch:
+  workflow_dispatch: # Vercel Cron (no item id: pick.mjs applies the window and limits), the cockpit, or a person
     inputs:
       item_id:
         description: "Run now: build this queue item (for example WW-001) even outside the window"
