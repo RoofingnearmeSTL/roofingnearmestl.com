@@ -361,9 +361,10 @@ for (const path of ["/", "/free-inspection", "/siding", "/roof-replacement", "/r
 
 // ── Ad arrivals (Mike, Dec 9 2026): ?state= is read on the server, so the first HTML matches the ad ─────────────
 test("?state=MO arrives on the Missouri version: title, headline, one 314 line, Missouri preselected", async ({ page, request }) => {
-  const html = await (await request.get("/free-inspection?state=MO")).text();
-  expect(html).toContain("Free roof inspection in St. Louis.");
-  expect(html).not.toContain("Free exterior inspection.");
+  // The server HTML's visible <h1> (the other states' text also rides in React's hidden payload for a manual switch).
+  const h1 = (await (await request.get("/free-inspection?state=MO")).text()).match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
+  expect(h1).toContain("Free roof inspection in St. Louis.");
+  expect(h1).not.toContain("Free exterior inspection.");
   const form = await open(page, "?state=MO");
   await expect(page).toHaveTitle("Free Roof Inspection in St. Louis, MO | RoofingnearmeSTL");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free roof inspection in St. Louis. Clear photos. Straight answers.");
@@ -376,9 +377,10 @@ test("?state=MO arrives on the Missouri version: title, headline, one 314 line, 
 
 test("?state=IL arrives on the Illinois version: no Missouri headline or 314 in the first HTML", async ({ page, request }) => {
   const html = await (await request.get("/free-inspection?state=IL")).text();
-  expect(html).toContain("Free exterior inspection.");
-  expect(html).not.toContain("Free roof inspection in St. Louis.");
-  expect(html).not.toMatch(/<header[\s\S]*?data-phone-state="MO"[\s\S]*?<\/header>/);
+  const h1 = html.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
+  expect(h1).toContain("Free exterior inspection.");
+  expect(h1).not.toContain("Free roof inspection in St. Louis.");
+  expect(html.match(/<header[\s\S]*?<\/header>/)?.[0]).not.toContain('data-phone-state="MO"');
   const form = await open(page, "?state=IL");
   await expect(page).toHaveTitle("Free Exterior Inspection in the Metro East | RoofingnearmeSTL");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free exterior inspection. Clear photos. Straight answers.");
