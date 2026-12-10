@@ -48,8 +48,9 @@ type PrefillDetail = { state?: "MO" | "IL"; service?: string; inputs?: EstimateI
 type PageState = { state: PropertyState; setState: (s: PropertyState) => void; done: boolean; setDone: (d: boolean) => void };
 const PageContext = createContext<PageState>({ state: "", setState: () => {}, done: false, setDone: () => {} });
 
-export function ProjectPageProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PropertyState>("");
+/** `initialState` comes from the ad link's ?state= (read on the server), so the first HTML already matches the ad. */
+export function ProjectPageProvider({ initialState = "", children }: { initialState?: PropertyState; children: ReactNode }) {
+  const [state, setState] = useState<PropertyState>(initialState);
   const [done, setDone] = useState(false);
   return <PageContext.Provider value={{ state, setState, done, setDone }}>{children}</PageContext.Provider>;
 }
@@ -763,6 +764,12 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate", wid
 export function ShowForState({ illinois, children }: { illinois: ReactNode; children: ReactNode }) {
   const { state } = useContext(PageContext);
   return <>{state === "IL" ? illinois : children}</>;
+}
+
+// ── Three-way version for /free-inspection: Missouri, Illinois, or no state chosen yet (both phone lines) ─────────
+export function ForState({ mo, il, none }: { mo: ReactNode; il: ReactNode; none: ReactNode }) {
+  const { state } = useContext(PageContext);
+  return <>{state === "IL" ? il : state === "MO" ? mo : none}</>;
 }
 
 // ── Sticky mobile bar for /free-inspection: Call (the selected state's number) + Request Inspection ─────────────────

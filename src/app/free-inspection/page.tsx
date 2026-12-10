@@ -15,18 +15,53 @@ import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import { IL_REPORT_LABEL, SAMPLE_REPORT } from "@/lib/site-media";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
-import { AdVideo, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
+import { AdVideo, ForState, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
 import { PhoneLink } from "@/components/phone-link";
 
-export const metadata: Metadata = {
-  title: "Free Inspection | RoofingnearmeSTL",
-  description: "Free inspection, clear photos, straightforward answers. Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.",
-  alternates: { canonical: "/free-inspection" },
-  // Ad landing page: kept out of search so it doesn't compete with the service and city pages.
-  robots: { index: false, follow: true },
+// The ad links carry ?state=MO (Missouri roofing and siding ads) or ?state=IL (Illinois siding ads). It is read on the
+// server so the first HTML, the browser title and the form all match the ad (Mike, Dec 9 2026). No tag = neutral page
+// with both phone lines, and the form asks for the state first. A visitor can still switch state in the form.
+type ArrivalState = "" | "MO" | "IL";
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+async function arrivalState(searchParams: SearchParams): Promise<ArrivalState> {
+  const raw = (await searchParams).state;
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim().toUpperCase();
+  return value === "MO" || value === "IL" ? value : "";
+}
+
+const META: Record<ArrivalState, { title: string; description: string }> = {
+  "": {
+    title: "Free Inspection | RoofingnearmeSTL",
+    description: "Free inspection, clear photos, straightforward answers. Roofing in Missouri. Siding, gutters, soffit, fascia and wraps in Missouri and Illinois.",
+  },
+  MO: {
+    title: "Free Roof Inspection in St. Louis, MO | RoofingnearmeSTL",
+    description: "Free roof inspection in St. Louis, MO with clear photos and a written quote before any work. Roofing, siding, gutters, soffit and fascia in Missouri.",
+  },
+  IL: {
+    title: "Free Exterior Inspection in the Metro East | RoofingnearmeSTL",
+    description: "Free exterior inspection in the Illinois Metro East with clear photos and a written quote. Siding, gutters, soffit and fascia.",
+  },
 };
 
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  return {
+    ...META[await arrivalState(searchParams)],
+    alternates: { canonical: "/free-inspection" },
+    // Ad landing page: kept out of search so it doesn't compete with the service and city pages.
+    robots: { index: false, follow: true },
+  };
+}
+
 const HEADLINE = "Free inspection. Clear photos. Straightforward answers.";
+const MO_HEADLINE = "Free roof inspection in St. Louis. Clear photos. Straight answers.";
+const IL_HEADLINE = "Free exterior inspection. Clear photos. Straight answers.";
+// Split after a sentence's full stop only, never after an abbreviation such as "St." (St. Louis stays on one line).
+const headlineLines = (text: string) => text.split(/(?<!\bSt\.)(?<=\.) /).map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="block">{line}</span></Fragment>);
+
+const moPhone = (className: string) => <PhoneLink state="MO" className={className}>Missouri roofing &amp; exterior <span className="text-[#1CA3D8]">{PHONES.MO.display}</span></PhoneLink>;
+const ilPhone = (className: string, label: string) => <PhoneLink state="IL" className={className}>{label} <span className="text-[#1CA3D8]">{PHONES.IL.display}</span></PhoneLink>;
+const headerLink = "block font-bold text-white hover:text-[#1CA3D8]";
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
@@ -84,9 +119,10 @@ function Gallery({ job, columns }: { job: GalleryKey; columns?: 2 | 3 }) {
   );
 }
 
-export default function FreeInspectionPage() {
+export default async function FreeInspectionPage({ searchParams }: { searchParams: SearchParams }) {
+  const arrival = await arrivalState(searchParams);
   return (
-    <ProjectPageProvider>
+    <ProjectPageProvider initialState={arrival}>
       <div className="min-h-screen bg-black text-white">
         <header className="border-b border-white/10 px-4 py-2 sm:px-6 sm:py-3">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
@@ -94,8 +130,12 @@ export default function FreeInspectionPage() {
               <Image src="/logo-white.png" alt="RoofingnearmeSTL" width={1400} height={1085} sizes="96px" priority className="h-12 w-auto sm:h-16" />
             </Link>
             <div className="text-right text-xs leading-tight sm:text-sm">
-              <PhoneLink state="MO" className="block font-bold text-white hover:text-[#1CA3D8]">Missouri roofing &amp; exterior <span className="text-[#1CA3D8]">{PHONES.MO.display}</span></PhoneLink>
-              <PhoneLink state="IL" className="mt-1 block font-bold text-white hover:text-[#1CA3D8]">Illinois exterior <span className="text-[#1CA3D8]">{PHONES.IL.display}</span></PhoneLink>
+              {/* Once a state is known (ad tag or the visitor's choice), only that state's line shows. */}
+              <ForState
+                mo={<>{moPhone(headerLink)}<span className="mt-1 block text-zinc-300">24/7 emergency roof repair</span></>}
+                il={ilPhone(headerLink, "Illinois siding, gutters, soffit & fascia")}
+                none={<>{moPhone(headerLink)}{ilPhone(`mt-1 ${headerLink}`, "Illinois exterior")}</>}
+              />
             </div>
           </div>
         </header>
@@ -105,8 +145,8 @@ export default function FreeInspectionPage() {
             {/* Mobile: headline, short copy, then the form. Desktop: copy and media on the left, form on the right. */}
             <div className="mx-auto grid max-w-6xl gap-4 lg:gap-8 lg:grid-cols-[1fr_minmax(0,30rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
               <div>
-                <p className="text-[0.7rem] font-bold uppercase tracking-[0.1em] text-[#1CA3D8] sm:text-sm sm:tracking-[0.14em]">RoofingnearmeSTL · St. Louis Metro Area</p>
-                <h1 className="mt-1 text-[1.5rem] font-black leading-[1.15] tracking-tight sm:mt-2 sm:text-5xl lg:text-[2.6rem]">{HEADLINE.split(/(?<=\.) /).map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="block">{line}</span></Fragment>)}</h1>
+                <p className="text-[0.7rem] font-bold uppercase tracking-[0.1em] text-[#1CA3D8] sm:text-sm sm:tracking-[0.14em]">RoofingnearmeSTL · <ForState mo="St. Louis, MO" il="Illinois Metro East" none="St. Louis Metro Area" /></p>
+                <h1 className="mt-1 text-[1.5rem] font-black leading-[1.15] tracking-tight sm:mt-2 sm:text-5xl lg:text-[2.6rem]"><ForState mo={headlineLines(MO_HEADLINE)} il={headlineLines(IL_HEADLINE)} none={headlineLines(HEADLINE)} /></h1>
                 {TWO_WEEK_START_CONFIRMED && (
                   <div data-start-line className="mt-2 sm:mt-4">
                     <p className="text-lg font-extrabold leading-snug text-[#FFD400] sm:text-[1.35rem]">{TWO_WEEK_START_TEXT}</p>
@@ -122,7 +162,7 @@ export default function FreeInspectionPage() {
                   <h2 className="text-xl font-extrabold sm:text-2xl">Request a free inspection</h2>
                   <p className="mb-2 hidden text-sm sm:mt-1 sm:mb-4 sm:block sm:text-base text-zinc-300">Tell us about the property first, then how to reach you.</p>
                   <ReportLink tone="dark" />
-                  <ProjectRequest />
+                  <ProjectRequest defaultState={arrival} />
                 </div>
                 <div className="hidden lg:block">{whatToExpect}</div>
               </div>
@@ -220,7 +260,11 @@ export default function FreeInspectionPage() {
             <h2 className="text-3xl font-extrabold">Let&apos;s Talk About Your Project.</h2>
             <p className="mt-2 text-zinc-300">One short form, then a real person gets back to you.</p>
             <a href={`#${FORM_ID}`} className={`${yellowButton} mt-6`}>Request a Free Inspection</a>
-            <p className="mt-4 text-base leading-relaxed text-zinc-300">Or call Missouri <PhoneLink state="MO" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.MO.display}</PhoneLink> · Illinois exterior <PhoneLink state="IL" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.IL.display}</PhoneLink></p>
+            <p className="mt-4 text-base leading-relaxed text-zinc-300"><ForState
+              mo={<>Or call <PhoneLink state="MO" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.MO.display}</PhoneLink></>}
+              il={<>Or call <PhoneLink state="IL" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.IL.display}</PhoneLink></>}
+              none={<>Or call Missouri <PhoneLink state="MO" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.MO.display}</PhoneLink> · Illinois exterior <PhoneLink state="IL" className="font-bold whitespace-nowrap text-[#1CA3D8]">{PHONES.IL.display}</PhoneLink></>}
+            /></p>
           </section>
         </main>
 

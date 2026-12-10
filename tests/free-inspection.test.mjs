@@ -346,3 +346,15 @@ test('every dropdown has a not-sure choice that never counts as roofing', () => 
   assert.match(form, /"20\+ years", "Not sure"\]/)
   assert.ok(!form.includes('"Unknown"'))
 })
+
+test('/free-inspection reads ?state= on the server for the page, the title and the form (Mike, Dec 9 2026)', () => {
+  const page = read('src/app/free-inspection/page.tsx')
+  assert.match(page, /export async function generateMetadata\(\{ searchParams \}/)
+  assert.match(page, /<ProjectPageProvider initialState=\{arrival\}>/)
+  assert.match(page, /<ProjectRequest defaultState=\{arrival\} \/>/)
+  assert.ok(page.includes('Free Roof Inspection in St. Louis, MO | RoofingnearmeSTL'))
+  assert.ok(page.includes('Free Exterior Inspection in the Metro East | RoofingnearmeSTL'))
+  assert.ok(page.includes('title: "Free Inspection | RoofingnearmeSTL"')) // untagged stays neutral
+  // 24/7 is said only about emergency roof repair, and only on the Missouri version
+  for (const m of page.matchAll(/24\/7[^<"]*/g)) assert.equal(m[0], '24/7 emergency roof repair')
+})
