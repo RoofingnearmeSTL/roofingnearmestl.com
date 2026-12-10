@@ -2,7 +2,7 @@ import { latestReport } from '../data-store/reports-store'
 import { listMetrics } from '../data-store/metrics-store'
 import { keywordIdeas } from '../connectors/google/keyword-planner'
 import { integrationStatus } from '../connectors/registry'
-import { LOCAL_FALCON_SOURCES } from '../connectors/sources'
+import { isScanSetting, LOCAL_FALCON_SOURCES, SCAN_SETTING_METRICS } from '../connectors/sources'
 import { intArg, strArg, strListArg, type ToolDef } from './tools-shared'
 
 // Read-through tools for the Monday report (T-09), local map rankings (T-06 Local Falcon via metrics_daily) and
@@ -36,7 +36,7 @@ export const DATA_TOOLS: ToolDef[] = [
   {
     name: 'rankings_local',
     description:
-      'Local map rankings (Local Falcon grid scans) by area, newest first, from the daily metrics table. Empty until the Local Falcon key is set and a scan has run.',
+      'Local map rankings (Local Falcon grid scans) by area, newest first, from the daily metrics table, each with the map center and radius of its scan (scan_settings). Read-only: it cannot start or rerun a scan, which Mike does in Local Falcon. Empty until the Local Falcon key is set and a scan has run.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -51,13 +51,33 @@ export const DATA_TOOLS: ToolDef[] = [
       const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
       const metric = strArg(args.metric, 60)
       const limit = intArg(args.limit, 200, 1, 1000)
-      // Weekly API pull and dashboard CSV imports, newest first.
-      const rows = (await Promise.all(LOCAL_FALCON_SOURCES.map((source) => listMetrics(client, { source, metric: METRIC_RE.test(metric) ? metric : undefined, since, limit }))))
+      // Daily API pull and dashboard CSV imports, newest first. A scan has as many setting rows as result rows, so twice
+      // the limit is read before the settings are taken out.
+      const [found, settingRows] = await Promise.all([
+        Promise.all(LOCAL_FALCON_SOURCES.map((source) => listMetrics(client, { source, metric: METRIC_RE.test(metric) ? metric : undefined, since, limit: limit * 2 }))),
+        listMetrics(client, { source: 'local_falcon', metrics: SCAN_SETTING_METRICS, since, limit: 5000 }),
+      ])
+      const settings = new Map<string, Record<string, number>>()
+      for (const s of settingRows) {
+        const key = `${s.metric_date}|${s.dimension ?? ''}`
+        settings.set(key, { ...settings.get(key), [s.metric]: s.value })
+      }
+      const rows = found
         .flat()
+        .filter((r) => !isScanSetting(r.metric))
         .sort((a, b) => (a.metric_date < b.metric_date ? 1 : a.metric_date > b.metric_date ? -1 : 0))
         .slice(0, limit)
-      if (rows.length === 0) return { days, since, count: 0, rankings: [], hint: 'No Local Falcon data yet: set LOCAL_FALCON_API_KEY and wait for the weekly market run, or import a Local Falcon CSV in the dashboard.' }
-      return { days, since, count: rows.length, rankings: rows.map((r) => ({ date: r.metric_date, metric: r.metric, area: r.dimension ?? '', value: r.value, source: r.source === 'local_falcon' ? 'api' : 'import' })) }
+      if (rows.length === 0) return { days, since, count: 0, rankings: [], hint: 'No Local Falcon data yet: set LOCAL_FALCON_API_KEY and wait for the daily market run, or import a Local Falcon CSV in the dashboard.' }
+      return {
+        days,
+        since,
+        count: rows.length,
+        note: 'Two scans only compare when the area text, map center and radius are the same. A ranking without scan_settings: its center and radius are not known, so say that instead of guessing why it moved.',
+        rankings: rows.map((r) => {
+          const scan = r.source === 'local_falcon' ? settings.get(`${r.metric_date}|${r.dimension ?? ''}`) : undefined
+          return { date: r.metric_date, metric: r.metric, area: r.dimension ?? '', value: r.value, source: r.source === 'local_falcon' ? 'api' : 'import', ...(scan ? { scan_settings: scan } : {}) }
+        }),
+      }
     },
   },
   {

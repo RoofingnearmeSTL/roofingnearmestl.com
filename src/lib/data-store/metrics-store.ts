@@ -23,12 +23,13 @@ export async function upsertMetrics(client: Client, rows: MetricRow[]): Promise<
   return { upserted: unique.length, dropped: rows.length - unique.length }
 }
 
-export type MetricFilter = { source?: string; metric?: string; since?: string; until?: string; limit?: number }
+export type MetricFilter = { source?: string; metric?: string; metrics?: readonly string[]; since?: string; until?: string; limit?: number }
 
 export async function listMetrics(client: Client, f: MetricFilter = {}): Promise<MetricRow[]> {
   let q = client.from('metrics_daily').select('metric_date,source,metric,dimension,value')
   if (f.source && SOURCE_RE.test(f.source)) q = q.eq('source', f.source)
   if (f.metric && METRIC_RE.test(f.metric)) q = q.eq('metric', f.metric)
+  if (f.metrics) q = q.in('metric', f.metrics.filter((m) => METRIC_RE.test(m)))
   if (f.since && DATE_RE.test(f.since)) q = q.gte('metric_date', f.since)
   if (f.until && DATE_RE.test(f.until)) q = q.lte('metric_date', f.until)
   const { data, error } = await q.order('metric_date', { ascending: false }).limit(clampInt(f.limit, 500, 1, 5000))

@@ -1,5 +1,5 @@
 import { MissingTableError, StoreError, isMissingTable, safeCode } from '../data-store/errors'
-import { AHREFS_DR_ATTRIBUTION } from '../connectors/sources'
+import { AHREFS_DR_ATTRIBUTION, isScanSetting } from '../connectors/sources'
 import { AGENT_TOOLS } from './tools-agents'
 import { DATA_TOOLS } from './tools-data'
 import { FILE_TOOLS } from './tools-files'
@@ -399,7 +399,7 @@ const READ_TOOL_DEFS: ToolDef[] = [
   {
     name: 'metrics',
     description:
-      'Daily business metrics (ad/GA4/call/website totals) from metrics_daily. Filter by source, metric and a since date (YYYY-MM-DD).',
+      'Daily business metrics (ad/GA4/call/website totals) from metrics_daily. Filter by source, metric and a since date (YYYY-MM-DD). For local_falcon, center_lat, center_lng and radius_mi are how that day\'s scan was set up, not results: compare two scans only when they match (rankings_local puts them next to each ranking).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -521,7 +521,7 @@ const READ_TOOL_DEFS: ToolDef[] = [
         const s = typeof r.source === 'string' ? r.source : ''
         const m = typeof r.metric === 'string' ? r.metric : ''
         const v = typeof r.value === 'number' ? r.value : Number(r.value ?? 0)
-        if (!s || !m || !Number.isFinite(v)) continue
+        if (!s || !m || !Number.isFinite(v) || isScanSetting(m)) continue
         const key = `${s}\u0000${m}`
         const e = agg.get(key) ?? { source: s, metric: m, today: 0, last_7_days: 0 }
         e.last_7_days += v

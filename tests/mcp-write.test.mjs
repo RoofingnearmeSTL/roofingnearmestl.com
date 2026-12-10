@@ -304,6 +304,27 @@ test('rankings_local reads only Local Falcon metrics (API pull and CSV import) a
   assert.match(empty.out.hint, /LOCAL_FALCON_API_KEY/)
 })
 
+test('rankings_local puts the scan center and radius on each ranking and never lists them as rankings', async () => {
+  const day = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10)
+  const row = (date, metric, value, source = 'local_falcon') => ({ metric_date: date, source, metric, dimension: 'roof repair (9x9)', value })
+  const c = mk({ metrics_daily: [
+    row(day(1), 'arp', 4), row(day(1), 'solv', 35.8), row(day(1), 'center_lat', 38.1235), row(day(1), 'center_lng', -90.7654), row(day(1), 'radius_mi', 5),
+    row(day(3), 'arp', 6), // saved before settings were kept
+    row(day(1), 'arp', 5, 'local_falcon_import'), // a CSV import is not that scan
+  ] })
+  const settings = { center_lat: 38.1235, center_lng: -90.7654, radius_mi: 5 }
+  const all = (await call(c, 'rankings_local', {})).out
+  assert.equal(all.count, 4)
+  assert.deepEqual([...new Set(all.rankings.map((r) => r.metric))].sort(), ['arp', 'solv'])
+  for (const r of all.rankings) assert.deepEqual(r.scan_settings, r.source === 'api' && r.date === day(1) ? settings : undefined)
+  assert.match(all.note, /center and radius/)
+  // still attached when only one metric is asked for
+  const solv = (await call(c, 'rankings_local', { metric: 'solv' })).out
+  assert.deepEqual(solv.rankings.map((r) => [r.value, r.scan_settings]), [[35.8, settings]])
+  // the limit counts rankings, not setting rows
+  assert.equal((await call(c, 'rankings_local', { limit: 2 })).out.count, 2)
+})
+
 test('keyword_ideas needs no database, reports not configured, and never calls the network without keys', async () => {
   let fetched = 0
   const fetchImpl = async () => { fetched++; return new Response('{}') }
