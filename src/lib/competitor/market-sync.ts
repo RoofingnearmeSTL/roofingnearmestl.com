@@ -7,8 +7,9 @@ import { apifyConnector } from '../connectors/apify'
 import { firecrawlConnector, scrapePage } from '../connectors/firecrawl'
 import { pleperConnector } from '../connectors/pleper'
 import { perplexityConnector } from '../connectors/perplexity'
+import { rankedConnector } from '../connectors/ranked'
 import { analyzePage, buildBreakdown, summaryMarkdown, type PageBreakdown } from './breakdown'
-import { asArray, cleanDomain, isoDay, MAX_COMPETITOR_DOMAINS } from './http'
+import { asArray, cleanDomain, isoDay, MAX_COMPETITOR_DOMAINS, ownDomain } from './http'
 
 // Weekly market sync (T-10, T-11). Runs every connector that has keys, writes the RAW output to the private brain-files
 // bucket (via deps.saveFile), daily totals to metrics_daily, and ONE aggregate note to brain_memory. Pure orchestration:
@@ -17,7 +18,7 @@ import { asArray, cleanDomain, isoDay, MAX_COMPETITOR_DOMAINS } from './http'
 // roofingnearmestl.com), MARKET_PLEPER_CIDS (comma list of GBP CIDs), MARKET_QUESTIONS is NOT used (questions are fixed
 // below so scraped text can never steer what gets asked).
 
-export const CONNECTORS: Connector[] = [metaAdsConnector, localFalconConnector, ahrefsConnector, builtwithConnector, apifyConnector, firecrawlConnector, pleperConnector, perplexityConnector]
+export const CONNECTORS: Connector[] = [metaAdsConnector, localFalconConnector, ahrefsConnector, builtwithConnector, apifyConnector, firecrawlConnector, pleperConnector, perplexityConnector, rankedConnector]
 export const CONNECTOR_NAMES = CONNECTORS.map((c) => c.name)
 
 // Competitor domains past MAX_COMPETITOR_DOMAINS (./http) are counted in counts.competitors_dropped, so the MARKET SYNC log
@@ -51,7 +52,7 @@ const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) =
 export async function runMarketSync(opts: { env: Record<string, string | undefined>; fetchImpl?: typeof fetch; now?: () => Date; deps: SyncDeps; only?: string[] }): Promise<MarketSyncResult> {
   const { env, fetchImpl, deps } = opts
   const now = (opts.now ?? (() => new Date()))()
-  const own = cleanDomain(env.MARKET_OWN_DOMAIN ?? 'roofingnearmestl.com') ?? 'roofingnearmestl.com'
+  const own = ownDomain(env)
   const allCompetitors = [...new Set(list(env.MARKET_COMPETITOR_DOMAINS).map(cleanDomain).filter((d): d is string => !!d && d !== own))]
   const competitors = allCompetitors.slice(0, MAX_COMPETITOR_DOMAINS)
   const domains = [own, ...competitors]

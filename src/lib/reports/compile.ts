@@ -1,4 +1,5 @@
 import type { AutoshipRunRow, MetricRow, QueueRow } from '@/lib/data-store/automation-types'
+import { isSnapshotSource } from '@/lib/connectors/sources'
 import type { AutoshipSummary, MetricSummary, QueueBrief, QueueSummary, ScanSummary, WeeklyData } from './types'
 
 // Compile the numbers for one Monday report. Pure: every read goes through ReportDeps, so tests use plain functions and
@@ -48,7 +49,7 @@ export function summarizeMetrics(thisWeek: MetricRow[], prevWeek: MetricRow[], m
   const out: MetricSummary[] = []
   for (const [k, cur] of a) {
     const [source, metric] = k.split('|')
-    const avg = AVG_RE.test(metric)
+    const avg = AVG_RE.test(metric) || isSnapshotSource(source)
     const value = avg ? cur.sum / cur.n : cur.sum
     const p = b.get(k)
     const prev = p ? (avg ? p.sum / p.n : p.sum) : null

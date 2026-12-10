@@ -50,3 +50,6 @@ export function cleanDomain(input: string): string | null {
   if (/^\d+(\.\d+)+$/.test(d) || d === 'localhost' || d.endsWith('.local') || d.endsWith('.internal')) return null
   return d
 }
+
+/** Our own website's domain: MARKET_OWN_DOMAIN, or roofingnearmestl.com when that is unset or not a domain. */
+export const ownDomain = (env: Record<string, string | undefined>): string => cleanDomain(env.MARKET_OWN_DOMAIN ?? '') ?? 'roofingnearmestl.com'

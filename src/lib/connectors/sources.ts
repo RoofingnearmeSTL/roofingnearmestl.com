@@ -8,6 +8,11 @@ export const LOCAL_FALCON_SOURCES = ['local_falcon', 'local_falcon_import'] as c
 export const SCAN_SETTING_METRICS = ['center_lat', 'center_lng', 'radius_mi'] as const
 export const isScanSetting = (metric: string): boolean => (SCAN_SETTING_METRICS as readonly string[]).includes(metric)
 
+/** Sources whose rows say where things stand that day (positions, totals so far), not what happened that day. Adding days
+ * up means nothing: the weekly report averages them and ad_metrics_summary leaves them out. */
+export const SNAPSHOT_SOURCES = ['ranked'] as const
+export const isSnapshotSource = (source: string): boolean => (SNAPSHOT_SOURCES as readonly string[]).includes(source)
+
 /** Ahrefs' Domain Rating licence (https://ahrefs.com/legal/domain-rating-license): this credit, linked, sits next to any
  * DR value that is shown. The MCP metrics tools attach it whenever their answer holds an 'ahrefs' row. */
 export const AHREFS_DR_ATTRIBUTION = {
