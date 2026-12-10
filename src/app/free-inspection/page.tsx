@@ -56,7 +56,8 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
 const HEADLINE = "Free inspection. Clear photos. Straightforward answers.";
 const MO_HEADLINE = "Free roof inspection in St. Louis. Clear photos. Straight answers.";
 const IL_HEADLINE = "Free exterior inspection. Clear photos. Straight answers.";
-const headlineLines = (text: string) => text.split(/(?<=\.) /).map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="block">{line}</span></Fragment>);
+// Split after a sentence's full stop only, never after an abbreviation such as "St." (St. Louis stays on one line).
+const headlineLines = (text: string) => text.split(/(?<!\bSt\.)(?<=\.) /).map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="block">{line}</span></Fragment>);
 
 const moPhone = (className: string) => <PhoneLink state="MO" className={className}>Missouri roofing &amp; exterior <span className="text-[#1CA3D8]">{PHONES.MO.display}</span></PhoneLink>;
 const ilPhone = (className: string, label: string) => <PhoneLink state="IL" className={className}>{label} <span className="text-[#1CA3D8]">{PHONES.IL.display}</span></PhoneLink>;

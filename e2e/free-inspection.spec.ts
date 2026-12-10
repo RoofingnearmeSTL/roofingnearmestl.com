@@ -367,6 +367,7 @@ test("?state=MO arrives on the Missouri version: title, headline, one 314 line, 
   const form = await open(page, "?state=MO");
   await expect(page).toHaveTitle("Free Roof Inspection in St. Louis, MO | RoofingnearmeSTL");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free roof inspection in St. Louis. Clear photos. Straight answers.");
+  await expect(page.locator("h1 span").first()).toHaveText("Free roof inspection in St. Louis."); // "St." never ends a line
   await expect(page.locator("header [data-phone-state]")).toHaveCount(1);
   await expect(page.locator('header [data-phone-state="MO"]')).toBeVisible();
   await expect(page.locator("header")).toContainText("24/7 emergency roof repair");
