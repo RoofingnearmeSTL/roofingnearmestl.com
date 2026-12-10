@@ -319,6 +319,23 @@ test('ad_metrics_summary totals today and the last 7 days per source+metric (rea
   assert.ok(!op.filters.some((f) => f[0] === 'eq'))
 })
 
+test('metrics tools attach the Ahrefs credit when an Ahrefs Domain Rating row is in the answer, and only then', async () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const withDr = mockClient((ops) => (ops.table === 'metrics_daily' ? { error: null, data: [
+    { metric_date: today, source: 'ahrefs', metric: 'domain_rating', dimension: 'example.com', value: 12 },
+    { metric_date: today, source: 'ga4', metric: 'sessions', dimension: '', value: 40 },
+  ] } : { data: [], error: null }))
+  const a = load({ client: withDr.client })
+  for (const name of ['metrics', 'ad_metrics_summary']) {
+    const p = payloadOf(await a.call(callTool(name, {})))
+    assert.equal(p.attribution?.text, 'Domain Rating by Ahrefs', name)
+    assert.equal(p.attribution?.url, 'https://ahrefs.com/', name)
+  }
+  const noDr = mockClient((ops) => (ops.table === 'metrics_daily' ? { error: null, data: [{ metric_date: today, source: 'ga4', metric: 'sessions', dimension: '', value: 40 }] } : { data: [], error: null }))
+  const b = load({ client: noDr.client })
+  for (const name of ['metrics', 'ad_metrics_summary']) assert.equal(payloadOf(await b.call(callTool(name, {}))).attribution, undefined, name)
+})
+
 test('ad_metrics_summary filters by a valid source and ignores an invalid one', async () => {
   const { client, seen } = mockClient(() => ({ data: [], error: null }))
   const { call } = load({ client })

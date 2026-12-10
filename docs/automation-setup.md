@@ -162,13 +162,13 @@ Then, by hand:
 | Setting | Where to get it | What it unlocks |
 | --- | --- | --- |
 | `LOCAL_FALCON_API_KEY` | Local Falcon account, API | Map rankings by area in the cockpit and `rankings_local`. It only reads existing reports; scans (which cost credits) stay with you. A CSV export uploaded on the cockpit (Local rankings, "Upload a report export"; owner only) works too. |
-| `AHREFS_API_KEY` | Ahrefs, API v3 (needs a plan with API units) | Domain rating, backlinks, organic keywords for us and competitors. |
+| `AHREFS_API_KEY` | Ahrefs API key for public endpoints (free: Ahrefs account settings, API keys) | Ahrefs Domain Rating for us and each competitor, in one free call a day. Wherever a DR value is shown, "Domain Rating by Ahrefs" must sit next to it, linked to https://ahrefs.com/ (Ahrefs' licence). |
 | `BUILTWITH_API_KEY` | BuiltWith API | Competitor technology stacks (forms, chat, review widgets, tracking). |
 | `APIFY_TOKEN` | Apify, Settings, Integrations | Competitor Google Maps listings (services, categories, review counts). Default actor `compass~google-maps-extractor`; its input fields are unverified until the first run. |
 | `FIRECRAWL_API_KEY` | Firecrawl dashboard | The competitor page breakdown: section order, photo placement, form field count, video, citations (T-10). |
 | `PLEPER_API_KEY`, `PLEPER_API_BASE` | PlePer account; the API base URL from PlePer's docs (shown only after you register; must be an https pleper.com URL) | Business Profile data by CID. **Unverified**: paste PlePer's API docs into a chat so the connector can be checked before relying on it. |
 | `PERPLEXITY_API_KEY` | Perplexity API settings | Weekly web research notes. |
-| `MARKET_COMPETITOR_DOMAINS` | optional, comma list, e.g. `competitor1.com,competitor2.com`, up to 15 (more are counted as `competitors_dropped` in the `MARKET SYNC` log and skipped) | Which competitor sites Firecrawl, Ahrefs and BuiltWith look at. Each site costs 2 Ahrefs calls, 1 BuiltWith lookup and 1 Firecrawl scrape on every market run. |
+| `MARKET_COMPETITOR_DOMAINS` | optional, comma list, e.g. `competitor1.com,competitor2.com`, up to 15 (more are counted as `competitors_dropped` in the `MARKET SYNC` log and skipped) | Which competitor sites Firecrawl, Ahrefs and BuiltWith look at. Each site costs 1 BuiltWith lookup and 1 Firecrawl scrape on every market run; Ahrefs is one free call for all of them. |
 | `MARKET_OWN_DOMAIN` | optional, default `roofingnearmestl.com` | Our own row in the comparisons. |
 | `MARKET_PLEPER_CIDS` | optional, comma list of Google Business Profile CIDs | Which listings PlePer reads. |
 

@@ -94,16 +94,46 @@ test('local falcon: lists reports, reads arp/atrp/solv, fetches grid detail, con
 })
 
 // ---- Ahrefs ----
-test('ahrefs: domain rating + metrics per domain; 403 reports the plan problem without the body', async () => {
-  const ok = recorder((url) => (url.includes('/domain-rating') ? json({ domain_rating: { domain_rating: 21, ahrefs_rank: 99 } }) : json({ metrics: { org_keywords: 150, org_traffic: 800 } })))
-  const r = await ahrefs.ahrefsConnector.run({ env: { AHREFS_API_KEY: 'k' }, fetchImpl: ok, params: { domains: ['https://www.example.com/x', 'localhost'] }, now: NOW })
-  assert.equal(ok.calls.length, 2) // localhost rejected
-  assert.deepEqual(r.metrics.map((m) => [m.metric, m.value]), [['domain_rating', 21], ['ahrefs_rank', 99], ['organic_keywords', 150], ['organic_traffic', 800]])
-  assert.ok(ok.calls[0].url.includes('target=example.com'))
-  const denied = await ahrefs.ahrefsConnector.run({ env: { AHREFS_API_KEY: 'k' }, fetchImpl: async () => json({ error: 'upgrade your plan' }, 403), params: { domains: ['example.com'] }, now: NOW })
-  assert.equal(denied.ok, false)
-  assert.ok(!denied.error.includes('upgrade'))
-  assert.ok(denied.error.includes('403'))
+test('ahrefs: one free batch call for every domain; DR rows per domain, attribution saved, no paid endpoint', async () => {
+  const ok = recorder((url, init) => {
+    const targets = JSON.parse(init.body).targets
+    return json({ domain_rating: { license: 'https://ahrefs.com/legal/domain-rating-license', targets: [
+      ...targets.map((t, i) => ({ target: t, domain_rating: [21, 0][i] ?? 5 })),
+      { target: 'not-asked.example.org', domain_rating: 90 }, // not one of ours: ignored
+      { target: 'example.com', domain_rating: 50 }, // repeat: first answer wins
+    ] } })
+  })
+  const r = await ahrefs.ahrefsConnector.run({ env: { AHREFS_API_KEY: ' k ' }, fetchImpl: ok, params: { domains: ['https://www.example.com/x', 'localhost', 'rival.example.net', 'example.com'] }, now: NOW })
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.equal(ok.calls.length, 1)
+  const call = ok.calls[0]
+  assert.equal(call.url, 'https://api.ahrefs.com/v3/public/domain-rating-free')
+  assert.equal(call.init.method, 'POST')
+  assert.equal(call.init.headers.authorization, 'Bearer k')
+  assert.deepEqual(JSON.parse(call.init.body), { targets: ['example.com', 'rival.example.net'] }) // cleaned, de-duplicated, localhost dropped
+  assert.ok(!ok.calls.some((c) => c.url.includes('site-explorer')), 'paid endpoints are never called')
+  assert.deepEqual(r.metrics.map((m) => [m.source, m.metric, m.dimension, m.value]), [['ahrefs', 'domain_rating', 'example.com', 21], ['ahrefs', 'domain_rating', 'rival.example.net', 0]])
+  assert.equal(r.files.length, 1)
+  const file = JSON.parse(r.files[0].content)
+  assert.equal(file.attribution.text, 'Domain Rating by Ahrefs')
+  assert.equal(file.attribution.url, 'https://ahrefs.com/')
+  assert.deepEqual(file.ratings, [{ domain: 'example.com', domain_rating: 21 }, { domain: 'rival.example.net', domain_rating: 0 }])
+})
+
+test('ahrefs: a refused key or an empty answer is a fixed error without the body; no domains means no call', async () => {
+  for (const status of [401, 403]) {
+    const r = await ahrefs.ahrefsConnector.run({ env: { AHREFS_API_KEY: 'k' }, fetchImpl: async () => json(['Error', 'Unauthorized secret detail'], status), params: { domains: ['example.com'] }, now: NOW })
+    assert.equal(r.ok, false)
+    assert.equal(r.error, `ahrefs (key not accepted) request failed (${status})`)
+  }
+  const down = await ahrefs.ahrefsConnector.run({ env: { AHREFS_API_KEY: 'k' }, fetchImpl: async () => json({ error: 'boom detail' }, 500), params: { domains: ['example.com'] }, now: NOW })
+  assert.equal(down.error, 'ahrefs request failed (500)')
+  const empty = await ahrefs.ahrefsConnector.run({ env: { AHREFS_API_KEY: 'k' }, fetchImpl: async () => json({ domain_rating: { targets: [{ target: 'example.com', domain_rating: 'n/a' }] } }), params: { domains: ['example.com'] }, now: NOW })
+  assert.equal(empty.ok, false)
+  assert.equal(empty.error, 'ahrefs: no domain rating in the answer')
+  const f = recorder(() => json({}))
+  const none = await ahrefs.ahrefsConnector.run({ env: { AHREFS_API_KEY: 'k' }, fetchImpl: f, params: { domains: ['localhost'] }, now: NOW })
+  assert.deepEqual([none.ok, none.metrics.length, f.calls.length], [true, 0, 0])
 })
 
 // ---- BuiltWith ----
@@ -264,7 +294,9 @@ test('market sync: up to 15 competitor domains reach Ahrefs and BuiltWith; dupli
   assert.equal(sync.MAX_COMPETITOR_DOMAINS, 15)
   assert.equal(r.counts.competitors, 15)
   assert.equal(r.counts.competitors_dropped, 2)
-  const ahrefsTargets = new Set(f.calls.filter((c) => c.url.includes('ahrefs')).map((c) => new URL(c.url).searchParams.get('target')))
+  const ahrefsCalls = f.calls.filter((c) => c.url.includes('ahrefs'))
+  assert.equal(ahrefsCalls.length, 1) // one free batch call
+  const ahrefsTargets = new Set(JSON.parse(ahrefsCalls[0].init.body).targets)
   assert.equal(ahrefsTargets.size, 16) // own site + 15 competitors, none cut by the connector itself
   assert.ok(ahrefsTargets.has('roofingnearmestl.com') && ahrefsTargets.has('rival15.example.com') && !ahrefsTargets.has('rival16.example.com'))
   assert.equal(f.calls.filter((c) => c.url.includes('builtwith')).length, 16)
