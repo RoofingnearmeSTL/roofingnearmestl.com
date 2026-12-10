@@ -46,7 +46,7 @@ Existing settings used: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 
 | `OWNER_EMAIL` | new; your inbox | Where the Monday report is emailed (falls back to `LEAD_TO_EMAIL`). |
 | `RESEND_API_KEY`, `LEAD_TO_EMAIL` | already set | Lead alerts (unchanged), the Monday report email and the Meta lead-ad alert. |
 | `ANTHROPIC_API_KEY` (or `VERCEL_ANTHROPIC_API_KEY`) | new | The cockpit chat (`claude-sonnet-5-5`) and the analyzer + critic pass in the Monday report (`claude-opus-5-5`). Without it the chat answers "not configured" and the report is numbers only. The Anthropic organisation must allow both models; set a monthly spend limit. |
-| `GITHUB_DISPATCH_TOKEN` | new; fine-grained GitHub token, repository = this website repo only, permission Actions: read and write | The cockpit's **Undo** and **Run now** buttons. |
+| `GITHUB_DISPATCH_TOKEN` | new; fine-grained GitHub token, repository = this website repo only, permission Actions: read and write | Starting autoship each weekday (Vercel Cron, `/api/autoship/cron`) and the cockpit's **Undo** and **Run now** buttons. Without it autoship never starts on its own. |
 | `OAUTH_SIGNING_SECRET` | new; `openssl rand -base64 48` | Sign-in from Claude.ai, ChatGPT, Gemini and Perplexity (`docs/mcp-connect.md`). Changing it signs every AI app out. |
 | `MCP_AUTH_TOKEN` | already set | Bearer-token access for Claude Desktop / Claude Code (unchanged). |
 | `TESSERACT_CONNECTOR_URL`, `TESSERACT_CONNECTOR_TOKEN` | optional; both from the Agents page of your Tesseract workspace: the connector address (it ends in `/connect/<workspace>/mcp`) and a static token made there (shown once) | The `tesseract_agent_*` tools: any chat connected to the Brain can start a long research, audit or report job in Tesseract and read the result. Without both, those tools answer "Agents are not set up yet". The token is a password: Vercel only, never in the repo or a chat. To rotate it, revoke it on the Agents page, make a new one and update Vercel. |
@@ -263,5 +263,5 @@ Town x service pages (TOWN) stay held by the similarity gate (70% max) and the 3
 | Market + competitor breakdown | Sundays 08:00 | Vercel Cron, `/api/sync/market` |
 | Monday report | Mondays 11:00 (backup 11:45) | Vercel Cron + GitHub `autoship-report.yml`, `/api/report/weekly` |
 | Facts to site | every 30 minutes | GitHub `autoship-facts.yml` |
-| Autoship pick | weekdays 9:00-15:00 Central, at most one change a day | GitHub `autoship.yml` |
+| Autoship start | weekdays 15:30 and 18:30 (inside 9:00-15:00 Central; at most one change a day) | Vercel Cron, `/api/autoship/cron`, which starts GitHub `autoship.yml` |
 | Weekly scan + analysis | weekly | Brain-Data `market-watch.yml`, `analyze.yml` |

@@ -24,7 +24,8 @@ A second variable, `AUTOSHIP_PROMOTE` (`auto` default, or `staged`), is explaine
 ```
  Brain-Data queue.json -> work_queue (existing daily sync) <- Mike answers facts / decides in the cockpit
                                   |
- autoship.yml (hourly, weekdays)  v
+ Vercel Cron /api/autoship/cron (weekdays 15:30 + 18:30 UTC) -> workflow_dispatch
+ autoship.yml                     v
    pick          trusted job: window + limits + next item                   (holds the Supabase key)
    implement     model edits files (no shell); the change leaves as a diff made by git alone   (Anthropic key)
    verify        fresh runner, clean main + the diff: gates first (trusted scripts), then lint/types/tests  (no secret)
@@ -50,7 +51,11 @@ A second variable, `AUTOSHIP_PROMOTE` (`auto` default, or `staged`), is explaine
 
 ### Limits (all in `scripts/autoship/config.mjs`, all tested)
 
-- Weekdays 9:00 to 15:00 Central Time (the hourly cron plus a clock check; daylight saving handled).
+- Weekdays 9:00 to 15:00 Central Time (a clock check in `pick`; daylight saving handled). Vercel Cron starts the workflow
+  twice each weekday, at 15:30 and 18:30 UTC (morning and early afternoon Central, summer or winter; on a Vercel plan with
+  hourly cron precision, any time in those hours, which is still inside the window). The second start only builds when the
+  first could not (a bot PR still open, GitHub unreachable). GitHub's own schedule is not used: in the first week it fired
+  4 of about 40 hourly runs, none inside the window, so nothing was ever built.
 - One bot PR open at a time (facts PRs and revert PRs do not count). At most one change per day: only builds autoship
   itself started count (merge, promote, rollback and facts records do not use up the slot). "Run now" (workflow dispatch
   with an item id) skips the clock and the daily limit, never the pause and never the one-PR rule.
@@ -169,7 +174,8 @@ The full list for every service (not only autoship) is `docs/automation-setup.md
    Protection bypass, so smoke tests can read protected previews).
    Use a dedicated Anthropic key with a spend limit for autoship.
 5. Vercel environment variables for the site: `CRON_SECRET`, `OWNER_EMAIL`, `ANTHROPIC_API_KEY` (or `VERCEL_ANTHROPIC_API_KEY`),
-   `RESEND_API_KEY`, `GITHUB_DISPATCH_TOKEN` (cockpit Undo / Run now; a fine-grained token with Actions: write on this repo).
+   `RESEND_API_KEY`, `GITHUB_DISPATCH_TOKEN` (the weekday autoship start, cockpit Undo / Run now; a fine-grained token with
+   Actions: write on this repo). Without `GITHUB_DISPATCH_TOKEN` autoship never starts on its own.
 6. ~~Add the package `@anthropic-ai/sdk` to the website's dependencies~~ (done at integration, Dec 1 2026).
 7. Merge the website PR first, then the Brain-Data `auto/queue` PR (its `queue.json` already marks what this release built as
    `done`). Before leaving shadow mode, open the cockpit queue and check that nothing already live is still listed as
@@ -187,7 +193,10 @@ existing Supabase settings.
 
 ## 9. When something looks wrong
 
-- "Nothing happens": open the `pick` job summary. It prints why it did not start (outside the window, daily limit, a bot PR is
+- "Nothing happens" and no Autoship run shows in GitHub Actions: the start failed. The site's Vercel logs show
+  `AUTOSHIP CRON FAILED` with the reason (`not_configured`: `GITHUB_DISPATCH_TOKEN` or `CRON_SECRET` is missing;
+  `rejected`: the token has expired or lacks Actions: write).
+- "Nothing happens" but the run is there: open the `pick` job summary. It prints why it did not start (outside the window, daily limit, a bot PR is
   open, paused, nothing ready with the skipped items and reasons).
 - A gate failed: the PR check output lists each error. Fix the cause by hand or decline the item in the cockpit.
 - Autoship paused after two rollbacks: read the two revert PRs, fix the cause, then wait out the 7 days or ask for the window to be reset.
