@@ -36,6 +36,12 @@ export async function http(fetchImpl: typeof fetch | undefined, url: string, ini
 /** Fixed, safe error string for a non-2xx answer (status only). */
 export const httpError = (name: string, status: number): string => `${name} request failed (${status})`
 
+/** At most this many competitor domains per market run (Mike's list has 13). Each one costs 2 Ahrefs calls, 1 BuiltWith
+ * lookup and 1 Firecrawl scrape on every run, and the run must finish inside the route's 5-minute limit (maxDuration 300). */
+export const MAX_COMPETITOR_DOMAINS = 15
+/** Own site + competitors: the most domains one connector (Ahrefs, BuiltWith) looks up in a run. */
+export const MAX_MARKET_DOMAINS = MAX_COMPETITOR_DOMAINS + 1
+
 /** Valid public http(s) host name for a competitor/own domain; rejects paths, ports, IPs and localhost. */
 export function cleanDomain(input: string): string | null {
   const d = input.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')

@@ -255,6 +255,46 @@ test('market sync: only= limits which connectors run', async () => {
   assert.deepEqual(Object.keys(r.connectors), ['local_falcon'])
 })
 
+test('market sync: up to 15 competitor domains reach Ahrefs and BuiltWith; duplicates removed, extras counted', async () => {
+  const { deps: d } = deps()
+  const f = recorder(() => json({}))
+  const rivals = Array.from({ length: 17 }, (_, i) => `rival${i + 1}.example.com`)
+  const env = { AHREFS_API_KEY: 'k', BUILTWITH_API_KEY: 'b', MARKET_COMPETITOR_DOMAINS: [...rivals, 'rival1.example.com', 'roofingnearmestl.com'].join(',') }
+  const r = await sync.runMarketSync({ env, fetchImpl: f, deps: d, now: NOW, only: ['ahrefs', 'builtwith'] })
+  assert.equal(sync.MAX_COMPETITOR_DOMAINS, 15)
+  assert.equal(r.counts.competitors, 15)
+  assert.equal(r.counts.competitors_dropped, 2)
+  const ahrefsTargets = new Set(f.calls.filter((c) => c.url.includes('ahrefs')).map((c) => new URL(c.url).searchParams.get('target')))
+  assert.equal(ahrefsTargets.size, 16) // own site + 15 competitors, none cut by the connector itself
+  assert.ok(ahrefsTargets.has('roofingnearmestl.com') && ahrefsTargets.has('rival15.example.com') && !ahrefsTargets.has('rival16.example.com'))
+  assert.equal(f.calls.filter((c) => c.url.includes('builtwith')).length, 16)
+})
+
+test('market sync: Firecrawl scrapes at most 4 pages at a time and keeps domain order', async () => {
+  const { saved, deps: d } = deps()
+  let inFlight = 0
+  let peak = 0
+  const rivals = Array.from({ length: 9 }, (_, i) => `rival${i + 1}.example.com`)
+  const f = recorder(async (url, init) => {
+    if (url.endsWith('/robots.txt')) return new Response('', { status: 404 })
+    if (url.includes('firecrawl')) {
+      const target = JSON.parse(init.body).url
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      await new Promise((done) => setTimeout(done, target.includes('rival1.') ? 30 : 5)) // the first rival answers last
+      inFlight--
+      return json({ data: { html: `<html><head><title>${target}</title></head><body><h1>Roofing</h1></body></html>`, markdown: 'x', metadata: { title: target } } })
+    }
+    return json({})
+  })
+  const env = { FIRECRAWL_API_KEY: 'b', MARKET_COMPETITOR_DOMAINS: rivals.join(',') }
+  const r = await sync.runMarketSync({ env, fetchImpl: f, deps: d, now: NOW, only: ['firecrawl'] })
+  assert.equal(r.counts.pages, 10)
+  assert.ok(peak > 1 && peak <= 4, `peak ${peak}`)
+  const raw = JSON.parse(saved.files.find((x) => x.source === 'firecrawl' && x.department === 'marketing-scrapes').content)
+  assert.deepEqual(raw.map((p) => new URL(p.url).hostname), ['roofingnearmestl.com', ...rivals])
+})
+
 // ---- meta-apply script ----
 const M = await import('../scripts/ads/meta-apply.mjs')
 const KEYS = { META_SYSTEM_USER_TOKEN: 'tok', META_AD_ACCOUNT_ID: '123456789', META_PAGE_ID: '555555555', NEXT_PUBLIC_META_PIXEL_ID: '777777777' }

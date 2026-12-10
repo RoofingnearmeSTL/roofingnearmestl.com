@@ -1,5 +1,5 @@
 import { envPresent, type Connector, type ConnectorResult } from './types'
-import { asArray, asRecord, cleanDomain, http, httpError, isoDay, str } from '../competitor/http'
+import { asArray, asRecord, cleanDomain, http, httpError, isoDay, str, MAX_MARKET_DOMAINS } from '../competitor/http'
 
 // BuiltWith Domain API: technology stack of a domain (CMS, analytics, chat, forms, booking, ad pixels).
 // Docs: https://api.builtwith.com  GET https://api.builtwith.com/v26/api.json?KEY=..&LOOKUP=domain
@@ -29,7 +29,7 @@ export const builtwithConnector: Connector = {
   configured: (env) => envPresent(env, 'BUILTWITH_API_KEY'),
   async run(ctx): Promise<ConnectorResult> {
     const key = ctx.env.BUILTWITH_API_KEY!.trim()
-    const domains = ((ctx.params?.domains as string[] | undefined) ?? []).map((d) => cleanDomain(String(d))).filter((d): d is string => !!d).slice(0, 12)
+    const domains = ((ctx.params?.domains as string[] | undefined) ?? []).map((d) => cleanDomain(String(d))).filter((d): d is string => !!d).slice(0, MAX_MARKET_DOMAINS)
     const today = isoDay((ctx.now ?? (() => new Date()))())
     const stacks: Record<string, Tech[]> = {}
     for (const lookup of domains) {

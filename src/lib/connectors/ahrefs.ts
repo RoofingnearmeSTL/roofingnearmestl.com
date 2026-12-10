@@ -1,5 +1,5 @@
 import { envPresent, type Connector, type ConnectorResult, type MetricRow } from './types'
-import { asRecord, dim, http, httpError, isoDay, num } from '../competitor/http'
+import { asRecord, dim, http, httpError, isoDay, num, MAX_MARKET_DOMAINS } from '../competitor/http'
 import { cleanDomain } from '../competitor/http'
 
 // Ahrefs API v3 (Site Explorer): domain rating and organic totals for our site and each competitor domain.
@@ -17,7 +17,7 @@ export const ahrefsConnector: Connector = {
     const key = ctx.env.AHREFS_API_KEY!.trim()
     const now = (ctx.now ?? (() => new Date()))()
     const today = isoDay(now)
-    const domains = ((ctx.params?.domains as string[] | undefined) ?? []).map((d) => cleanDomain(String(d))).filter((d): d is string => !!d).slice(0, 12)
+    const domains = ((ctx.params?.domains as string[] | undefined) ?? []).map((d) => cleanDomain(String(d))).filter((d): d is string => !!d).slice(0, MAX_MARKET_DOMAINS)
     if (!domains.length) return { ok: true, metrics: [] }
     const headers = { authorization: `Bearer ${key}`, accept: 'application/json' }
     const metrics: MetricRow[] = []
