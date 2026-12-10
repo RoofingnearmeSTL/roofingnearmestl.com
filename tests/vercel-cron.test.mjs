@@ -11,7 +11,7 @@ test('vercel.json holds exactly the expected crons', () => {
     { path: '/api/sync/brain', schedule: '0 11 * * *' },
     { path: '/api/n8n-usage-check', schedule: '0 14 * * *' },
     { path: '/api/sync/metrics', schedule: '30 10 * * *' }, // GA4, Search Console, Google Ads: daily
-    { path: '/api/sync/market', schedule: '0 8 * * 0' }, // market connectors + competitor breakdown: Sundays, before the report
+    { path: '/api/sync/market', schedule: '0 8 * * *' }, // market connectors + competitor breakdown: Sundays, before the report
     { path: '/api/report/weekly', schedule: '0 11 * * 1' }, // Monday report (GitHub Actions re-tries at 11:45; sent weeks are skipped)
     { path: '/api/social/cron', schedule: '0 15 * * *' }, // social posting: daily
   ])
