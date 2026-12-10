@@ -77,6 +77,7 @@ export function strListArg(v: unknown, maxItems: number, maxLen: number): string
 const SECRET_RES: RegExp[] = [
   /\bsk-[A-Za-z0-9_-]{20,}/,
   /\bAKIA[0-9A-Z]{16}\b/,
+  /\brk_(?:live|test)_[A-Za-z0-9]{16,}/,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}/,
   /\bBearer\s+[A-Za-z0-9._~+/-]{24,}/i,

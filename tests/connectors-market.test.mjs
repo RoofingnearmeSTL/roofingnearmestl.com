@@ -15,6 +15,7 @@ const apify = C('apify')
 const fc = C('firecrawl')
 const pleper = C('pleper')
 const px = C('perplexity')
+const ranked = C('ranked')
 const sync = loadTs('src/lib/competitor/market-sync.ts', { cache })
 const lint = loadTs('src/lib/content-lint.ts', { cache })
 const business = loadTs('src/lib/business.ts', { cache })
@@ -34,7 +35,7 @@ const NOW = () => new Date('2026-12-01T12:00:00Z')
 // ---- not configured: never throws, never calls the network ----
 test('every connector is skipped without keys and makes no request', async () => {
   const f = recorder(() => json({}))
-  for (const c of [meta.metaAdsConnector, falcon.localFalconConnector, ahrefs.ahrefsConnector, bw.builtwithConnector, apify.apifyConnector, fc.firecrawlConnector, pleper.pleperConnector, px.perplexityConnector]) {
+  for (const c of [meta.metaAdsConnector, falcon.localFalconConnector, ahrefs.ahrefsConnector, bw.builtwithConnector, apify.apifyConnector, fc.firecrawlConnector, pleper.pleperConnector, px.perplexityConnector, ranked.rankedConnector]) {
     assert.equal(c.configured({}), false, c.name)
     const r = await types.runConnector(c, { env: {}, fetchImpl: f })
     assert.deepEqual({ ok: r.ok, skipped: r.skipped }, { ok: true, skipped: 'not_configured' }, c.name)
