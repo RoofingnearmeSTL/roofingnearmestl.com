@@ -93,6 +93,41 @@ test('local falcon: lists reports, reads arp/atrp/solv, fetches grid detail, con
   assert.equal(falcon.toIsoDate('nope'), null)
 })
 
+const falconRows = async (reports) => {
+  const f = async (url) => (url.endsWith('/v1/reports/') ? json({ data: { reports } }) : json({ data: {} }))
+  const r = await falcon.localFalconConnector.run({ env: { LOCAL_FALCON_API_KEY: 'k' }, fetchImpl: f, now: NOW })
+  return r.metrics.map((m) => [m.dimension, m.metric, m.value])
+}
+// Field names and string values as in Local Falcon's own API example; the place is made up.
+const SCAN = { report_key: 'a', keyword: 'roof repair', date: '12/6/2026 11:03 AM', timestamp: '1796000000', platform: 'google', lat: '38.1234567', lng: '-90.7654321', grid_size: '9', radius: '5.0', measurement: 'mi', arp: '3.98', atrp: '11.96', solv: '35.80' }
+
+test('local falcon: saves the map center and radius of each scan next to its results', async () => {
+  assert.deepEqual(await falconRows([SCAN]), [
+    ['roof repair (9x9)', 'arp', 3.98], ['roof repair (9x9)', 'atrp', 11.96], ['roof repair (9x9)', 'solv', 35.8],
+    ['roof repair (9x9)', 'center_lat', 38.1235], ['roof repair (9x9)', 'center_lng', -90.7654], ['roof repair (9x9)', 'radius_mi', 5],
+  ])
+})
+
+test('local falcon: km is converted, and a setting that is missing or unreadable is left out, never guessed', async () => {
+  const settings = async (over) => (await falconRows([{ ...SCAN, ...over }])).filter(([, m]) => !['arp', 'atrp', 'solv'].includes(m)).map(([, m, v]) => [m, v])
+  const center = [['center_lat', 38.1235], ['center_lng', -90.7654]]
+  assert.deepEqual(await settings({ radius: '8', measurement: 'km' }), [...center, ['radius_mi', 4.97]])
+  assert.deepEqual(await settings({ measurement: undefined }), center)
+  assert.deepEqual(await settings({ radius: '0' }), center)
+  assert.deepEqual(await settings({ lng: '' }), [['radius_mi', 5]])
+  assert.deepEqual(await settings({ lat: '138' }), [['radius_mi', 5]])
+})
+
+test('local falcon: a scan of another platform gets its own label, and two scans in a day keep the newest one whole', async () => {
+  const apple = await falconRows([SCAN, { ...SCAN, report_key: 'b', platform: 'apple', arp: '21.00' }])
+  assert.deepEqual(apple.filter(([, m]) => m === 'arp'), [['roof repair (9x9)', 'arp', 3.98], ['roof repair (9x9, apple)', 'arp', 21]])
+  // newest first in the list, and the newer one has no readable radius: the older scan's radius must not fill the gap
+  const rerun = await falconRows([{ ...SCAN, report_key: 'new', timestamp: '1796009999', arp: '4.10', radius: '' }, SCAN])
+  assert.equal(rerun.find(([, m]) => m === 'arp')[2], 4.1)
+  assert.equal(rerun.filter(([, m]) => m === 'arp').length, 1)
+  assert.ok(!rerun.some(([, m]) => m === 'radius_mi'))
+})
+
 // ---- Ahrefs ----
 test('ahrefs: one free batch call for every domain; DR rows per domain, attribution saved, no paid endpoint', async () => {
   const ok = recorder((url, init) => {

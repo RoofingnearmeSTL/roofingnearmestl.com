@@ -301,6 +301,7 @@ test('ad_metrics_summary totals today and the last 7 days per source+metric (rea
         { metric_date: yesterday, source: 'google_ads', metric: 'clicks', value: 30 },
         { metric_date: today, source: 'google_ads', metric: 'cost_usd', value: '40.5' },
         { metric_date: yesterday, source: 'calls', metric: 'calls_answered', value: 3 },
+        { metric_date: today, source: 'local_falcon', metric: 'radius_mi', value: 5 }, // a scan setting: adding it up means nothing
       ] }
     }
     return { data: [], error: null }

@@ -105,6 +105,9 @@ test('rankings: latest vs previous, lower rank is better', () => {
   // A Local Falcon CSV imported in the dashboard counts too (its dimension carries the report period).
   const withImport = buildRankings([...rows, { metric_date: '2026-11-30', source: 'local_falcon_import', metric: 'arp', dimension: 'roofing near me [2026-11-01..2026-11-30]', value: 4.4 }])
   assert.equal(withImport.length, 2)
+  // How a scan was set up is saved beside the results, but it is not a ranking.
+  const setup = ['center_lat', 'center_lng', 'radius_mi'].map((metric) => ({ metric_date: '2026-12-01', source: 'local_falcon', metric, dimension: 'roof repair ballwin', value: 5 }))
+  assert.deepEqual(buildRankings([...rows, ...setup]), out)
 })
 
 test('lead cards: tap-to-call only for real US numbers; test flag from either column', () => {
