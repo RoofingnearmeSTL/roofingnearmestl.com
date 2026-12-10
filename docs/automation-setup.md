@@ -168,7 +168,7 @@ Then, by hand:
 | `FIRECRAWL_API_KEY` | Firecrawl dashboard | The competitor page breakdown: section order, photo placement, form field count, video, citations (T-10). |
 | `PLEPER_API_KEY`, `PLEPER_API_BASE` | PlePer account; the API base URL from PlePer's docs (shown only after you register; must be an https pleper.com URL) | Business Profile data by CID. **Unverified**: paste PlePer's API docs into a chat so the connector can be checked before relying on it. |
 | `PERPLEXITY_API_KEY` | Perplexity API settings | Weekly web research notes. |
-| `MARKET_COMPETITOR_DOMAINS` | optional, comma list, e.g. `competitor1.com,competitor2.com` | Which competitor sites Firecrawl, Ahrefs and BuiltWith look at. |
+| `MARKET_COMPETITOR_DOMAINS` | optional, comma list, e.g. `competitor1.com,competitor2.com`, up to 15 (more are counted as `competitors_dropped` in the `MARKET SYNC` log and skipped) | Which competitor sites Firecrawl, Ahrefs and BuiltWith look at. Each site costs 2 Ahrefs calls, 1 BuiltWith lookup and 1 Firecrawl scrape on every market run. |
 | `MARKET_OWN_DOMAIN` | optional, default `roofingnearmestl.com` | Our own row in the comparisons. |
 | `MARKET_PLEPER_CIDS` | optional, comma list of Google Business Profile CIDs | Which listings PlePer reads. |
 
