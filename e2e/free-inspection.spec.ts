@@ -23,8 +23,8 @@ async function mock(page: Page, leadReply: { status?: number; body: Record<strin
   return calls;
 }
 
-async function open(page: Page) {
-  await page.goto("/free-inspection");
+async function open(page: Page, query = "") {
+  await page.goto(`/free-inspection${query}`);
   const form = page.locator("form").filter({ has: page.locator('input[name="property_state"]') });
   await expect(form).toHaveAttribute("novalidate", ""); // hydrated
   return form;
@@ -358,3 +358,44 @@ for (const path of ["/", "/free-inspection", "/siding", "/roof-replacement", "/r
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }
+
+// ── Ad arrivals (Mike, Dec 9 2026): ?state= is read on the server, so the first HTML matches the ad ─────────────
+test("?state=MO arrives on the Missouri version: title, headline, one 314 line, Missouri preselected", async ({ page, request }) => {
+  const html = await (await request.get("/free-inspection?state=MO")).text();
+  expect(html).toContain("Free roof inspection in St. Louis.");
+  expect(html).not.toContain("Free exterior inspection.");
+  const form = await open(page, "?state=MO");
+  await expect(page).toHaveTitle("Free Roof Inspection in St. Louis, MO | RoofingnearmeSTL");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free roof inspection in St. Louis. Clear photos. Straight answers.");
+  await expect(page.locator("header [data-phone-state]")).toHaveCount(1);
+  await expect(page.locator('header [data-phone-state="MO"]')).toBeVisible();
+  await expect(page.locator("header")).toContainText("24/7 emergency roof repair");
+  await expect(form.locator('input[name="property_state"][value="MO"]')).toBeChecked();
+});
+
+test("?state=IL arrives on the Illinois version: no Missouri headline or 314 in the first HTML", async ({ page, request }) => {
+  const html = await (await request.get("/free-inspection?state=IL")).text();
+  expect(html).toContain("Free exterior inspection.");
+  expect(html).not.toContain("Free roof inspection in St. Louis.");
+  expect(html).not.toMatch(/<header[\s\S]*?data-phone-state="MO"[\s\S]*?<\/header>/);
+  const form = await open(page, "?state=IL");
+  await expect(page).toHaveTitle("Free Exterior Inspection in the Metro East | RoofingnearmeSTL");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free exterior inspection. Clear photos. Straight answers.");
+  await expect(page.locator("header [data-phone-state]")).toHaveCount(1);
+  await expect(page.locator('header [data-phone-state="IL"]')).toContainText("Illinois siding, gutters, soffit & fascia");
+  await expect(page.locator("header")).not.toContainText("24/7");
+  await expect(form.locator('input[name="property_state"][value="IL"]')).toBeChecked();
+});
+
+test("an untagged visit stays neutral, and phone lines follow a state the visitor picks", async ({ page }) => {
+  const form = await open(page);
+  await expect(page).toHaveTitle("Free Inspection | RoofingnearmeSTL");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free inspection. Clear photos. Straightforward answers.");
+  await expect(page.locator("header [data-phone-state]")).toHaveCount(2);
+  await expect(form.locator('input[name="property_state"]:checked')).toHaveCount(0);
+  await form.getByText("Illinois", { exact: true }).click();
+  await expect(page.locator("header [data-phone-state]")).toHaveCount(1);
+  await expect(page.locator('header [data-phone-state="IL"]')).toBeVisible();
+  await expect(page.locator('main [data-phone-state="MO"]')).toHaveCount(0);
+  await expect(page).toHaveTitle("Free Inspection | RoofingnearmeSTL"); // the title stays as loaded
+});
