@@ -265,7 +265,8 @@ test('the page uses the brief wording and the right buttons', () => {
   assert.ok(form.includes('Email My Updated Estimate'))
   assert.ok(form.includes("I don&apos;t know my roof size"))
   assert.doesNotMatch(form, /defaultChecked|checked=\{true\}/) // no prechecked boxes
-  assert.match(read('src/components/mobile-call-bar.tsx'), /"\/free-inspection"/)
+  assert.match(page, /<ProjectStickyBar\s*\/>/)
+  assert.doesNotMatch(page, /MobileCallBar|BrandFooter/)
 })
 
 // ── Sitewide (Mike, Nov 15 2026): the same form-first flow on every page ──────────────────────────────────────
@@ -289,7 +290,8 @@ test('no page uses the old lead form or the instant-price estimator any more', (
 
 test('Illinois pages start on Illinois; Missouri roofing pages start on Missouri', () => {
   const landing = read('src/components/landing-page.tsx')
-  assert.match(landing, /defaultState=\{model\.scope === "il-exterior" \? "IL" : roofing \? "MO" : ""\}/)
+  assert.match(landing, /model\.arrivalState \?\? \(model\.scope === "il-exterior" \? "IL" : roofing \? "MO" : undefined\)/)
+  assert.match(landing, /<ProjectRequest[^>]*defaultState=\{state\}/)
 })
 
 test('an explicit Missouri choice on an Illinois page is not treated as Illinois, but an Illinois ZIP or town still is', () => {

@@ -54,7 +54,7 @@ const schema = {
 export default function RoofCostGuide() {
   const pitches = Object.keys(PITCHES) as PitchKey[];
   return (
-    <ContentShell breadcrumbs={crumbs} schema={schema}>
+    <ContentShell breadcrumbs={crumbs} schema={schema} state="MO">
       <article>
         <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-ink">Cost guide · Updated November 2026</p>
         <h1 className="mt-2 text-4xl font-black tracking-tight text-black sm:text-5xl">2026 Roof Replacement Cost in St. Louis, MO</h1>
