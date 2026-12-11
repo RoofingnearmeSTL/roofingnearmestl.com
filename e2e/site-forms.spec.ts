@@ -173,8 +173,9 @@ test("a mistyped email shows the error and sends nothing", async ({ page }) => {
   await form.getByLabel("Service needed").selectOption("Siding");
   await contact(form);
   await field(form, "email").fill("pat-at-example");
-  await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
+  await field(form, "email").blur(); // the blur message appears first, so the button does not move under the click
   await expect(form.getByText("Please enter a valid email address")).toBeVisible();
+  await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
   await expect(field(form, "email")).toBeFocused();
   expect(calls.lead).toHaveLength(0);
 });
