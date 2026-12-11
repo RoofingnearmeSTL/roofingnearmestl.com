@@ -5,6 +5,7 @@ import { useId, useRef, useState, useEffect } from "react";
 import { attributionFields, useLandingUtm } from "@/components/lead-form";
 import { PhoneLink } from "@/components/phone-link";
 import { reportLeadConversion } from "@/lib/lead-conversion";
+import { BEST_DAYS, BEST_DAY_LABEL, BEST_TIMES, BEST_TIME_LABEL } from "@/lib/visit-preference";
 import { quickErrors, quickNotice, quickPayload, quickServices, quickState, type QuickErrors, type QuickState } from "@/lib/quick-request";
 
 type Result = { state: "MO" | "IL"; ilPending: boolean };
@@ -40,8 +41,8 @@ const TONES = {
 } as const;
 
 /**
- * Two-step request. Step 1 (this form) asks only for name, phone, ZIP and service and is saved as a "quick" lead, so a
- * homeowner who stops here is still a lead the team calls. Step 2 (shown after saving) says it is received and offers
+ * Short request (same boxes as the main form since Mike, Dec 11 2026): service, name, street address + ZIP and phone
+ * are required; email and the best time/day are optional. It is saved as a "quick" lead. Step 2 (shown after saving) says it is received and offers
  * the full request form for anyone who wants to add details; that form is the existing ProjectRequest on
  * /free-inspection, which this component links to rather than copies.
  */
@@ -62,6 +63,10 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [zip, setZip] = useState("");
+  const [address, setAddress] = useState("");
+  const [email, setEmail] = useState("");
+  const [bestTime, setBestTime] = useState("");
+  const [bestDay, setBestDay] = useState("");
   const [service, setService] = useState(defaultService);
   const [errors, setErrors] = useState<QuickErrors>({});
   const [sending, setSending] = useState(false);
@@ -76,10 +81,11 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
-    const found = quickErrors({ name, phone, zip, service: chosen });
+    const found = quickErrors({ name, phone, zip, address, email, service: chosen });
     setErrors(found);
     if (Object.keys(found).length > 0) {
-      document.getElementById(id(Object.keys(found)[0]))?.focus();
+      const order = ["service", "name", "address", "zip", "phone", "email"] as const;
+      document.getElementById(id(order.find((k) => found[k]) ?? "name"))?.focus();
       return;
     }
     setSending(true);
@@ -90,7 +96,7 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(quickPayload({
-          name, phone, zip, service: chosen, state, city: defaultCity, company,
+          name, phone, zip, address, email, service: chosen, state, city: defaultCity, company, bestTime, bestDay,
           formMs: msSince(shownAt.current),
           attribution: attributionFields(utm),
         })),
@@ -101,7 +107,7 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
       setResult({ state: data.area === "il" || ilPending ? "IL" : state === "IL" ? "IL" : "MO", ilPending });
       // One lead conversion per saved request. License-pending Illinois roofing and suspected bots are not ad
       // conversions. The contact details go to the Google tag only for enhanced conversions (hashed in the browser).
-      reportLeadConversion(typeof data.ref === "string" ? data.ref : crypto.randomUUID(), ilPending || data.suspected === true, "Quick request", { phone, name, zip });
+      reportLeadConversion(typeof data.ref === "string" ? data.ref : crypto.randomUUID(), ilPending || data.suspected === true, "Quick request", { phone, name, zip, email });
       requestAnimationFrame(() => resultRef.current?.focus());
     } catch {
       setFailure("We couldn't send your request just now. Your answers are still filled in, so please try again.");
@@ -127,7 +133,8 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
     );
   }
 
-  const field = (name_: keyof QuickErrors, label: string, input: React.ReactNode) => (
+  const optional = <span className="font-normal opacity-80">(optional)</span>;
+  const field = (name_: keyof QuickErrors, label: React.ReactNode, input: React.ReactNode) => (
     <div>
       <label htmlFor={id(name_)} className={t.label}>{label}</label>
       {input}
@@ -139,21 +146,41 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
   return (
     <form onSubmit={submit} noValidate className="space-y-4" aria-label={heading}>
       <p className={t.heading}>{heading}</p>
-      {field("name", "Your name", <input id={id("name")} name="name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} className={t.input + (errors.name ? t.invalid : "")} {...aria("name")} />)}
-      {field("phone", "Phone number", <input id={id("phone")} name="phone" type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} className={t.input + (errors.phone ? t.invalid : "")} {...aria("phone")} />)}
-      {field("zip", "ZIP code", <input id={id("zip")} name="zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} required value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, ""))} className={t.input + (errors.zip ? t.invalid : "")} {...aria("zip")} />)}
       {field("service", "What do you need?", (
         <select id={id("service")} name="service" required value={chosen} onChange={(e) => setService(e.target.value)} className={t.input + (errors.service ? t.invalid : "")} {...aria("service")}>
           <option value="">Choose one</option>
           {services.map((option) => <option key={option} value={option}>{option}</option>)}
         </select>
       ))}
+      {field("name", "Your name", <input id={id("name")} name="name" autoComplete="name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={t.input + (errors.name ? t.invalid : "")} {...aria("name")} />)}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
+        {field("address", "Property address", <input id={id("address")} name="address" autoComplete="street-address" required maxLength={200} placeholder="Street address" value={address} onChange={(e) => setAddress(e.target.value)} className={t.input + (errors.address ? t.invalid : "")} {...aria("address")} />)}
+        {field("zip", "ZIP code", <input id={id("zip")} name="zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} required value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, ""))} className={t.input + (errors.zip ? t.invalid : "")} {...aria("zip")} />)}
+      </div>
+      {field("phone", "Phone number", <input id={id("phone")} name="phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} className={t.input + (errors.phone ? t.invalid : "")} {...aria("phone")} />)}
+      {field("email", <>Email {optional}</>, <input id={id("email")} name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className={t.input + (errors.email ? t.invalid : "")} {...aria("email")} />)}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label htmlFor={id("best_time")} className={t.label}>{BEST_TIME_LABEL} {optional}</label>
+          <select id={id("best_time")} name="best_time" value={bestTime} onChange={(e) => setBestTime(e.target.value)} className={t.input}>
+            <option value="">Choose one</option>
+            {BEST_TIMES.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={id("best_day")} className={t.label}>{BEST_DAY_LABEL} {optional}</label>
+          <select id={id("best_day")} name="best_day" value={bestDay} onChange={(e) => setBestDay(e.target.value)} className={t.input}>
+            <option value="">Choose one</option>
+            {BEST_DAYS.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </div>
+      </div>
       {notice && <p className={t.notice}>{notice}</p>}
       {/* Spam trap: invisible to people; a value means a bot (the server saves nothing and answers like a success). */}
       <input name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-px w-px opacity-0" />
       {failure && <p role="alert" className={t.failure}>{failure}</p>}
       <button type="submit" disabled={sending} className={t.submit}>{sending ? "Sending..." : "Request my free estimate"}</button>
-      <p className={t.hint}>Only these four answers are needed. You can add more details afterwards if you like.</p>
+      <p className={t.hint}>Service, name, address, ZIP and phone are required. You can add more details afterwards if you like.</p>
     </form>
   );
 }

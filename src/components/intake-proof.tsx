@@ -39,10 +39,12 @@ function MeetMike({ tone, wide, startLine }: { tone: Tone; wide: boolean; startL
   );
 }
 
+// The preview is the main thing on the card (Mike, Dec 11 2026: the small picture with white space below was hard to
+// see). Phones: a bigger thumbnail beside the text. Desktop: the title and link first, then the page at full card width.
 function ReportCard({ tone, variant, wide = false }: { tone: Tone; variant: Variant; wide?: boolean }) {
   return (
-    <a href={SAMPLE_REPORT} target="_blank" rel="noopener" data-report-card className={`flex items-start gap-4 rounded-2xl border p-4 hover:border-[#1CA3D8] lg:flex-col ${wide ? "lg:gap-3 lg:p-3" : ""} ${box(tone)}`}>
-      <Image src={SAMPLE_REPORT_PREVIEW.src} alt="Last photo page of the sample report" width={SAMPLE_REPORT_PREVIEW.width} height={SAMPLE_REPORT_PREVIEW.height} sizes={wide ? "(min-width: 1024px) 26rem, 8rem" : "(min-width: 1024px) 14rem, 8rem"} className="w-32 shrink-0 rounded-md border border-zinc-300 lg:w-full" />
+    <a href={SAMPLE_REPORT} target="_blank" rel="noopener" data-report-card className={`flex items-start gap-4 self-start rounded-2xl border p-4 hover:border-[#1CA3D8] lg:flex-col-reverse ${wide ? "lg:gap-3 lg:p-3" : ""} ${box(tone)}`}>
+      <Image src={SAMPLE_REPORT_PREVIEW.src} alt="Last photo page of the sample report" width={SAMPLE_REPORT_PREVIEW.width} height={SAMPLE_REPORT_PREVIEW.height} sizes={wide ? "(min-width: 1024px) 26rem, 10rem" : "(min-width: 1024px) 22rem, 10rem"} className="w-40 shrink-0 rounded-md border border-zinc-300 shadow-sm lg:w-full" />
       <span className="min-w-0">
         <span data-text className="block text-base leading-snug font-extrabold">{LABEL[variant]}</span>
         <span data-text className={`mt-1 block text-base leading-snug font-bold underline ${link(tone)}`}>{VIEW[variant]}</span>
@@ -56,7 +58,7 @@ function ReportCard({ tone, variant, wide = false }: { tone: Tone; variant: Vari
  * startLine: the two-week start line under the video, for pages that do not already show it (once per page). */
 export default function IntakeProof({ tone = "light", variant = "standard", wide = false, startLine = false }: { tone?: Tone; variant?: Variant; wide?: boolean; startLine?: boolean }) {
   return (
-    <div data-intake-proof={variant} className={wide ? "grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[22rem_minmax(0,1fr)]" : "grid items-stretch gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"}>
+    <div data-intake-proof={variant} className={wide ? "grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[22rem_minmax(0,1fr)]" : "grid items-start gap-4 lg:grid-cols-2"}>
       <MeetMike tone={tone} wide={wide} startLine={startLine} />
       {variant === "illinois" ? <ReportCard tone={tone} variant="illinois" /> : (
         <ShowForState illinois={<ReportCard tone={tone} variant="illinois" wide={wide} />}><ReportCard tone={tone} variant="standard" wide={wide} /></ShowForState>
