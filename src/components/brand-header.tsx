@@ -4,7 +4,7 @@ import Link from "next/link";
 import { DesktopNav, MobileNav } from "./nav-menus";
 import { visibleProjects } from "@/lib/projects";
 
-export default function BrandHeader() {
+export default function BrandHeader({ illinois = false }: { illinois?: boolean }) {
   return (
     <header className="sticky top-0 z-50 bg-white border-y-2 border-black">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-32 md:min-h-36 flex items-center justify-between gap-3 py-2">
@@ -20,9 +20,9 @@ export default function BrandHeader() {
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-4 xl:gap-6 shrink-0">
-          <DesktopNav ourWork={visibleProjects().length > 0} />
+          <DesktopNav ourWork={visibleProjects().length > 0} illinois={illinois} />
           <EstimateLink className="bg-brand-ink hover:bg-brand-ink-dark text-white rounded-full px-4 sm:px-7 py-3 font-bold text-xs sm:text-sm shadow-md shadow-brand/20 whitespace-nowrap">Get Free Quote</EstimateLink>
-          <MobileNav ourWork={visibleProjects().length > 0} />
+          <MobileNav ourWork={visibleProjects().length > 0} illinois={illinois} />
         </div>
       </div>
     </header>

@@ -12,12 +12,13 @@ import CostFallback from "@/components/cost-fallback";
 import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import SiteProof from "@/components/site-proof";
 import CityReviews from "@/components/city-reviews";
-import { INSURANCE_SHORT, PHONES } from "@/lib/business";
+import { INSURANCE_SHORT, PHONES, type State } from "@/lib/business";
 import { jsonLd, type Scope, type SitePage } from "@/lib/site-pages";
 import { PhoneLink } from "@/components/phone-link";
 
 export type LandingModel = {
   scope: Scope;
+  arrivalState?: State;
   city?: string;
   navLabel: string;
   eyebrow: string;
@@ -41,7 +42,8 @@ export type LandingModel = {
 
 const roofingScopes: Scope[] = ["roofing", "mo-all"];
 
-function heroCall(scope: Scope) {
+function heroCall(scope: Scope, arrivalState?: State) {
+  if (arrivalState === "MO") return { prompt: "Call our Missouri line for a free siding inspection:", phones: [PHONES.MO] };
   if (scope === "il-exterior") return { prompt: "Questions about siding, gutters, soffit or fascia? Call our Illinois line:", phones: [PHONES.IL] };
   if (scope === "exterior") return { prompt: "Call for a free siding, gutter, soffit or fascia estimate:", phones: [PHONES.MO, PHONES.IL] };
   return { prompt: "Active leak or storm damage? Call for 24/7 emergency tarping (Missouri):", phones: [PHONES.MO] };
@@ -49,14 +51,15 @@ function heroCall(scope: Scope) {
 
 export default function LandingPage({ model }: { model: LandingModel }) {
   const roofing = roofingScopes.includes(model.scope);
-  const call = heroCall(model.scope);
+  const call = heroCall(model.scope, model.arrivalState);
+  const state = model.arrivalState ?? (model.scope === "il-exterior" ? "IL" : roofing ? "MO" : undefined);
   const crumbs = model.breadcrumbs;
   return (
-    <ProjectPageProvider>
+    <ProjectPageProvider key={model.arrivalState ?? ""} initialState={model.arrivalState}>
     <div className="min-h-screen bg-white text-zinc-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(model.schema)} />
-      <EmergencyBar illinois={model.scope === "il-exterior"} />
-      <BrandHeader />
+      <EmergencyBar state={state} />
+      <BrandHeader illinois={state === "IL"} />
 
       <div className="bg-[#f9fafb] border-b border-zinc-200 py-2">
         <div className="max-w-7xl mx-auto px-6 flex flex-wrap justify-center lg:justify-between gap-3 text-xs font-bold text-zinc-600">
@@ -92,7 +95,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
             <p className="text-zinc-600 text-sm mt-2 mb-6">During business hours, we call as soon as we receive your request{roofing ? " with your free photo-documented options" : ""}.</p>
             <div className="-mt-4 mb-4"><ReportLink variant={model.scope === "il-exterior" ? "illinois" : "standard"} /></div>
             {/* Illinois pages start on Illinois (exterior only); Missouri roofing and city pages start on Missouri. */}
-            <ProjectRequest tone="light" defaultState={model.scope === "il-exterior" ? "IL" : roofing ? "MO" : ""} defaultService={model.defaultService} defaultCity={model.city} footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
+            <ProjectRequest tone="light" defaultState={state} defaultService={model.defaultService} defaultCity={model.city} footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
           </div>
 
           <div className="space-y-6 lg:col-start-1 lg:row-start-2">
@@ -162,7 +165,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
         </nav>
       </section>
 
-      <BrandFooter />
+      <BrandFooter state={state} />
     </div>
     </ProjectPageProvider>
   );

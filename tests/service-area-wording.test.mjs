@@ -22,7 +22,6 @@ test('each state offers its own services on the form', async () => {
   assert.match(form, /MO_ROOFING_SERVICES/)
   const grid = read('src/lib/service-grid.ts')
   assert.doesNotMatch(grid, /ilNote|ilRoofFaq/)
-  assert.match(read('src/components/landing-page.tsx'), /defaultState=\{model\.scope === "il-exterior" \? "IL" : roofing \? "MO" : ""\}/)
   // The guard that refuses roofing on Illinois pages is still in place.
   assert.match(read('src/lib/site-pages.ts'), /if \(page\.state === "IL"\) assertIllinoisExteriorOnly/)
 })

@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 import { areaGroups, servicePages } from "@/lib/site-pages";
 
 type MenuItem = { href: string; label: string };
-const services: MenuItem[] = servicePages.map((page) => ({ href: `/${page.slug}`, label: page.navLabel }));
+const serviceItem = (page: (typeof servicePages)[number]): MenuItem => ({ href: `/${page.slug}`, label: page.navLabel });
+const services = servicePages.map(serviceItem);
+const exteriorServices = servicePages.filter((page) => page.scope === "exterior").map(serviceItem);
 // Too many cities for one menu, so the menu lists areas and each opens its section of /areas-we-serve.
 const areas: MenuItem[] = areaGroups.map((group) => ({ href: `/areas-we-serve#${group.id}`, label: group.name }));
 const menus = [
@@ -59,21 +61,21 @@ function DesktopMenu({ label, items, all }: (typeof menus)[number]) {
   );
 }
 
-export function DesktopNav({ ourWork = false }: { ourWork?: boolean }) {
+export function DesktopNav({ ourWork = false, illinois = false }: { ourWork?: boolean; illinois?: boolean }) {
   const root = useCloseMenus();
   return (
     <div ref={root} className="contents">
       <nav aria-label="Main navigation" className="hidden md:flex items-center gap-4 xl:gap-6 text-sm font-medium text-zinc-600">
-        {menus.map((menu) => <DesktopMenu key={menu.label} {...menu} />)}
+        {menus.map((menu) => <DesktopMenu key={menu.label} {...menu} items={illinois && menu.items === services ? exteriorServices : menu.items} />)}
         {ourWork && <Link href="/our-work" className="hover:text-black">Our Work</Link>}
-        <Link href="/blog/roof-replacement-cost-st-louis-mo" className="hover:text-black">Roof Cost</Link>
+        {!illinois && <Link href="/blog/roof-replacement-cost-st-louis-mo" className="hover:text-black">Roof Cost</Link>}
         <Link href="/#faq" className="hover:text-black">FAQ</Link>
       </nav>
     </div>
   );
 }
 
-export function MobileNav({ ourWork = false }: { ourWork?: boolean }) {
+export function MobileNav({ ourWork = false, illinois = false }: { ourWork?: boolean; illinois?: boolean }) {
   const root = useCloseMenus();
   return (
     <div ref={root} className="md:hidden">
@@ -87,7 +89,7 @@ export function MobileNav({ ourWork = false }: { ourWork?: boolean }) {
             <div key={menu.label} className="mb-4">
               <p className="px-3 text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">{menu.label}</p>
               <ul className="mt-1">
-                {menu.items.map((item) => (
+                {(illinois && menu.items === services ? exteriorServices : menu.items).map((item) => (
                   <li key={item.href}><Link href={item.href} className="block rounded-lg px-3 py-3 text-base font-bold text-black hover:bg-brand-light">{item.label}</Link></li>
                 ))}
                 <li><Link href={menu.all.href} className="block rounded-lg px-3 py-3 text-base font-bold text-brand-ink hover:bg-brand-light">{menu.all.label}</Link></li>
@@ -95,7 +97,7 @@ export function MobileNav({ ourWork = false }: { ourWork?: boolean }) {
             </div>
           ))}
           {ourWork && <Link href="/our-work" className="block rounded-lg px-3 py-3 text-base font-bold text-black hover:bg-brand-light">Our Work</Link>}
-          <Link href="/blog/roof-replacement-cost-st-louis-mo" className="block rounded-lg px-3 py-3 text-base font-bold text-black hover:bg-brand-light">Roof Cost Guide</Link>
+          {!illinois && <Link href="/blog/roof-replacement-cost-st-louis-mo" className="block rounded-lg px-3 py-3 text-base font-bold text-black hover:bg-brand-light">Roof Cost Guide</Link>}
           <Link href="/questions" className="block rounded-lg px-3 py-3 text-base font-bold text-black hover:bg-brand-light">Questions</Link>
           <Link href="/#faq" className="block rounded-lg px-3 py-3 text-base font-bold text-black hover:bg-brand-light">FAQ</Link>
         </nav>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import LandingPage, { type LandingModel } from "@/components/landing-page";
-import { SITE_URL, businessSchema, cityPages, faqSchema, getSitePage, servicePages, sitePages, type SitePage } from "@/lib/site-pages";
+import { SITE_URL, businessSchema, cityPages, faqSchema, getSitePage, localizeSidingInspection, servicePages, sidingInspectionState, sitePages, type SitePage } from "@/lib/site-pages";
+import { PHONES, type State } from "@/lib/business";
 import { gridPagesForCity, gridPagesForHub } from "@/lib/service-grid";
 
 export const dynamicParams = false;
@@ -10,8 +11,15 @@ export function generateStaticParams() {
   return sitePages.map((page) => ({ slug: page.slug }));
 }
 
-export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
+async function resolvePage({ params, searchParams }: PageProps<"/[slug]">) {
   const page = getSitePage((await params).slug);
+  if (page?.slug !== "free-siding-inspection") return { page, arrivalState: undefined };
+  const arrivalState = sidingInspectionState((await searchParams).state);
+  return { page: arrivalState ? localizeSidingInspection(page, arrivalState) : page, arrivalState };
+}
+
+export async function generateMetadata(props: PageProps<"/[slug]">): Promise<Metadata> {
+  const { page } = await resolvePage(props);
   if (!page) return {};
   const url = `${SITE_URL}/${page.slug}`;
   const image = { url: "/og-image.jpg", width: 1200, height: 630, alt: `RoofingnearmeSTL: ${page.h1}` };
@@ -28,7 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
 // The listing page each page sits under in the breadcrumb.
 const parentOf = (page: SitePage) => (page.kind === "service" ? { name: "Services", href: "/services" } : { name: "Areas We Serve", href: "/areas-we-serve" });
 
-function structuredData(page: SitePage) {
+function structuredData(page: SitePage, arrivalState?: State) {
   const url = `${SITE_URL}/${page.slug}`;
   const parent = parentOf(page);
   const stateName = page.state === "IL" ? "Illinois" : "Missouri";
@@ -40,12 +48,12 @@ function structuredData(page: SitePage) {
     : {
         "@type": "Service", "@id": `${url}#service`, name: page.navLabel, serviceType: page.navLabel, url, description: page.description, provider: { "@id": businessSchema["@id"] },
         // Roofing services: Missouri only. Exterior services: Missouri and Illinois.
-        areaServed: page.scope === "roofing" ? { "@type": "State", name: "Missouri" } : [{ "@type": "State", name: "Missouri" }, { "@type": "State", name: "Illinois" }],
+        areaServed: page.scope === "roofing" || arrivalState ? { "@type": "State", name: stateName } : [{ "@type": "State", name: "Missouri" }, { "@type": "State", name: "Illinois" }],
       };
   return {
     "@context": "https://schema.org",
     "@graph": [
-      businessSchema,
+      arrivalState ? { "@type": "Organization", "@id": businessSchema["@id"], name: businessSchema.name, url: SITE_URL, telephone: PHONES[arrivalState].e164 } : businessSchema,
       serviceNode,
       { "@type": "WebPage", "@id": url, url, name: page.title, description: page.description, inLanguage: "en-US", about: { "@id": `${url}#service` }, isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: "RoofingnearmeSTL", url: SITE_URL } },
       faqSchema(page.faqs),
@@ -78,20 +86,21 @@ function linkGroups(page: SitePage): LandingModel["linkGroups"] {
       { heading: `Our services in ${page.city}`, links: grid.length ? services.filter((s) => !grid.some((g) => g.label.startsWith(s.label.split(" in ")[0]))) : services },
     ];
   }
-  const featured = (page.scope === "roofing" ? FEATURED_MO : [...FEATURED_MO.slice(0, 3), ...FEATURED_IL]).map((slug) => cityPages.find((c) => c.slug === slug)!).map(link);
+  const featured = (page.scope === "roofing" ? FEATURED_MO : page.state === "IL" ? FEATURED_IL : page.state === "MO" ? FEATURED_MO : [...FEATURED_MO.slice(0, 3), ...FEATURED_IL]).map((slug) => cityPages.find((c) => c.slug === slug)!).map(link);
   return [
     { heading: `${page.navLabel} by city`, links: gridPagesForHub(`/${page.slug}`).map((g) => ({ href: g.path, label: g.city.place })) },
-    { heading: "More services", links: servicePages.filter((other) => other.slug !== page.slug).map(link) },
+    { heading: "More services", links: servicePages.filter((other) => other.slug !== page.slug && (page.scope !== "il-exterior" || other.scope === "exterior")).map(link) },
     { heading: "Popular service areas", links: featured },
   ];
 }
 
-export default async function SitePageView({ params }: PageProps<"/[slug]">) {
-  const page = getSitePage((await params).slug);
+export default async function SitePageView(props: PageProps<"/[slug]">) {
+  const { page, arrivalState } = await resolvePage(props);
   if (!page) notFound();
   const parent = parentOf(page);
   const model: LandingModel = {
     scope: page.scope,
+    arrivalState,
     city: page.city,
     navLabel: page.navLabel,
     eyebrow: page.eyebrow,
@@ -107,7 +116,7 @@ export default async function SitePageView({ params }: PageProps<"/[slug]">) {
     estimatorPlace: page.slug === "roof-replacement" ? "St. Louis, MO" : undefined,
     reviewsFor: page.kind === "city" && page.city && page.state ? { city: page.city, state: page.state } : undefined,
     photoKey: page.slug,
-    schema: structuredData(page),
+    schema: structuredData(page, arrivalState),
   };
   return <LandingPage model={model} />;
 }
