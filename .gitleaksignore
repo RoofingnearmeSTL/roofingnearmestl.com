@@ -1,2 +1,0 @@
-# Synthetic test value (fake OAuth signing secret in a unit test), not a real key.
-0920016e11cbdfb0b97237f6926450b0ad3e2a68:tests/mcp-oauth.test.mjs:generic-api-key:7
