@@ -75,7 +75,7 @@ export default function Home() {
         <div id="estimate" className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-light border-2 border-brand/30 rounded-2xl p-7 shadow-xl scroll-mt-40">
           <FormBadges className="mb-5 hidden lg:grid" />
           <h2 className="text-black font-bold text-2xl leading-tight">Get Your Free Honest Evaluation in 30 Seconds</h2>
-          <p className="text-zinc-600 text-sm mt-2 mb-6"><span className="text-brand-ink font-bold">★★★★★ 5.0 Google Reviews</span> - Why Your Neighbors Chose Us</p>
+          <p className="text-zinc-600 text-sm mt-2 mb-6"><span className="text-brand-ink font-bold">★★★★★ 5.0 on Google</span></p>
           
           <div className="-mt-4 mb-4"><ReportLink /></div>
           <ProjectRequest tone="light" footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
@@ -103,9 +103,9 @@ export default function Home() {
       <section id="services" className="bg-brand-light/50 py-16 scroll-mt-40">
         <div className="max-w-7xl mx-auto px-6">
           <h2 className="text-black font-extrabold text-3xl text-center">We Document Damage. We Don&apos;t Just Sell Roofs.</h2>
-          <p className="text-zinc-600 text-center max-w-3xl mx-auto mt-4 leading-relaxed">Free Photo-Documented: Shingle ID + Damage Evidence + Repair vs Replace Options. That&apos;s Why Your Neighbors Chose Us.</p>
+          <p className="text-zinc-600 text-center max-w-3xl mx-auto mt-4 leading-relaxed">Every free inspection comes with photos: the shingle you have, any damage we find, and your repair or replace options.</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10">
-            {[["DON'T REPLACE YET!", "Free Honest Evaluation - Should you repair or replace? We show you the photos."], ["Storm Damage? Aging Roof?", "Free Photo-Documented Report - We photograph what we see. Shingle ID + Damage Photos + Repair vs Replace options you keep. We document damage, we don't just sell roofs."], ["Aging Roof?", "Is it time? We document granular loss, seal strip failure, and remaining life."], ["Roof Repair", "Leak stopped today. No pushy replacement pitch unless photos prove you need it."], ["Retail Upgrades Welcome - F&I Available", "Roof • Siding • Gutters • Soffit & Fascia. One local crew."], ["Why Your Neighbors Chose Us", "Serving the St. Louis Metro Area: roofing in Missouri; siding, gutters, soffit, fascia and more exterior work on both sides of the river. Local. Reliable. Protecting What Matters."]].map(([title, description]) => (
+            {[["DON'T REPLACE YET!", "Free Honest Evaluation - Should you repair or replace? We show you the photos."], ["Storm Damage? Aging Roof?", "Free Photo-Documented Report - We photograph what we see. Shingle ID + Damage Photos + Repair vs Replace options you keep. We document damage, we don't just sell roofs."], ["Aging Roof?", "Is it time? We document granular loss, seal strip failure, and remaining life."], ["Roof Repair", "Leak stopped today. No pushy replacement pitch unless photos prove you need it."], ["Retail Upgrades Welcome - F&I Available", "Roof • Siding • Gutters • Soffit & Fascia. One local crew."], ["Where We Work", "Roofing in Missouri. Siding, gutters, soffit, fascia and more exterior work on both sides of the river."]].map(([title, description]) => (
               <article key={title} className="bg-white border-2 border-zinc-200 rounded-2xl p-6 shadow-sm hover:border-brand/40 transition-colors">
                 <h3 className="text-black font-bold text-lg">{title}</h3>
                 <p className="text-zinc-600 text-sm leading-relaxed mt-2">{description}</p>
