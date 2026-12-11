@@ -31,7 +31,7 @@ async function open(page: Page, query = "") {
 }
 
 const field = (form: Locator, name: string) => form.locator(`[name="${name}"]`);
-// Step 2 (email, address, city, notes) is an optional section that starts closed.
+// City, roof details and notes are in a section that starts closed.
 async function openMore(form: Locator) {
   const more = form.locator("details[data-more-details]");
   if (!(await more.evaluate((el) => (el as HTMLDetailsElement).open))) await more.locator("summary").click();
@@ -41,12 +41,12 @@ const formArea = (page: Page) => page.locator("#project-form");
 
 async function contact(form: Locator) {
   await field(form, "name").fill("Test Homeowner");
-  await field(form, "phone").fill("314-555-2368");
-  await openMore(form);
-  await field(form, "email").fill("pat@example.com");
   await field(form, "address").fill("123 Example St");
-  await field(form, "city").fill("Kirkwood");
   await field(form, "zip").fill("63122");
+  await field(form, "phone").fill("314-555-2368");
+  await field(form, "email").fill("pat@example.com");
+  await openMore(form);
+  await field(form, "city").fill("Kirkwood");
 }
 
 async function moReplacement(form: Locator) {
@@ -80,6 +80,7 @@ test("a Missouri roof replacement saves once, then shows the server's rough esti
   await form.getByLabel("Roof size in squares").fill("20");
   await form.getByLabel("Material").selectOption("architectural");
   await form.getByLabel("Roof pitch").selectOption("steep");
+  await expect(form.getByText("We email a copy of your estimate here.")).toBeVisible();
   await contact(form);
   await expect(formArea(page)).not.toContainText(/\$\d/);
   await form.getByRole("button", { name: "Get My Free Rough Estimate" }).click();
@@ -152,10 +153,11 @@ test("Illinois offers exterior services only", async ({ page }) => {
   await contact(form);
   await field(form, "city").fill("Waterloo");
   await field(form, "zip").fill("62298");
+  await form.getByLabel("Best day (optional)", { exact: true }).selectOption("Weekend");
   await form.getByRole("button", { name: "Get My Free Inspection →" }).click();
   await expect(page.getByText("Your project request is received. We'll contact you to discuss the details and arrange the next step.")).toBeVisible();
   await expect(page.getByRole("status").getByRole("link", { name: "618-612-5192" })).toBeVisible();
-  expect(calls.lead[0]).toMatchObject({ property_state: "IL", service_type: "Siding" });
+  expect(calls.lead[0]).toMatchObject({ property_state: "IL", service_type: "Siding", best_day: "Weekend" });
   expect(calls.lead[0]).not.toHaveProperty("estimate_request");
 });
 
@@ -182,8 +184,15 @@ test("roof size is required unless the visitor says they don't know it", async (
   const calls = await mock(page, { body: { ok: true } });
   const form = await open(page);
   await moReplacement(form);
+  const mainFields = form.locator('[name="name"], [name="address"], [name="zip"], [name="phone"], [name="email"], [name="best_time"], [name="best_day"], [name="roof_size"], [name="roof_material"], [name="roof_pitch"]');
+  expect(await mainFields.evaluateAll((fields) => fields.map((f) => f.getAttribute("name")))).toEqual([
+    "name", "address", "zip", "phone", "email", "best_time", "best_day", "roof_size", "roof_material", "roof_pitch",
+  ]);
+  const submit = form.getByRole("button", { name: "Get My Free Rough Estimate" });
+  await submit.click();
+  await expect(field(form, "name")).toBeFocused();
   await contact(form);
-  await form.getByRole("button", { name: "Get My Free Rough Estimate" }).click();
+  await submit.click();
   await expect(form.getByText(/Enter a whole number from 10 to 40/)).toBeVisible();
   await expect(form.getByLabel("Roof size in squares")).toBeFocused();
   expect(calls.lead).toHaveLength(0);
@@ -219,6 +228,16 @@ test("Meet Mike and the report sit with the form; galleries in order; Illinois k
   } else expect(Math.abs(at[1][1] - at[2][1]) < 2 && at[1][0] < at[2][0] && at[2][0] < at[0][0], "Meet Mike next to the report, both beside the form").toBe(true);
   const card = page.locator("[data-report-card]");
   await expect(card).toContainText("Photo-Documented Inspection Report");
+  const preview = (await card.locator("img").boundingBox())!;
+  if (info.project.name === "phone") {
+    expect(preview.width).toBeGreaterThan(128);
+  } else {
+    const cardBox = (await card.boundingBox())!;
+    const videoBox = (await page.locator("[data-meet-mike]").boundingBox())!;
+    expect(cardBox.width).toBeCloseTo(videoBox.width, 0);
+    expect(cardBox.height).toBeLessThan(videoBox.height);
+    expect(cardBox.width - preview.width).toBeLessThan(36);
+  }
   await expect(card).toHaveAttribute("href", "/documents/roofingnearmestl-sample-roof-report.pdf");
   await form.getByText("Illinois", { exact: true }).click();
   await expect(roof).toHaveCount(0);

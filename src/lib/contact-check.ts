@@ -1,6 +1,9 @@
 // Contact checks shared by the lead form (browser) and /api/lead (server).
 // No imports and no secrets here: this file is bundled into the browser.
 
+export const INSPECTION_TIMES = ["Morning", "Afternoon", "Evening"] as const
+export const INSPECTION_DAYS = ["Weekday", "Weekend"] as const
+
 export type ContactField = 'name' | 'phone' | 'email' | 'address' | 'city' | 'zip'
 
 export type PhoneProblem = 'too_short' | 'too_long' | 'repeated' | 'area_code' | 'n11' | 'exchange' | 'fictional'

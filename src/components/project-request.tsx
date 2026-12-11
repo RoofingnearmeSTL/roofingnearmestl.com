@@ -1,15 +1,13 @@
 "use client";
 
-// The site's project request form (Mike's brief Nov 14 2026; sitewide Nov 15 2026): property state and service first,
-// then (Missouri roof replacement only) the rough-estimate inputs, then contact details. Prices appear only after the
-// request is saved, and only from the server's answer. Same endpoint, checks, attribution, spam trap and lead delivery
-// as before. Used on the homepage, every service and city page, the roof cost guide and /free-inspection.
-// Two steps (Mike, Dec 1 2026: "8 fields vs 3-4"): step 1 needs only the state, service, name, phone and ZIP (plus the
-// estimate inputs for a Missouri roof replacement); step 2 (email, street address, city, issue, roof age, notes) is an
-// optional section. One request either way; a request sent with no step-2 contact details is marked completion=quick.
+// Shared intake on the homepage, service and city pages, the roof cost guide and /free-inspection.
+// Mike replaced the Dec 1 two-step layout on Dec 11 2026. State and service come first, then the main contact
+// fields, then the Missouri roof replacement estimate settings. City, roof details and notes are optional.
+// Prices come only from the server after the request is saved.
 import Link from "next/link";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import InspectionPreferences from "@/components/inspection-preferences";
 import { attributionFields, useLandingUtm } from "@/components/lead-form";
 import { contactFieldError, suggestEmail, type ContactField } from "@/lib/contact-check";
 import { ILLINOIS_ROOFING_NOTICE, isIllinoisRoofingRequest } from "@/lib/illinois-guard";
@@ -130,9 +128,8 @@ type Tone = keyof typeof THEMES;
 type Theme = (typeof THEMES)[Tone];
 
 type FieldName = "state" | "service" | "size" | "material" | "pitch" | ContactField;
-const CONTACT_FIELDS: ContactField[] = ["name", "phone", "zip", "email", "address", "city"];
-/** Step 2: optional. An empty value is fine; an email that is given must still look like an email. */
-const OPTIONAL_CONTACT: ContactField[] = ["email", "address", "city"];
+const CONTACT_FIELDS: ContactField[] = ["name", "address", "zip", "phone", "email"];
+const OPTIONAL_CONTACT: ContactField[] = ["email", "city"];
 const contactError = (field: ContactField, value: string) =>
   OPTIONAL_CONTACT.includes(field) && !String(value ?? "").trim() ? undefined : contactFieldError(field, value);
 const ROOF_AGES = ["<5 years", "5-10 years", "10-15 years", "15-20 years", "20+ years", "Not sure"];
@@ -174,7 +171,6 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
   const [submitted, setSubmitted] = useState<{ stored: StoredResult; estimate: RoughEstimate | null } | null>(null);
   const shownAt = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
-  const moreRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => { shownAt.current = Date.now(); }, []);
 
   const result = submitted ?? (restored ? { stored: restored, estimate: null } : null);
@@ -210,7 +206,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       setErrors({});
       if (detail.silent) return;
       requestAnimationFrame(() => {
-        const empty = [...(formRef.current?.querySelectorAll<HTMLInputElement>('input[name="name"], input[name="phone"], input[name="zip"]') ?? [])].find((el) => !el.value.trim());
+        const empty = [...(formRef.current?.querySelectorAll<HTMLInputElement>('input[name="name"], input[name="address"], input[name="zip"], input[name="phone"]') ?? [])].find((el) => !el.value.trim());
         (empty ?? formRef.current?.querySelector<HTMLElement>('[name="service"]'))?.focus({ preventScroll: true });
       });
     }
@@ -288,11 +284,9 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     } catch {
       found = {}; // if the checking itself ever crashes, the request is sent anyway
     }
-    const order: FieldName[] = ["state", "service", "size", "material", "pitch", ...CONTACT_FIELDS];
+    const order: FieldName[] = ["state", "service", ...CONTACT_FIELDS, "size", "material", "pitch"];
     const first = order.find((field) => found[field]);
     if (first) {
-      // A step-2 problem (a mistyped email) opens the optional section so the message and the field can be seen.
-      if (OPTIONAL_CONTACT.includes(first as ContactField) && moreRef.current) moreRef.current.open = true;
       flushSync(() => setErrors(found));
       const inputName: Partial<Record<FieldName, string>> = { state: "property_state", size: "roof_size", material: "roof_material", pitch: "roof_pitch" };
       const target = form.querySelector(`[name="${inputName[first] ?? first}"]`);
@@ -304,15 +298,14 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     setSending(true);
     const fd = new FormData(form);
     const estimateRequest = showEstimator ? { size: inputs.size, material: inputs.material, pitch: inputs.pitch } : undefined;
-    // Step 2 skipped (no email, street address, city or notes): the team is told it is a quick request to call back on.
-    const quick = ["email", "address", "city", "details"].every((key) => !String(fd.get(key) ?? "").trim());
     const payload = {
       form: "project-request",
-      ...(quick ? { completion: "quick" } : {}),
       property_state: state,
       name: fd.get("name"),
       phone: fd.get("phone"),
       email: fd.get("email"),
+      best_time: fd.get("best_time"),
+      best_day: fd.get("best_day"),
       address: fd.get("address"),
       city: fd.get("city"),
       zip: fd.get("zip"),
@@ -413,6 +406,24 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
         {fieldError("service")}
       </div>
 
+      {contact("name", "Your name", { autoComplete: "name", maxLength: 100 })}
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        {contact("address", "Property address", { autoComplete: "street-address", maxLength: 200 })}
+        {contact("zip", "ZIP code", { inputMode: "numeric", autoComplete: "postal-code", maxLength: 5, pattern: "\\d{5}" })}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {contact("phone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 30 })}
+        {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "We email a copy of your estimate here." : "We send your request details here.")}
+      </div>
+      {emailSuggestion && (
+        <p className={`text-sm ${t.body}`}>
+          Did you mean <strong>{emailSuggestion}</strong>?{" "}
+          <button type="button" onClick={applySuggestion} className={t.link}>Use {emailSuggestion}</button>
+        </p>
+      )}
+
+      <InspectionPreferences labelClass={t.label} inputClass={t.input} />
+
       {roofing && state === "MO" && !ilRoofing && (
         <label className={`flex items-center gap-2 rounded-xl border border-red-400/60 px-3 py-3 text-base leading-snug font-bold ${t.text}`}>
           <input name="emergency" type="checkbox" className="h-5 w-5 accent-[#FFD400]" />
@@ -475,26 +486,11 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
           : "We'll give you a project-specific quote after reviewing the details with you. There's no instant price for this service."}</p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {contact("name", "Your name", { autoComplete: "name", maxLength: 100 })}
-        {contact("phone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 30 })}
-      </div>
-      {contact("zip", "ZIP code of the property", { inputMode: "numeric", autoComplete: "postal-code", maxLength: 5, pattern: "\\d{5}" })}
-
-      {/* Step 2: optional. Closed by default so the form is short; the request can be sent without opening it. */}
-      <details ref={moreRef} data-more-details="" className={`rounded-2xl border p-4 ${t.details}`}>
+      <details data-more-details="" className={`rounded-2xl border p-4 ${t.details}`}>
         <summary className={`cursor-pointer text-base leading-snug font-bold ${t.text}`}>
-          {numberPossible ? "Add your email for a copy of the estimate, plus address or notes" : "Add your email, address or notes"} {optional}
+          Add your city, roof details or notes {optional}
         </summary>
         <div className="mt-3 space-y-4">
-          {contact("email", "Email", { type: "email", inputMode: "email", autoComplete: "email", maxLength: 254 }, numberPossible ? "We email a copy of your estimate here." : "We send your request details here.")}
-          {emailSuggestion && (
-            <p className={`-mt-2 text-sm ${t.body}`}>
-              Did you mean <strong>{emailSuggestion}</strong>?{" "}
-              <button type="button" onClick={applySuggestion} className={t.link}>Use {emailSuggestion}</button>
-            </p>
-          )}
-          {contact("address", "Street address", { autoComplete: "street-address", maxLength: 200 })}
           {contact("city", "City", { autoComplete: "address-level2", maxLength: 80, defaultValue: defaultCity })}
           {service && (
             <div className={roofing ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : ""}>

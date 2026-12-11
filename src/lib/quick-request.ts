@@ -1,13 +1,11 @@
-// Logic for the two-step "quick request" (QuickRequest component): the short first step asks only for name, phone,
-// ZIP and service; everything else is optional and comes afterwards. Plain functions so the browser form and the tests
-// use the same rules. The server (/api/lead, completion = "quick") enforces the same four fields again.
+// Shared browser validation and payload for QuickRequest. The API also accepts older requests without an address.
 import { contactFieldError, stateFromZip } from "./contact-check";
 import { IL_LEAD_SERVICES } from "./business";
 import { ILLINOIS_ROOFING_NOTICE, isIllinoisRoofingRequest } from "./illinois-guard";
 import { MO_ROOFING_SERVICES, NOT_SURE_SERVICE } from "./free-inspection";
 
 export type QuickState = "" | "MO" | "IL";
-export type QuickValues = { name: string; phone: string; zip: string; service: string };
+export type QuickValues = { service: string; name: string; address: string; zip: string; phone: string; email: string };
 export type QuickErrors = Partial<Record<keyof QuickValues, string>>;
 
 /** The state the ZIP says (600xx-629xx Illinois, 630xx-658xx Missouri), else the page's default. */
@@ -24,11 +22,15 @@ export function quickServices(state: QuickState): string[] {
 
 export function quickErrors(values: QuickValues): QuickErrors {
   const errors: QuickErrors = {};
-  for (const field of ["name", "phone", "zip"] as const) {
+  if (!values.service.trim()) errors.service = "Please choose what you need.";
+  for (const field of ["name", "address", "zip", "phone"] as const) {
     const message = contactFieldError(field, values[field]);
     if (message) errors[field] = message;
   }
-  if (!values.service.trim()) errors.service = "Please choose what you need.";
+  if (values.email.trim()) {
+    const message = contactFieldError("email", values.email);
+    if (message) errors.email = message;
+  }
   return errors;
 }
 
@@ -41,6 +43,8 @@ export type QuickPayloadInput = QuickValues & {
   state: QuickState;
   city?: string;
   company?: string;
+  bestTime?: string;
+  bestDay?: string;
   formMs: number | null;
   attribution: Record<string, unknown>;
 };
@@ -51,6 +55,10 @@ export function quickPayload(input: QuickPayloadInput) {
     completion: "quick",
     form: "quick-request",
     name: input.name.trim(),
+    address: input.address.trim(),
+    email: input.email.trim(),
+    best_time: input.bestTime ?? "",
+    best_day: input.bestDay ?? "",
     phone: input.phone.trim(),
     zip: input.zip.trim(),
     service_type: input.service,

@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import { checkBotId } from 'botid/server'
 import { IL_LICENSE_PENDING, isIllinoisRoofingRequest, isRoofingRequest, looksIllinois } from '../../../lib/illinois-guard'
-import { checkPhone, checkZip, stateFromZip, isEmailSyntax, emailDomain, PHONE_REASON } from '../../../lib/contact-check'
+import { checkPhone, checkZip, stateFromZip, isEmailSyntax, emailDomain, PHONE_REASON, INSPECTION_TIMES, INSPECTION_DAYS } from '../../../lib/contact-check'
 import { checkEmailDomain, type EmailCheckField } from '../../../lib/email-domain-check'
 import { PHONES } from '../../../lib/business'
 import { buildCustomerEmail, escapeHtml, introVideoUrl } from '../../../lib/customer-email'
@@ -91,8 +91,7 @@ export async function POST(req: Request) {
     const zipGiven = String(body.zip ?? '').trim() !== ''
     const zipResult = zipCheck.ok ? 'ok' : zipGiven ? 'invalid' : 'missing'
     console.log('LEAD ZIP CHECK', { result: zipResult })
-    // Quick request (the short first step of the two-step form): name, phone, ZIP and service are all it needs. Unlike the
-    // full form, a missing ZIP or service is refused here, because nothing else on the lead says where or what it is.
+    // Quick requests require ZIP and service at the API. Older callers may still omit a street address.
     const quick = body.completion === 'quick'
     if (quick && (!zipCheck.ok || !field(body.service_type ?? body.service, 80))) {
       return NextResponse.json({ error: 'quick request needs name, phone, ZIP and service' }, { status: 400 })
@@ -124,6 +123,9 @@ export async function POST(req: Request) {
     const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     })
+    // Scheduling preferences go to the team and Rooflink without adding columns to the lead insert.
+    const bestTime = INSPECTION_TIMES.find((time) => time === body.best_time)
+    const bestDay = INSPECTION_DAYS.find((day) => day === body.best_day)
     const email = field(body.email, 254)
     const gbraid = field(body.gbraid, 300)
     const wbraid = field(body.wbraid, 300)
@@ -208,10 +210,12 @@ export async function POST(req: Request) {
         console.error('RESEND CONFIGURATION MISSING: RESEND_API_KEY or LEAD_TO_EMAIL')
       } else {
         const fields = [
-          ...(quick ? [['Request type', 'QUICK request: name, phone, ZIP and service only. Call to get the rest (address, roof details).']] : []),
+          ...(quick ? [['Request type', 'QUICK request: call to discuss the project and confirm any missing details.']] : []),
           ...(bot.suspected ? [['Possible spam', `YES - ${bot.reason === TEST_ENTRY ? 'looks like a test entry' : `looks automated (${bot.reason})`}. Saved anyway; no confirmation email was sent to the address given. Check before calling.`]] : []),
           ...(ilLicensePending ? [['Illinois License Pending', 'YES - roofing request for an Illinois home. Do NOT quote, schedule or do any roof work. Call back fast, help with exterior work, and point roof needs to a licensed Illinois roofer.']] : []),
           ['Name', leadValue(lead.name)],
+            ...(bestTime ? [['Best time', bestTime]] : []),
+            ...(bestDay ? [['Best day', bestDay]] : []),
           ['Phone', leadValue(lead.phone)],
           ...(phoneProblem ? [['Phone check', `Looks invalid (${PHONE_REASON[phoneProblem]}). Saved anyway; double-check the number before calling.`]] : []),
           ['Email', leadValue(lead.email)],
@@ -389,7 +393,9 @@ export async function POST(req: Request) {
                 : urgentExterior ? 'URGENT - storm damage to siding, gutters or trim (call back fast)' : '',
               service && `Service: ${service}`,
               leadValue(lead.issue_type) && `Issue: ${leadValue(lead.issue_type)}`,
-              quick && 'Quick request: only name, phone, ZIP and service so far - call for the rest',
+              quick && 'Quick request: call to discuss the project and confirm any missing details',
+              bestTime && `Best time: ${bestDay ? `${bestTime}, ${bestDay}` : bestTime}`,
+              !bestTime && bestDay && `Best day: ${bestDay}`,
               !leadValue(lead.address) && 'No street address given - call to confirm',
               !zip5 && 'No ZIP code given - ask for it',
               phoneProblem ? `Phone check: looks invalid (${PHONE_REASON[phoneProblem]}) - double-check before calling` : '',

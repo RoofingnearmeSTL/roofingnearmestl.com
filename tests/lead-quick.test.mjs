@@ -168,10 +168,15 @@ test('quickServices: Illinois never lists roofing; Missouri does', () => {
   assert.ok(quick.quickServices('').includes('Roof Repair'))
 })
 
-test('quickErrors needs exactly name, phone, ZIP and service', () => {
-  assert.deepEqual(Object.keys(quick.quickErrors({ name: '', phone: '', zip: '', service: '' })).sort(), ['name', 'phone', 'service', 'zip'])
-  assert.deepEqual(quick.quickErrors({ name: 'Pat', phone: '314-555-0200', zip: '63011', service: 'Roof Repair' }), {})
-  assert.ok(quick.quickErrors({ name: 'Pat', phone: '314-555-0200', zip: '6301', service: 'Roof Repair' }).zip)
+test('quickErrors checks required fields in display order and validates an email when given', () => {
+  const empty = { service: '', name: '', address: '', zip: '', phone: '', email: '' }
+  assert.deepEqual(Object.keys(quick.quickErrors(empty)), ['service', 'name', 'address', 'zip', 'phone'])
+  const valid = { service: 'Roof Repair', name: 'Pat', address: '123 Example St', zip: '63011', phone: '314-555-0200', email: '' }
+  assert.deepEqual(quick.quickErrors(valid), {})
+  assert.ok(quick.quickErrors({ ...valid, address: '  ' }).address)
+  assert.ok(quick.quickErrors({ ...valid, zip: '6301' }).zip)
+  assert.ok(quick.quickErrors({ ...valid, email: 'invalid' }).email)
+  assert.deepEqual(quick.quickErrors({ ...valid, email: 'pat@example.invalid' }), {})
 })
 
 test('quickNotice warns about Illinois roofing and nothing else', () => {
@@ -180,19 +185,23 @@ test('quickNotice warns about Illinois roofing and nothing else', () => {
   assert.equal(quick.quickNotice('MO', 'Roof Repair', '63011'), null)
 })
 
-test('quickPayload carries completion=quick and the four answers (and is accepted by the route)', async () => {
-  const body = quick.quickPayload({ name: ' Pat Example ', phone: '314-555-0199', zip: '63011', service: 'Roof Repair', state: 'MO', formMs: 9000, attribution: { gclid: 'g1', page: 'https://www.roofingnearmestl.com/' } })
+test('quickPayload carries completion=quick, contact fields and scheduling preferences (and is accepted by the route)', async () => {
+  const body = quick.quickPayload({ name: ' Pat Example ', address: ' 123 Example St ', email: ' pat@example.invalid ', phone: '314-555-0199', zip: '63011', service: 'Roof Repair', state: 'MO', bestTime: 'Evening', bestDay: 'Weekend', formMs: 9000, attribution: { gclid: 'g1', page: 'https://www.roofingnearmestl.com/' } })
   assert.equal(body.completion, 'quick')
   assert.equal(body.name, 'Pat Example')
   assert.equal(body.property_state, 'MO')
   assert.equal(body.gclid, 'g1')
+  assert.equal(body.address, '123 Example St')
+  assert.equal(body.email, 'pat@example.invalid')
+  assert.equal(body.best_time, 'Evening')
+  assert.equal(body.best_day, 'Weekend')
   const t = load()
   const r = await t.post(body)
   assert.equal(r.status, 200)
   assert.equal(t.calls.inserts[0][0].completion, 'quick')
 })
 
-test('QuickRequest renders four fields, the spam trap and no hard-coded phone number; step 2 uses the phone link', async () => {
+test('QuickRequest includes the spam trap and uses the shared phone link on its confirmation', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('src/components/quick-request.tsx', 'utf8')
   assert.equal(/tel:|\d{3}-\d{3}-\d{4}/.test(src), false)
@@ -201,3 +210,46 @@ test('QuickRequest renders four fields, the spam trap and no hard-coded phone nu
   assert.match(src, /reportLeadConversion\(/)
   assert.equal(/project-request/.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), false) // imports nothing from the PR #96 file
 })
+
+test('quick requests preserve a street address when supplied and flag it only when missing', async () => withFetch(async () => ({ ok: true, status: 200 }), async () => {
+  for (const address of ['123 Example St', '']) {
+    FETCHES.length = 0
+    const { calls, post } = load({ env: { LEAD_WEBHOOK_URL: 'https://hooks.example.invalid/lead' } })
+    const r = await post({ ...quickBody, completion: 'quick', zip: '63122', address })
+    assert.equal(r.status, 200)
+    assert.equal(calls.inserts[0][0].address, address || null)
+    const email = calls.emails.find((message) => message.to === 'owner@example.invalid').text
+    const job = JSON.parse(JSON.parse(FETCHES.at(-1).opts.body).rooflink_job_json)
+    assert.match(email, /Request type: QUICK request: call to discuss the project/)
+    assert.match(job.note.message, /Quick request: call to discuss the project/)
+    if (address) assert.equal(job.address, address)
+    assert.equal(job.note.message.includes('No street address given'), !address)
+  }
+}))
+
+test('only exact scheduling choices reach the owner email and Rooflink, without entering the database', async () => withFetch(async () => ({ ok: true, status: 200 }), async () => {
+  const examples = [
+    { time: 'Morning', day: 'Weekday', expectedTime: 'Morning', expectedDay: 'Weekday' },
+    { time: 'Afternoon', day: 'Weekend', expectedTime: 'Afternoon', expectedDay: 'Weekend' },
+    { time: 'Evening', day: ' Weekday', expectedTime: 'Evening' },
+    { time: 'morning', day: 'Weekday', expectedDay: 'Weekday' },
+    { time: ['Morning'], day: 1 },
+  ]
+  for (const { time, day, expectedTime, expectedDay } of examples) {
+    FETCHES.length = 0
+    const { calls, post } = load({ env: { LEAD_WEBHOOK_URL: 'https://hooks.example.invalid/lead' } })
+    const r = await post({ ...quickBody, best_time: time, best_day: day })
+    assert.equal(r.status, 200)
+    const row = calls.inserts[0][0]
+    assert.equal(Object.hasOwn(row, 'best_time'), false)
+    assert.equal(Object.hasOwn(row, 'best_day'), false)
+    const email = calls.emails.find((message) => message.to === 'owner@example.invalid').text
+    assert.equal(email.match(/^Best time: (.+)$/m)?.[1], expectedTime)
+    assert.equal(email.match(/^Best day: (.+)$/m)?.[1], expectedDay)
+    const job = JSON.parse(JSON.parse(FETCHES.at(-1).opts.body).rooflink_job_json)
+    const expectedNote = expectedTime
+      ? 'Best time: ' + [expectedTime, expectedDay].filter(Boolean).join(', ')
+      : expectedDay ? 'Best day: ' + expectedDay : undefined
+    assert.equal(job.note.message.split('\n').find((line) => /^Best (time|day):/.test(line)), expectedNote)
+  }
+}))
