@@ -9,7 +9,7 @@ import { PHONES } from '../../../lib/business'
 import { buildCustomerEmail, escapeHtml, introVideoUrl } from '../../../lib/customer-email'
 import { ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, estimateEligible, estimateLeadFields, parseEstimateInputs, roughEstimate } from '../../../lib/estimate-offer'
 import { TOKEN_TTL_MS, sealEstimateToken } from '../../../lib/estimate-token'
-import { leadSourceLabel, rooflinkSource } from '../../../lib/lead-source'
+import { leadSourceLabel, rooflinkAttribution, rooflinkSource } from '../../../lib/lead-source'
 import { randomUUID } from 'node:crypto'
 
 // node:dns (email domain check) needs the Node.js runtime, which is also the Next 16 default.
@@ -356,6 +356,7 @@ export async function POST(req: Request) {
         const estHigh = projectRequest ? serverEstimate?.high ?? null : field(body.est_price_high)
         const estimate = leadValue(estPrice)
         // RoofLink needs a first name and an address; without a street, the city is used and the note says so.
+        const attribution = rooflinkAttribution({ ...lead, utm_matchtype: field(body.utm_matchtype, 40) })
         const rooflinkJob = {
           name: `${leadValue(lead.name)} - ${service || 'Website lead'}`,
           job_type: 'r',
@@ -378,7 +379,7 @@ export async function POST(req: Request) {
             ...(lead.email ? { email: lead.email } : {}),
           },
           platform: 'Website',
-          ...(lead.utm_campaign ? { campaign_name: leadValue(lead.utm_campaign) } : {}),
+          ...attribution.campaignFields,
           note: {
             message: [
               'Website lead from roofingnearmestl.com',
@@ -399,7 +400,7 @@ export async function POST(req: Request) {
               estimate && `Estimate shown: ${Number(estimate).toLocaleString('en-US')}`,
               leadValue(lead.message) && `Message: ${leadValue(lead.message)}`,
               `Source: ${sourceLabel}`,
-              leadValue(lead.page_url) && `Form page: ${leadValue(lead.page_url)}`,
+              ...attribution.noteLines,
             ].filter(Boolean).join('\n'),
           },
         }
