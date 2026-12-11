@@ -33,7 +33,7 @@ export type LandingModel = {
   linkGroups: { heading: string; links: { href: string; label: string }[] }[];
   /** Show the roof cost estimator (Missouri roofing pages only). */
   estimatorPlace?: string;
-  /** City pages: show real Google reviews for this town ("Why Your Neighbors Chose Us"). */
+  /** City pages: show Google reviews for this town. */
   reviewsFor?: { city: string; state: "MO" | "IL" };
   /** Key into PAGE_PHOTOS (site-media.ts). */
   photoKey?: string;
