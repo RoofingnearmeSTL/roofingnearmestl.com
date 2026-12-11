@@ -13,7 +13,7 @@ const FACEBOOK_SHARE_URL = `https://www.facebook.com/sharer/sharer.php?u=${encod
 
 export default function BrandFooter({ state, showCallBar = true }: { state?: State; showCallBar?: boolean }) {
   const illinois = state === "IL";
-  const phones: State[] = state ? [state] : ["IL", "MO"];
+  const phones: State[] = state ? [state] : ["MO", "IL"];
   return <>
     <footer className="bg-black px-6 py-12 text-white">
     <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-8 text-center md:flex-row md:text-left">

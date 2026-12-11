@@ -32,8 +32,9 @@ for (const { path, headline, phones, illinois } of cases) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(headline);
     const sticky = page.getByRole("navigation", { name: callBarLabel });
     await expect(sticky).toBeVisible();
-    for (const region of [page.getByRole("region", { name: "Phone lines" }), sticky]) {
-      const links = region.getByRole("link");
+    const phoneRegions = [page.getByRole("region", { name: "Phone lines" }), sticky, page.getByRole("contentinfo")];
+    for (const region of phoneRegions) {
+      const links = region.locator('a[href^="tel:"]');
       await expect(links).toHaveCount(phones.length);
       for (const [index, phone] of phones.entries()) {
         await expect(links.nth(index)).toBeVisible();
