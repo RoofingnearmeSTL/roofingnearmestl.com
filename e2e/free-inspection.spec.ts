@@ -220,6 +220,11 @@ test("Meet Mike and the report sit with the form; galleries in order; Illinois k
   const card = page.locator("[data-report-card]");
   await expect(card).toContainText("Photo-Documented Inspection Report");
   await expect(card).toHaveAttribute("href", "/documents/roofingnearmestl-sample-roof-report.pdf");
+  // The sample is easy to see (Mike, Dec 11 2026): a large preview and no empty space stretched under it.
+  const cardBox = (await card.boundingBox())!;
+  const imgBox = (await card.locator("img").boundingBox())!;
+  expect(imgBox.width, "preview width").toBeGreaterThanOrEqual(info.project.name === "phone" ? 150 : 240);
+  if (info.project.name !== "phone") expect(cardBox.y + cardBox.height - (imgBox.y + imgBox.height), "space under the preview").toBeLessThan(40);
   await form.getByText("Illinois", { exact: true }).click();
   await expect(roof).toHaveCount(0);
   await expect(ext.locator("img")).toHaveCount(5);

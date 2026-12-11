@@ -60,7 +60,7 @@ test('quick request is saved with completion=quick, alerts the team like any lea
   assert.equal(row.zip, '63011')
   assert.equal(row.service_type, 'Roof Repair')
   const owner = t.calls.emails.find((e) => e.to === 'owner@example.invalid')
-  assert.match(owner.text, /Request type: QUICK request/)
+  assert.match(owner.text, /Request type: Short request form/)
   assert.match(owner.subject, /New Roofing Lead/)
   assert.equal(t.calls.emails.filter((e) => e.to !== 'owner@example.invalid').length, 0) // no email given, no customer email
 })
@@ -168,10 +168,14 @@ test('quickServices: Illinois never lists roofing; Missouri does', () => {
   assert.ok(quick.quickServices('').includes('Roof Repair'))
 })
 
-test('quickErrors needs exactly name, phone, ZIP and service', () => {
-  assert.deepEqual(Object.keys(quick.quickErrors({ name: '', phone: '', zip: '', service: '' })).sort(), ['name', 'phone', 'service', 'zip'])
-  assert.deepEqual(quick.quickErrors({ name: 'Pat', phone: '314-555-0200', zip: '63011', service: 'Roof Repair' }), {})
-  assert.ok(quick.quickErrors({ name: 'Pat', phone: '314-555-0200', zip: '6301', service: 'Roof Repair' }).zip)
+test('quickErrors needs service, name, street address, ZIP and phone; email is optional but checked', () => {
+  const empty = { name: '', phone: '', zip: '', service: '', address: '', email: '' }
+  assert.deepEqual(Object.keys(quick.quickErrors(empty)).sort(), ['address', 'name', 'phone', 'service', 'zip'])
+  const ok = { name: 'Pat', phone: '314-555-0200', zip: '63011', service: 'Roof Repair', address: '12 Example Ln', email: '' }
+  assert.deepEqual(quick.quickErrors(ok), {})
+  assert.ok(quick.quickErrors({ ...ok, zip: '6301' }).zip)
+  assert.ok(quick.quickErrors({ ...ok, email: 'not-an-email' }).email)
+  assert.deepEqual(quick.quickErrors({ ...ok, email: 'pat@example.com' }), {})
 })
 
 test('quickNotice warns about Illinois roofing and nothing else', () => {
@@ -180,9 +184,13 @@ test('quickNotice warns about Illinois roofing and nothing else', () => {
   assert.equal(quick.quickNotice('MO', 'Roof Repair', '63011'), null)
 })
 
-test('quickPayload carries completion=quick and the four answers (and is accepted by the route)', async () => {
-  const body = quick.quickPayload({ name: ' Pat Example ', phone: '314-555-0199', zip: '63011', service: 'Roof Repair', state: 'MO', formMs: 9000, attribution: { gclid: 'g1', page: 'https://www.roofingnearmestl.com/' } })
+test('quickPayload carries completion=quick and the answers (and is accepted by the route)', async () => {
+  const body = quick.quickPayload({ name: ' Pat Example ', phone: '314-555-0199', zip: '63011', service: 'Roof Repair', address: ' 12 Example Ln ', email: '', bestTime: 'Morning', bestDay: 'Weekend', state: 'MO', formMs: 9000, attribution: { gclid: 'g1', page: 'https://www.roofingnearmestl.com/' } })
   assert.equal(body.completion, 'quick')
+  assert.equal(body.address, '12 Example Ln')
+  assert.equal('email' in body, false)
+  assert.equal(body.best_time, 'Morning')
+  assert.equal(body.best_day, 'Weekend')
   assert.equal(body.name, 'Pat Example')
   assert.equal(body.property_state, 'MO')
   assert.equal(body.gclid, 'g1')
@@ -192,7 +200,7 @@ test('quickPayload carries completion=quick and the four answers (and is accepte
   assert.equal(t.calls.inserts[0][0].completion, 'quick')
 })
 
-test('QuickRequest renders four fields, the spam trap and no hard-coded phone number; step 2 uses the phone link', async () => {
+test('QuickRequest renders its fields, the spam trap and no hard-coded phone number; step 2 uses the phone link', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('src/components/quick-request.tsx', 'utf8')
   assert.equal(/tel:|\d{3}-\d{3}-\d{4}/.test(src), false)
