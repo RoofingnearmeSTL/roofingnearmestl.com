@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockTags, IL_TEL, MO_TEL, recordTags, tagCalls } from "./qa-helpers";
 
-// Two-step request (T-17): step 1 asks only for name, phone, ZIP and service and saves a "quick" lead; step 2 says it is
+// Short request form (T-17; same boxes as the main form since Mike, Dec 11 2026): service, name, street address + ZIP and
+// phone are required, email and best time/day are optional. It saves a "quick" lead; after saving it says the request is
 // received and offers the full form on /free-inspection. /api/lead is intercepted in the browser, so nothing is saved.
 // Synthetic contact details only (555-01xx).
 
@@ -15,16 +16,21 @@ async function open(page: Page) {
   await expect(form(page)).toBeVisible();
 }
 
-test("step 1 asks for four answers only and checks them before anything is sent", async ({ page }) => {
+test("the short form shows the main boxes and checks the required ones before anything is sent", async ({ page }) => {
   let sent = 0;
   await page.route("**/api/lead", (r) => { sent++; return r.fulfill({ status: 200, json: { ok: true } }); });
   await open(page);
   const f = form(page);
-  for (const label of ["Your name", "Phone number", "ZIP code", "What do you need?"]) await expect(f.getByLabel(label, { exact: true })).toBeVisible();
-  await expect(f.getByLabel(/email|address|street/i)).toHaveCount(0);
+  for (const label of ["What do you need?", "Your name", "Property address", "ZIP code", "Phone number", "Email (optional)", "Best time for the inspection (optional)", "Best day (optional)"]) {
+    await expect(f.getByLabel(label, { exact: true })).toBeVisible();
+  }
+  await expect(f.getByLabel("Best time for the inspection (optional)", { exact: true }).locator("option")).toHaveText(["Choose one", "Morning", "Afternoon", "Evening"]);
+  await expect(f.getByLabel("Best day (optional)", { exact: true }).locator("option")).toHaveText(["Choose one", "Weekday", "Weekend"]);
   await f.getByRole("button", { name: "Request my free estimate" }).click();
   await expect(f.getByLabel("Your name", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(f.getByLabel("Property address", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect(f.getByLabel("ZIP code", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(f.getByLabel("Email (optional)", { exact: true })).not.toHaveAttribute("aria-invalid", "true");
   await expect(f.getByText("Please choose what you need.")).toBeVisible();
   expect(sent).toBe(0);
 });
@@ -52,15 +58,18 @@ test("a Missouri request is saved as a quick lead, then step 2 offers the full f
   await open(page);
   const f = form(page);
   await f.getByLabel("Your name", { exact: true }).fill("Pat Example");
+  await f.getByLabel("Property address", { exact: true }).fill("123 Example St");
   await f.getByLabel("Phone number", { exact: true }).fill("314-555-2368");
   await f.getByLabel("ZIP code", { exact: true }).fill("63122");
   await f.getByLabel("What do you need?", { exact: true }).selectOption("Roof Repair");
+  await f.getByLabel("Best time for the inspection (optional)", { exact: true }).selectOption("Morning");
+  await f.getByLabel("Best day (optional)", { exact: true }).selectOption("Weekday");
   await f.getByRole("button", { name: "Request my free estimate" }).click();
 
   const done = page.getByRole("status").filter({ hasText: "Request received" });
   await expect(done).toBeVisible();
-  expect(body).toMatchObject({ completion: "quick", form: "quick-request", name: "Pat Example", phone: "314-555-2368", zip: "63122", service_type: "Roof Repair", property_state: "MO", company: "" });
-  for (const key of ["email", "address", "street", "estimate_request"]) expect(body, key).not.toHaveProperty(key);
+  expect(body).toMatchObject({ completion: "quick", form: "quick-request", name: "Pat Example", phone: "314-555-2368", address: "123 Example St", zip: "63122", service_type: "Roof Repair", property_state: "MO", company: "", best_time: "Morning", best_day: "Weekday" });
+  for (const key of ["email", "estimate_request"]) expect(body, key).not.toHaveProperty(key);
 
   // Step 2: the Missouri line, and the full request form as an optional next step.
   await expect(done.locator('a[href^="tel:"]')).toHaveAttribute("href", MO_TEL);
@@ -90,6 +99,7 @@ test("an Illinois request shows the Illinois line after saving", async ({ page }
   await open(page);
   const f = form(page);
   await f.getByLabel("Your name", { exact: true }).fill("Sam Example");
+  await f.getByLabel("Property address", { exact: true }).fill("1 Example Rd");
   await f.getByLabel("Phone number", { exact: true }).fill("618-555-2368");
   await f.getByLabel("ZIP code", { exact: true }).fill("62298");
   await f.getByLabel("What do you need?", { exact: true }).selectOption("Gutters / Downspouts");
@@ -104,6 +114,7 @@ test("if saving fails the answers stay filled in and no conversion is reported",
   await open(page);
   const f = form(page);
   await f.getByLabel("Your name", { exact: true }).fill("Pat Example");
+  await f.getByLabel("Property address", { exact: true }).fill("123 Example St");
   await f.getByLabel("Phone number", { exact: true }).fill("314-555-2368");
   await f.getByLabel("ZIP code", { exact: true }).fill("63122");
   await f.getByLabel("What do you need?", { exact: true }).selectOption("Roof Repair");

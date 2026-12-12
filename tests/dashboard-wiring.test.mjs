@@ -23,7 +23,10 @@ test('robots disallows /dashboard for both groups; sitemap never mentions it', (
 test('compliance scan, tracking and call bar skip the dashboard', () => {
   assert.match(read('scripts/compliance-scan.mjs'), /startsWith\("\/dashboard"\)\) continue/)
   assert.match(read('src/components/google-ads.tsx'), /if \(isDashboard\) return null/)
-  assert.match(read('src/components/mobile-call-bar.tsx'), /startsWith\("\/dashboard"\)/)
+  assert.doesNotMatch(read('src/app/layout.tsx'), /MobileCallBar/)
+  for (const f of walk(path.join(root, 'src/app/dashboard'))) {
+    assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /MobileCallBar|BrandFooter/, f)
+  }
 })
 
 // The proof package builder is the one client component: photos must stay on the owner's computer, so it has to run

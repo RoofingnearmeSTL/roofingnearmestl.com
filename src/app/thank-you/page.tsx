@@ -73,7 +73,7 @@ export default async function ThankYou({ searchParams }: { searchParams: Promise
           )}
         </div>
       </main>
-      <BrandFooter />
+      <BrandFooter showCallBar={false} />
     </div>
   );
 }

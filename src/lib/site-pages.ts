@@ -10,7 +10,7 @@
 // NOT true (do not add): GAF Certified, Owens Corning Preferred, BBB A+, 500+ roofs.
 // The wider St. Louis city pages are generated from src/lib/service-areas.ts.
 import { areaNames, buildAreaPages, regions, type RegionId } from "./service-areas";
-import { IL_LEAD_SERVICES, INSURANCE, INSURANCE_SENTENCE, LEGAL_NAME, PHONES } from "./business";
+import { IL_LEAD_SERVICES, INSURANCE, INSURANCE_SENTENCE, LEGAL_NAME, PHONES, type State } from "./business";
 import { ROOF_PRICE_GET, ROOF_PRICE_HOW } from "./estimate-offer";
 import { EMERGENCY, emergencyRepairBlock, estimateArrivesBlock, estimateArrivesFaq, factBlocks, fitTitle, insuranceInspectionBlock, insuranceLimitsBlock, repairInsuranceBlock, repairOrReplaceBlock, warrantyBlock } from "./content-blocks";
 
@@ -537,6 +537,33 @@ export const regionNote = (page: SitePage) => regions.find((region) => region.id
 
 export function getSitePage(slug: string) {
   return sitePages.find((page) => page.slug === slug);
+}
+
+export function sidingInspectionState(raw: string | string[] | undefined): State | undefined {
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim().toUpperCase();
+  return value === "MO" || value === "IL" ? value : undefined;
+}
+
+export function localizeSidingInspection(page: SitePage, state: State): SitePage {
+  const place = state === "IL" ? "the Metro East" : "St. Louis, Missouri";
+  const localized: SitePage = {
+    ...page,
+    scope: state === "IL" ? "il-exterior" : "exterior",
+    state,
+    h1: `Free Siding Inspection in ${place}`,
+    description: `Free siding inspection in ${place}: photos of hail, wind and water damage and honest options. Call ${PHONES[state].display}.`,
+    sections: page.sections.map((section) => section.heading === "Missouri and Illinois"
+      ? { heading: `Siding inspections in ${place}`, body: `Call ${PHONES[state].display} or request your free siding inspection online.` }
+      : section),
+  };
+  if (state === "IL") {
+    assertIllinoisExteriorOnly(page.slug, localized.scope, localized.defaultService, [
+      localized.description, localized.h1, localized.intro,
+      ...localized.sections.flatMap(({ heading, body, bullets = [] }) => [heading, body, ...bullets]),
+      ...localized.faqs.flat(),
+    ]);
+  }
+  return localized;
 }
 
 

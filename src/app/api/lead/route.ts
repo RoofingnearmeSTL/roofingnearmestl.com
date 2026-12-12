@@ -10,6 +10,7 @@ import { buildCustomerEmail, escapeHtml, introVideoUrl } from '../../../lib/cust
 import { ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, estimateEligible, estimateLeadFields, parseEstimateInputs, roughEstimate } from '../../../lib/estimate-offer'
 import { TOKEN_TTL_MS, sealEstimateToken } from '../../../lib/estimate-token'
 import { leadSourceLabel, rooflinkAttribution, rooflinkSource } from '../../../lib/lead-source'
+import { visitPreferenceText } from '../../../lib/visit-preference'
 import { randomUUID } from 'node:crypto'
 
 // node:dns (email domain check) needs the Node.js runtime, which is also the Next 16 default.
@@ -125,6 +126,9 @@ export async function POST(req: Request) {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     })
     const email = field(body.email, 254)
+    // Optional best time / day for the visit (Mike, Dec 11 2026): only the listed choices are kept. Not a database
+    // column: it goes to the team email and the Rooflink note.
+    const visitPreference = visitPreferenceText(body.best_time, body.best_day)
     const gbraid = field(body.gbraid, 300)
     const wbraid = field(body.wbraid, 300)
     const referrer = field(body.referrer, 500)
@@ -208,7 +212,7 @@ export async function POST(req: Request) {
         console.error('RESEND CONFIGURATION MISSING: RESEND_API_KEY or LEAD_TO_EMAIL')
       } else {
         const fields = [
-          ...(quick ? [['Request type', 'QUICK request: name, phone, ZIP and service only. Call to get the rest (address, roof details).']] : []),
+          ...(quick ? [['Request type', 'Short request form. Call to get the rest (roof details, notes).']] : []),
           ...(bot.suspected ? [['Possible spam', `YES - ${bot.reason === TEST_ENTRY ? 'looks like a test entry' : `looks automated (${bot.reason})`}. Saved anyway; no confirmation email was sent to the address given. Check before calling.`]] : []),
           ...(ilLicensePending ? [['Illinois License Pending', 'YES - roofing request for an Illinois home. Do NOT quote, schedule or do any roof work. Call back fast, help with exterior work, and point roof needs to a licensed Illinois roofer.']] : []),
           ['Name', leadValue(lead.name)],
@@ -217,6 +221,7 @@ export async function POST(req: Request) {
           ['Email', leadValue(lead.email)],
           ...(emailCheck === 'no_mail_server' ? [['Email check', `No mail server found for ${mailDomain}. Saved anyway; no confirmation email was sent. Confirm the address when you call.`]] : []),
           ['Address', [leadValue(lead.address), leadValue(lead.city), zip5].filter(Boolean).join(', ')],
+          ...(visitPreference ? [['Best time to visit', visitPreference]] : []),
           ...(zip5 ? [] : [['ZIP check', zipGiven ? 'The ZIP code given does not look valid. Saved anyway; ask for the ZIP when you call.' : 'No ZIP code given. Saved anyway; ask for the ZIP when you call.']]),
           ['Service', leadValue(lead.service_type)],
           ['Issue', leadValue(lead.issue_type)],
@@ -390,7 +395,8 @@ export async function POST(req: Request) {
                 : urgentExterior ? 'URGENT - storm damage to siding, gutters or trim (call back fast)' : '',
               service && `Service: ${service}`,
               leadValue(lead.issue_type) && `Issue: ${leadValue(lead.issue_type)}`,
-              quick && 'Quick request: only name, phone, ZIP and service so far - call for the rest',
+              quick && 'Short request form - call for roof details',
+              visitPreference && `Best time to visit: ${visitPreference}`,
               !leadValue(lead.address) && 'No street address given - call to confirm',
               !zip5 && 'No ZIP code given - ask for it',
               phoneProblem ? `Phone check: looks invalid (${PHONE_REASON[phoneProblem]}) - double-check before calling` : '',

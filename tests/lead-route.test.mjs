@@ -38,6 +38,7 @@ const pricing = loadTs('src/lib/pricing.ts')
 const estimateOffer = loadTs('src/lib/estimate-offer.ts', { './pricing': pricing })
 const estimateToken = loadTs('src/lib/estimate-token.ts', { 'node:crypto': crypto }, { Buffer, Date })
 const leadSource = loadTs('src/lib/lead-source.ts', {}, { URL })
+const visitPreference = loadTs('src/lib/visit-preference.ts')
 
 const source = ts.transpileModule(fs.readFileSync('src/app/api/lead/route.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -78,6 +79,7 @@ function handler({ insertError = null, insertErrors = [], emailError = null, ema
       if (name.endsWith('estimate-offer')) return estimateOffer
       if (name.endsWith('estimate-token')) return estimateToken
       if (name.endsWith('lead-source')) return leadSource
+      if (name.endsWith('visit-preference')) return visitPreference
       if (name === 'node:crypto') return crypto
       if (name.endsWith('email-domain-check')) return { checkEmailDomain: async (email) => {
         calls.emailChecks.push(email)
@@ -359,6 +361,22 @@ test('RoofLink job uses the city when no street address is given', async () => {
   assert.equal(job.bid_type, undefined)
   assert.deepEqual(job.customer, { first_name: 'Sam', phone: '3145550100' })
   assert.match(job.note.message, /No street address given - call to confirm/)
+})
+
+test('best time and day reach the team email and the RoofLink note, only from the listed choices', async () => {
+  const { calls, post } = handler({ env: hook })
+  await post({ ...lead, best_time: 'Evening', best_day: 'Weekend' })
+  const job = JSON.parse(JSON.parse(calls.sms[0].body).rooflink_job_json)
+  assert.match(job.note.message, /Best time to visit: Evening, Weekend/)
+  const owner = calls.emails.find((e) => e.to === 'recipient@example.invalid')
+  assert.match(owner.text, /Best time to visit: Evening, Weekend/)
+  assert.equal('best_time' in calls.inserts[0][0], false) // no database column
+
+  const junk = handler({ env: hook })
+  await junk.post({ ...lead, best_time: '<script>', best_day: 'Tuesday' })
+  const junkJob = JSON.parse(JSON.parse(junk.calls.sms[0].body).rooflink_job_json)
+  assert.doesNotMatch(junkJob.note.message, /Best time/)
+  assert.doesNotMatch(junk.calls.emails.find((e) => e.to === 'recipient@example.invalid').text, /Best time/)
 })
 
 test('a failed or non-https CRM webhook does not fail a saved lead', async () => {
@@ -1368,7 +1386,8 @@ for (const scenario of ['full UTMs', 'location click', 'no paid parameters']) {
       input.gclid = click
     }
     const { calls, post } = handler({ env: hook })
-    assert.equal((await post({ ...lead, ...input, landing_page: landing.href })).status, 200)
+    const preferences = scenario === 'full UTMs' ? { best_time: 'Evening', best_day: 'Weekend' } : {}
+    assert.equal((await post({ ...lead, ...input, ...preferences, landing_page: landing.href })).status, 200)
     const job = zipJob(calls)
     const note = job.note.message
     assert.ok(!note.includes(click))
@@ -1376,6 +1395,8 @@ for (const scenario of ['full UTMs', 'location click', 'no paid parameters']) {
     assert.equal(job.campaign_name, { 'full UTMs': 'Spring exterior', 'location click': 'Google Ads campaign 12345' }[scenario])
     if (scenario === 'full UTMs') {
       assert.match(note, /Keyword: gutter repair\nMatch type: e/)
+      assert.match(note, /Best time to visit: Evening, Weekend/)
+      assert.match(calls.emails.find((email) => email.to === 'recipient@example.invalid').text, /Best time to visit: Evening, Weekend/)
       for (const key of ['gclid', 'gbraid', 'wbraid', 'fbclid']) assert.ok(note.includes(key + ': present'))
       assert.equal(calls.inserts[0][0].utm_term, 'gutter repair')
       assert.ok(!Object.hasOwn(calls.inserts[0][0], 'utm_matchtype'))

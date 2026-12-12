@@ -3,17 +3,19 @@ import Link from "next/link";
 import BrandHeader from "@/components/brand-header";
 import BrandFooter from "@/components/brand-footer";
 import EmergencyBar from "@/components/emergency-bar";
+import type { State } from "@/lib/business";
 import { jsonLd } from "@/lib/site-pages";
 
-export default function ContentShell({ breadcrumbs, schema, children }: {
+export default function ContentShell({ breadcrumbs, schema, children, state }: {
   breadcrumbs: { name: string; href: string }[];
   schema: object;
+  state?: State;
   children: React.ReactNode;
 }) {
   return (
     <div className="min-h-screen bg-white text-zinc-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(schema)} />
-      <EmergencyBar />
+      <EmergencyBar state={state} />
       <BrandHeader />
       <main className="px-6 py-12">
         <div className="mx-auto max-w-4xl">
@@ -26,7 +28,7 @@ export default function ContentShell({ breadcrumbs, schema, children }: {
           {children}
         </div>
       </main>
-      <BrandFooter />
+      <BrandFooter state={state} />
     </div>
   );
 }
