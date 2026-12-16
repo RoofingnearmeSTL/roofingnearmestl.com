@@ -47,7 +47,7 @@ function connectorUrl(value: string): string | null {
 }
 
 // The JSON-RPC reply: a JSON body, or (if the connector ever streams) the last `data:` line of an event stream.
-function parseReply(body: string, contentType: string): Record<string, unknown> | null {
+export function parseReply(body: string, contentType: string): Record<string, unknown> | null {
   const parse = (s: string): Record<string, unknown> | null => {
     try {
       const v: unknown = JSON.parse(s)
