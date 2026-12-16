@@ -2,7 +2,7 @@
 // signature check, reading the notification, reading the lead from the Graph API, and turning it into a leads row.
 // Nothing here logs or returns customer details; the route logs fixed words only.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { IL_LICENSE_PENDING, isRoofingRequest, looksIllinois } from "./illinois-guard";
+import { IL_LICENSE_PENDING, looksIllinois } from "./illinois-guard";
 import { checkPhone, checkZip, isEmailSyntax, stateFromZip } from "./contact-check";
 
 export const GRAPH_VERSION = "v21.0";
@@ -80,6 +80,34 @@ export function mapGraphLead(graph: GraphLead): MappedLead {
   };
 }
 
+const ROOF_WORDS = /roof|leak|shingle|storm|hail|insurance/i;
+const EXTERIOR_WORDS = /siding|gutter|downspout|soffit|fascia|window|trim|deck|porch|vent/i;
+
+/**
+ * Instant forms send their own wording ("Roof repair", "repair", "Not sure"), never the website's exact service names.
+ * So a request counts as possible roof work unless it names only exterior work.
+ */
+export const isExteriorOnly = (service: string) => EXTERIOR_WORDS.test(service) && !ROOF_WORDS.test(service);
+
+/** A clean service name for the homeowner's email, or "" (the answer may be free text or a bare option key). */
+export function serviceLabel(service: string): string {
+  if (isExteriorOnly(service)) {
+    if (/siding/i.test(service)) return "Siding";
+    if (/gutter|downspout/i.test(service)) return "Gutters";
+    if (/soffit|fascia/i.test(service)) return "Soffit & Fascia";
+    return "";
+  }
+  if (/^\s*(full\s+)?(roof[\s_-]*)?(replacement|replace)\s*$/i.test(service)) return "Roof Replacement";
+  if (/^\s*(roof[\s_-]*)?repair\s*$/i.test(service)) return "Roof Repair";
+  return "";
+}
+
+/** Meta's own "Lead Ads Testing Tool" data, or someone typing "test": saved like any lead, never emailed back. */
+export function isTestLead(mapped: Pick<MappedLead, "name" | "email">): boolean {
+  if (/<test lead/i.test(mapped.name) || /^test@(fb|meta|facebook)\.com$/i.test(mapped.email.trim())) return true;
+  return ["test", "testing", "test test"].includes(mapped.name.toLowerCase().replace(/[^a-z]+/g, " ").trim());
+}
+
 export type LeadRowContext = { leadgenId: string; formId: string; adId: string };
 
 /**
@@ -89,8 +117,8 @@ export type LeadRowContext = { leadgenId: string; formId: string; adId: string }
  */
 export function buildMetaLeadRow(mapped: MappedLead, ctx: LeadRowContext) {
   const illinois = looksIllinois({ city: mapped.city, address: mapped.address, zip: mapped.zip, state: mapped.state });
-  const roofing = isRoofingRequest(mapped.service, false);
-  const ilLicensePending = illinois && (roofing || !mapped.service);
+  const roofing = !isExteriorOnly(mapped.service);
+  const ilLicensePending = illinois && roofing;
   const phoneCheck = mapped.phone ? checkPhone(mapped.phone) : null;
   const notes = [
     mapped.answers && `Form answers: ${mapped.answers}`,
@@ -102,6 +130,7 @@ export function buildMetaLeadRow(mapped: MappedLead, ctx: LeadRowContext) {
   return {
     illinois,
     ilLicensePending,
+    roofing,
     row: {
       name: clip(mapped.name, 100),
       phone: clip(mapped.phone, 30),

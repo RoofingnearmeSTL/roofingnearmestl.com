@@ -14,15 +14,17 @@ const notification = (ids = ['111111111111111'], pageId = '222222222222') => JSO
 const graphLead = (fields) => ({ id: '111111111111111', created_time: '2026-12-01T10:00:00+0000', field_data: Object.entries(fields).map(([name, v]) => ({ name, values: [v] })) })
 const moFields = { full_name: 'Pat Example', phone_number: '+13145550101', email: 'pat@example.com', zip_code: '63011', city: 'Ballwin', 'which_service_do_you_need?': 'Roof Repair' }
 
-function load({ env = {}, graph = async () => ({ ok: true, json: async () => graphLead(moFields) }), tables = {}, fail = null } = {}) {
+function load({ env = {}, graph = async () => ({ ok: true, json: async () => graphLead(moFields) }), tables = {}, fail = null, mail = 'ok', send = null } = {}) {
   const db = fakeSupabase({ tables, fail })
   const sent = []
+  const sendOptions = []
   const logs = []
   const fetches = []
   const mocks = {
     'next/server': { NextResponse: { json: (data, options) => ({ data, status: options?.status ?? 200 }) } },
     '@/lib/data-store/server-client': { serverSupabase: () => db },
-    resend: { Resend: class { emails = { send: async (p) => { sent.push(p); return { data: { id: 'x' }, error: null } } } } },
+    '@/lib/email-domain-check': { checkEmailDomain: async () => mail },
+    resend: { Resend: class { emails = { send: async (p, options) => { sent.push(p); sendOptions.push(options); if (send) return send(p); return { data: { id: 'x' }, error: null } } } } },
   }
   const mod = loadTs('src/app/api/meta/leads/route.ts', {
     mocks, env: { META_APP_SECRET: SECRET, META_SYSTEM_USER_TOKEN: 'graph-token', META_WEBHOOK_VERIFY_TOKEN: 'verify-me', RESEND_API_KEY: 'k', LEAD_TO_EMAIL: 'owner@example.invalid', ...env },
@@ -35,7 +37,7 @@ function load({ env = {}, graph = async () => ({ ok: true, json: async () => gra
   }
   const post = (raw, sig = sign(raw)) => run(() => mod.POST({ text: async () => raw, headers: { get: (k) => (k.toLowerCase() === 'x-hub-signature-256' ? sig : null) } }))
   const get = (qs) => run(() => mod.GET({ url: 'https://example.invalid/api/meta/leads?' + qs }))
-  return { db, sent, logs, fetches, post, get }
+  return { db, sent, sendOptions, logs, fetches, post, get }
 }
 
 test('GET verification: right token echoes the challenge, wrong token is 403, unset is 503', async () => {
@@ -79,7 +81,8 @@ test('POST: a valid delivery fetches the lead with a Bearer header, saves it as 
   assert.equal(row.service_type, 'Roof Repair')
   assert.equal(row.completion, 'quick')
   assert.equal(row.status, undefined) // Missouri roofing: normal new lead
-  assert.equal(t.sent.length, 1)
+  assert.equal(t.sent.length, 2) // the team, then the homeowner
+  assert.equal(t.sent[0].to, 'owner@example.invalid')
   assert.match(t.sent[0].subject, /New Meta Lead Ad lead/)
 })
 
@@ -148,4 +151,88 @@ test('POST: the lead is still saved when optional columns are missing (retry wit
   const inserts = t.db.calls.filter((c) => c.op === 'insert')
   assert.equal(inserts.length, 2)
   assert.equal('completion' in inserts[1].payload[0], false)
+})
+
+// ---- The homeowner's follow-up email ----
+const lead = (fields) => async () => ({ ok: true, json: async () => graphLead(fields) })
+const homeowner = (t) => t.sent.find((m) => m.to !== 'owner@example.invalid')
+const logged = (t, text) => t.logs.some((l) => String(l[0]) === text)
+const GOOD_PHONE = '+13145552368'
+
+test('homeowner email: Missouri roofing gets the inspection email, replies go to the owner, sent once per lead', async () => {
+  const t = load({ graph: lead({ ...moFields, phone_number: GOOD_PHONE, 'which_service_do_you_need?': 'Roof repair' }) })
+  await t.post(notification())
+  const mail = homeowner(t)
+  assert.equal(mail.to, 'pat@example.com')
+  assert.equal(mail.replyTo, 'owner@example.invalid')
+  assert.match(mail.text, /Hi Pat,/)
+  assert.match(mail.text, /request for Roof Repair in Ballwin/)
+  assert.match(mail.text, /call you at 314-555-2368 to set up your free inspection/)
+  assert.match(mail.text, /our form on Facebook or Instagram/)
+  assert.doesNotMatch(mail.text, /asked for an estimate at roofingnearmestl\.com/)
+  assert.equal(t.sendOptions[1].idempotencyKey, 'meta-lead-homeowner/111111111111111')
+  await t.post(notification())
+  assert.equal(t.sent.length, 2) // the repeat delivery sends nothing
+  assert.doesNotMatch(JSON.stringify(t.logs), /Pat|pat@|2368/)
+})
+
+test('homeowner email: Illinois roof work in the form\'s own wording is license pending, with no inspection promised', async () => {
+  for (const service of ['Roof repair', 'Roof replacement', 'Full roof replacement', 'repair', 'replacement', 'Not sure', 'unsure', 'Roof and gutters']) {
+    const t = load({ graph: lead({ ...moFields, phone_number: GOOD_PHONE, zip_code: '62298', city: 'Waterloo', 'which_service_do_you_need?': service }) })
+    await t.post(notification())
+    assert.equal(t.db.calls.find((c) => c.op === 'insert').payload[0].status, 'il_license_pending', service)
+    assert.match(homeowner(t).text, /licensed Illinois roofer/, service)
+    assert.doesNotMatch(homeowner(t).text, /inspection|Roof Report/i, service)
+  }
+  const t = load({ graph: lead({ ...moFields, zip_code: '62298', city: 'Waterloo', 'which_service_do_you_need?': 'Siding repair' }) })
+  await t.post(notification())
+  assert.match(homeowner(t).text, /free siding, gutter or soffit & fascia estimate/)
+  assert.doesNotMatch(homeowner(t).text, /inspection|Roof Report|licensed Illinois roofer/i)
+})
+
+test('homeowner email: an unknown location is promised a call only', async () => {
+  const t = load({ graph: lead({ full_name: 'Pat Example', phone_number: GOOD_PHONE, email: 'pat@example.com', property_state: 'Somewhere else', service_needed: 'Roof replacement' }) })
+  await t.post(notification())
+  const { text } = homeowner(t)
+  assert.match(text, /to go over where the home is and what you need/)
+  assert.match(text, /314-202-7663 in Missouri or 618-612-5192 in Illinois/)
+  assert.doesNotMatch(text, /inspection|Roof Report|free .*estimate/i)
+})
+
+test('homeowner email: a missing or unusable phone never leaves a blank, and free text is not repeated back', async () => {
+  const t = load({ graph: lead({ ...moFields, phone_number: '', 'which_service_do_you_need?': 'my roof leaks over the kitchen, please hurry' }) })
+  await t.post(notification())
+  const { text } = homeowner(t)
+  assert.match(text, /will reply to you by email to set up your free inspection/)
+  assert.doesNotMatch(text, /call you at|kitchen|as soon as your request comes in/)
+})
+
+test('homeowner email: not sent without an email, to a dead domain, or for a test entry; the team still gets the lead', async () => {
+  const cases = [
+    [{ graph: lead({ ...moFields, email: '' }) }, null],
+    [{ graph: lead({ ...moFields, email: 'not-an-email' }) }, null],
+    [{ mail: 'no_mail_server' }, /No mail server found/],
+    [{ graph: lead({ ...moFields, full_name: '<test lead: dummy data for full_name>', email: 'test@fb.com' }) }, /Looks like a test entry/],
+    [{ graph: lead({ ...moFields, full_name: 'Test' }) }, /Looks like a test entry/],
+  ]
+  for (const [options, note] of cases) {
+    const t = load(options)
+    const r = await t.post(notification())
+    assert.equal(r.data.saved, 1)
+    assert.equal(t.sent.length, 1)
+    assert.equal(t.sent[0].to, 'owner@example.invalid')
+    if (note) assert.match(t.sent[0].text, note)
+    assert.ok(logged(t, 'CUSTOMER CONFIRMATION SKIPPED'))
+  }
+})
+
+test('homeowner email: a failed or crashing send never fails the saved lead or makes Meta retry', async () => {
+  for (const send of [async () => ({ data: null, error: { name: 'validation_error' } }), async () => { throw new Error('pat@example.com') }]) {
+    const t = load({ send })
+    const r = await t.post(notification())
+    assert.equal(r.status, 200)
+    assert.equal(r.data.saved, 1)
+    assert.ok(logged(t, 'CUSTOMER CONFIRMATION FAILED') || logged(t, 'CUSTOMER CONFIRMATION CRASH'))
+    assert.doesNotMatch(JSON.stringify(t.logs), /pat@/)
+  }
 })

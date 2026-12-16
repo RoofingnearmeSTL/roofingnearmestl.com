@@ -32,6 +32,10 @@ export type CustomerEmailInput = {
   phones: { IL: string; MO: string }
   /** Missouri roof replacement on /free-inspection: the same server-made estimate shown on screen. */
   roughEstimate?: RoughEstimateEmail | null
+  /** Where the request was sent from; changes only the "you're getting this because" line. Default: our website. */
+  origin?: 'website' | 'meta_form'
+  /** Not known to be a Missouri or Illinois home: the email promises only a call, never an inspection or estimate. */
+  locationUnknown?: boolean
 }
 
 /** Worked out by the server from pricing.ts (src/lib/estimate-offer.ts); passed in as plain data. */
@@ -82,34 +86,41 @@ const PHOTOS_AS_WE_GO = 'We take photos as we go and walk you through what we fi
 export function buildCustomerEmail(input: CustomerEmailInput): { subject: string; text: string; html: string } {
   const { illinois, ilLicensePending, phones } = input
   // Defense in depth: an Illinois email never gets roof-report wording.
-  const roofReport = input.roofing && !illinois && !ilLicensePending
+  const roofReport = input.roofing && !illinois && !ilLicensePending && !input.locationUnknown
   const phone = illinois ? phones.IL : phones.MO
   const received = `Thanks for contacting RoofingnearmeSTL. We received your request${input.service ? ` for ${input.service}` : ''}${input.place ? ` in ${input.place}` : ''}.`
-  const timing = 'What happens next: during business hours, we call as soon as your request comes in.'
+  const timing = input.customerPhone
+    ? 'What happens next: during business hours, we call as soon as your request comes in.'
+    : "What happens next: we'll get back to you during business hours."
+  // A Facebook form can arrive without a usable phone number.
+  const contactYou = input.customerPhone ? `call you at ${input.customerPhone}` : 'reply to you by email'
 
   let nextSteps: string
   if (ilLicensePending) {
     nextSteps = input.emergencyTarp
-      ? `We're local and we'll call you at ${input.customerPhone} as soon as we can. If water is coming in, call us at ${phones.IL} and we'll point you to a licensed Illinois roofer right away.`
-      : `${timing} Someone from our local team will call you at ${input.customerPhone}. If your roof needs work now, we'll point you to a licensed Illinois roofer, and we can help right away with siding, gutters, soffit, fascia and other exterior work.`
+      ? `We're local and we'll ${contactYou} as soon as we can. If water is coming in, call us at ${phones.IL} and we'll point you to a licensed Illinois roofer right away.`
+      : `${timing} Someone from our local team will ${contactYou}. If your roof needs work now, we'll point you to a licensed Illinois roofer, and we can help right away with siding, gutters, soffit, fascia and other exterior work.`
+  } else if (input.locationUnknown) {
+    nextSteps = `${timing} Someone from our local team will ${contactYou} to go over where the home is and what you need.`
   } else {
     const visit = roofReport ? 'your free inspection' : 'a free siding, gutter or soffit & fascia estimate'
-    nextSteps = `${timing} Someone from our local team will call you at ${input.customerPhone} to set up ${visit}.`
+    nextSteps = `${timing} Someone from our local team will ${contactYou} to set up ${visit}.`
   }
 
   let phoneLine: string | null
-  if (ilLicensePending) phoneLine = input.emergencyTarp ? null : `Need us sooner? Call ${phones.IL}.`
+  if (input.locationUnknown) phoneLine = `Need us sooner? Call ${phones.MO} in Missouri or ${phones.IL} in Illinois.`
+  else if (ilLicensePending) phoneLine = input.emergencyTarp ? null : `Need us sooner? Call ${phones.IL}.`
   else if (input.leadEmergency && !illinois) phoneLine = `If water is coming in right now, call our 24/7 emergency line: ${phones.MO}.`
   else if (input.urgentExterior) phoneLine = `You marked this as urgent storm damage, so we'll call you back as fast as we can. Need us sooner? Call ${phone}.`
   else phoneLine = `Need us sooner? Call ${phone}.`
 
-  const visitList: Block = ilLicensePending
+  const visitList: Block | null = input.locationUnknown ? null : ilLicensePending
     ? { kind: 'list', heading: 'If we come out for siding, gutter, soffit or fascia work:', items: [DECISION_MAKER, PHOTOS_AS_WE_GO] }
     : roofReport
       ? { kind: 'list', heading: 'At your free inspection:', items: [DECISION_MAKER, `${PHOTOS_AS_WE_GO} You also get your Free Photo-Documented Roof Report.`] }
       : { kind: 'list', heading: 'At your free estimate:', items: [DECISION_MAKER, PHOTOS_AS_WE_GO] }
 
-  const topic = ilLicensePending ? 'home' : roofReport ? 'roof' : 'project'
+  const topic = ilLicensePending || input.locationUnknown ? 'home' : roofReport ? 'roof' : 'project'
   const blocks: Block[] = [
     { kind: 'p', text: `Hi ${input.firstName},` },
     { kind: 'p', text: received },
@@ -118,7 +129,7 @@ export function buildCustomerEmail(input: CustomerEmailInput): { subject: string
     { kind: 'p', text: nextSteps },
     ...(phoneLine ? [{ kind: 'p', text: phoneLine } as Block] : []),
     ...(input.videoUrl ? [{ kind: 'video', url: input.videoUrl } as Block] : []),
-    visitList,
+    ...(visitList ? [visitList] : []),
     {
       kind: 'list',
       heading: "Help us get ready (only if it's easy). Reply to this email with:",
@@ -137,7 +148,9 @@ export function buildCustomerEmail(input: CustomerEmailInput): { subject: string
     ? "Roofing in Illinois is pending our Illinois roofing license, so we don't quote, schedule or do roof work on Illinois homes. We've saved your request."
     : ''
   const footer = `RoofingnearmeSTL · 421 Janice Dr, Waterloo, IL 62298 · Illinois ${phones.IL} · Missouri ${phones.MO} · roofingnearmestl.com\n` +
-    "You're getting this one email because you asked for an estimate at roofingnearmestl.com. If that wasn't you, reply and let us know."
+    (input.origin === 'meta_form'
+      ? "You're getting this one email because a request with your email address was sent through our form on Facebook or Instagram. If that wasn't you, reply and let us know."
+      : "You're getting this one email because you asked for an estimate at roofingnearmestl.com. If that wasn't you, reply and let us know.")
 
   const VIDEO_INTRO = 'Meet Mike, the owner, in a short hello video:'
   const blockText = (b: Block) => b.kind === 'p' ? b.text

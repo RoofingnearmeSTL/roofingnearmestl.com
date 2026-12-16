@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 import { Resend } from 'resend'
 import { serverSupabase } from '@/lib/data-store/server-client'
-import { escapeHtml } from '@/lib/customer-email'
-import { buildMetaLeadRow, fetchGraphLead, leadKey, mapGraphLead, parseLeadgenEvents, verifySignature } from '@/lib/meta-leads'
+import { PHONES } from '@/lib/business'
+import { checkPhone } from '@/lib/contact-check'
+import { buildCustomerEmail, escapeHtml, introVideoUrl } from '@/lib/customer-email'
+import { checkEmailDomain, type EmailCheckField } from '@/lib/email-domain-check'
+import { buildMetaLeadRow, fetchGraphLead, isTestLead, leadKey, mapGraphLead, serviceLabel, type MappedLead, parseLeadgenEvents, verifySignature } from '@/lib/meta-leads'
 
 // Meta Lead Ads webhook (GP-15). A person fills in the instant form on Facebook/Instagram; Meta calls this route with a
 // signed notification; we fetch the lead from the Graph API and save it in the same leads table as every other lead
-// (utm_source = meta_lead_ad), then email the team. It is the one place Meta lead data enters the site.
+// (utm_source = meta_lead_ad), then email the team and, when they gave an email, the homeowner. It is the one place Meta lead data enters the site.
 //
 // GET  = Meta's one-time subscription check (hub.verify_token must equal META_WEBHOOK_VERIFY_TOKEN).
 // POST = signed delivery (X-Hub-Signature-256 over the raw body, key META_APP_SECRET). A failure answers 500 so Meta
@@ -61,7 +64,8 @@ export async function POST(req: Request) {
         if (!graph) { failed++; console.error('META LEAD FETCH FAILED'); continue }
         const mapped = mapGraphLead(graph)
         if (!mapped.name && !mapped.phone && !mapped.email) { failed++; console.error('META LEAD EMPTY'); continue }
-        const { row, ilLicensePending } = buildMetaLeadRow(mapped, event)
+        const built = buildMetaLeadRow(mapped, event)
+        const { row } = built
         let { error } = await supabase.from('leads').insert([row])
         if (error?.code === 'PGRST204') {
           // A column that the automation migration adds is missing: save without the optional ones rather than lose the lead.
@@ -70,7 +74,11 @@ export async function POST(req: Request) {
         }
         if (error) { failed++; console.error('META LEAD INSERT FAILED', { code: error.code }); continue }
         saved++
-        await alertTeam(row, ilLicensePending)
+        // Both emails are best-effort and never reject: the lead is already saved.
+        const testLead = isTestLead(mapped)
+        const emailCheck: EmailCheckField = row.email && !testLead ? await checkEmailDomain(row.email).catch(() => 'unknown' as const) : 'none'
+        await alertTeam(built, emailCheck, testLead)
+        await emailHomeowner(mapped, built, emailCheck, testLead, event.leadgenId)
       } catch (leadError) {
         failed++
         console.error('META LEAD CRASH', { name: leadError instanceof Error ? leadError.name : 'UnknownError' })
@@ -85,14 +93,18 @@ export async function POST(req: Request) {
   }
 }
 
+type BuiltLead = ReturnType<typeof buildMetaLeadRow>
+
 /** Team email for a saved Meta lead. Best-effort: a failure here never un-saves the lead or makes Meta retry it. */
-async function alertTeam(row: ReturnType<typeof buildMetaLeadRow>['row'], ilLicensePending: boolean) {
+async function alertTeam({ row, ilLicensePending }: BuiltLead, emailCheck: EmailCheckField, testLead: boolean) {
   try {
     if (!process.env.RESEND_API_KEY || !process.env.LEAD_TO_EMAIL) return
     const fields: [string, string][] = [
       ...(ilLicensePending ? [['Illinois License Pending', 'YES - Illinois home. Do NOT quote, schedule or do any roof work. Call back fast, help with exterior work, and point roof needs to a licensed Illinois roofer.'] as [string, string]] : []),
+      ...(testLead ? [['Test lead', 'Looks like a test entry. Saved anyway; no follow-up email was sent to the address given.'] as [string, string]] : []),
       ['Source', 'Meta lead ad (Facebook / Instagram instant form)'],
       ['Name', row.name ?? ''], ['Phone', row.phone ?? ''], ['Email', row.email ?? ''],
+      ...(emailCheck === 'no_mail_server' ? [['Email check', 'No mail server found for this address. Saved anyway; no follow-up email was sent. Confirm the address when you call.'] as [string, string]] : []),
       ['City / ZIP', [row.city, 'zip' in row ? row.zip : ''].filter(Boolean).join(' ')],
       ['Service', row.service_type ?? ''], ['Notes', row.message ?? ''],
     ]
@@ -107,5 +119,45 @@ async function alertTeam(row: ReturnType<typeof buildMetaLeadRow>['row'], ilLice
     })
   } catch (emailError) {
     console.error('META LEAD EMAIL CRASH', { name: emailError instanceof Error ? emailError.name : 'UnknownError' })
+  }
+}
+
+/**
+ * The same one follow-up email a website request gets (FUP-01), worded for the Facebook / Instagram form. Only when they
+ * gave an email and the owner inbox is set (replies go there). Best-effort: never un-saves the lead or makes Meta retry it.
+ * "SENT" means Resend accepted it, not that it reached the inbox.
+ */
+async function emailHomeowner(mapped: MappedLead, built: BuiltLead, emailCheck: EmailCheckField, testLead: boolean, leadgenId: string) {
+  const source = 'meta_lead_ad'
+  try {
+    const { row, illinois, ilLicensePending, roofing } = built
+    if (!row.email) { console.log('CUSTOMER CONFIRMATION SKIPPED', { source, reason: 'no_email' }); return }
+    if (testLead) { console.log('CUSTOMER CONFIRMATION SKIPPED', { source, reason: 'test_lead' }); return }
+    if (emailCheck === 'no_mail_server') { console.log('CUSTOMER CONFIRMATION SKIPPED', { source, reason: 'no_mail_server' }); return }
+    if (!process.env.RESEND_API_KEY || !process.env.LEAD_TO_EMAIL) { console.log('CUSTOMER CONFIRMATION SKIPPED', { source, reason: 'not_configured' }); return }
+    const phone = checkPhone(mapped.phone)
+    const email = buildCustomerEmail({
+      firstName: (row.name ?? '').split(/\s+/)[0] || 'there',
+      service: serviceLabel(mapped.service),
+      place: row.city ?? '',
+      customerPhone: phone.ok ? phone.digits.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : '',
+      illinois, ilLicensePending, emergencyTarp: false, leadEmergency: false, urgentExterior: false,
+      roofing: roofing && !illinois,
+      locationUnknown: !illinois && mapped.state !== 'MO',
+      origin: 'meta_form',
+      videoUrl: introVideoUrl(process.env.INTRO_VIDEO_URL),
+      phones: { IL: PHONES.IL.display, MO: PHONES.MO.display },
+    })
+    const resend = new Resend(process.env.RESEND_API_KEY)
+    const { data, error } = await resend.emails.send({
+      from: 'RoofingnearmeSTL <leads@roofingnearmestl.com>',
+      to: row.email,
+      replyTo: process.env.LEAD_TO_EMAIL,
+      ...email,
+    }, { idempotencyKey: `meta-lead-homeowner/${leadgenId}` }) // two overlapping deliveries of one lead send one email
+    if (error) console.error('CUSTOMER CONFIRMATION FAILED', { source, name: error.name })
+    else console.log('CUSTOMER CONFIRMATION SENT', { source, id: data?.id })
+  } catch (emailError) {
+    console.error('CUSTOMER CONFIRMATION CRASH', { source, name: emailError instanceof Error ? emailError.name : 'UnknownError' })
   }
 }
