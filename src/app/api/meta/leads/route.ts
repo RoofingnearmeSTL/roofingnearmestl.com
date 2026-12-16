@@ -6,11 +6,11 @@ import { PHONES } from '@/lib/business'
 import { checkPhone } from '@/lib/contact-check'
 import { buildCustomerEmail, escapeHtml, introVideoUrl } from '@/lib/customer-email'
 import { checkEmailDomain, type EmailCheckField } from '@/lib/email-domain-check'
-import { buildMetaLeadRow, fetchGraphLead, isTestLead, leadKey, mapGraphLead, serviceLabel, type MappedLead, parseLeadgenEvents, verifySignature } from '@/lib/meta-leads'
+import { buildMetaLeadRow, buildMetaRooflinkPayload, fetchGraphLead, isTestLead, leadKey, mapGraphLead, serviceLabel, type MappedLead, parseLeadgenEvents, verifySignature } from '@/lib/meta-leads'
 
 // Meta Lead Ads webhook (GP-15). A person fills in the instant form on Facebook/Instagram; Meta calls this route with a
 // signed notification; we fetch the lead from the Graph API and save it in the same leads table as every other lead
-// (utm_source = meta_lead_ad), then email the team and, when they gave an email, the homeowner. It is the one place Meta lead data enters the site.
+// (utm_source = meta_lead_ad), then email the team and, when they gave an email, the homeowner, and pass the lead to RoofLink through n8n. It is the one place Meta lead data enters the site.
 //
 // GET  = Meta's one-time subscription check (hub.verify_token must equal META_WEBHOOK_VERIFY_TOKEN).
 // POST = signed delivery (X-Hub-Signature-256 over the raw body, key META_APP_SECRET). A failure answers 500 so Meta
@@ -74,11 +74,12 @@ export async function POST(req: Request) {
         }
         if (error) { failed++; console.error('META LEAD INSERT FAILED', { code: error.code }); continue }
         saved++
-        // Both emails are best-effort and never reject: the lead is already saved.
+        // These steps are best-effort and never reject: the lead is already saved.
         const testLead = isTestLead(mapped)
         const emailCheck: EmailCheckField = row.email && !testLead ? await checkEmailDomain(row.email).catch(() => 'unknown' as const) : 'none'
         await alertTeam(built, emailCheck, testLead)
         await emailHomeowner(mapped, built, emailCheck, testLead, event.leadgenId)
+        await sendToCrm(mapped, built, emailCheck, testLead)
       } catch (leadError) {
         failed++
         console.error('META LEAD CRASH', { name: leadError instanceof Error ? leadError.name : 'UnknownError' })
@@ -159,5 +160,30 @@ async function emailHomeowner(mapped: MappedLead, built: BuiltLead, emailCheck: 
     else console.log('CUSTOMER CONFIRMATION SENT', { source, id: data?.id })
   } catch (emailError) {
     console.error('CUSTOMER CONFIRMATION CRASH', { source, name: emailError instanceof Error ? emailError.name : 'UnknownError' })
+  }
+}
+
+/**
+ * Hands the saved lead to RoofLink through the same n8n webhook as website leads. Runs once per lead (a repeat delivery is
+ * skipped before this), is skipped until LEAD_WEBHOOK_URL is set, and never un-saves the lead or makes Meta retry it.
+ */
+async function sendToCrm(mapped: MappedLead, built: BuiltLead, emailCheck: EmailCheckField, testLead: boolean) {
+  const source = 'meta_lead_ad'
+  try {
+    const hook = process.env.LEAD_WEBHOOK_URL
+    if (!hook) return
+    if (!hook.startsWith('https://')) { console.error('LEAD WEBHOOK URL MUST START WITH https://'); return }
+    if (testLead) { console.log('LEAD WEBHOOK SKIPPED', { source, reason: 'test_lead' }); return }
+    const hookSecret = process.env.LEAD_WEBHOOK_SECRET?.trim()
+    const res = await fetch(hook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(hookSecret ? { 'X-Webhook-Secret': hookSecret } : {}) },
+      body: JSON.stringify(buildMetaRooflinkPayload(mapped, built, emailCheck, new Date().toISOString())),
+      signal: AbortSignal.timeout(5000),
+    })
+    if (res.ok) console.log('LEAD WEBHOOK SENT', { source })
+    else console.error('LEAD WEBHOOK FAILED', { source, status: res.status })
+  } catch (hookError) {
+    console.error('LEAD WEBHOOK CRASH', { source, name: hookError instanceof Error ? hookError.name : 'UnknownError' })
   }
 }

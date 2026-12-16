@@ -153,6 +153,63 @@ export function buildMetaLeadRow(mapped: MappedLead, ctx: LeadRowContext) {
   };
 }
 
+/**
+ * The body for the n8n CRM webhook (LEAD_WEBHOOK_URL): the same contract as /api/lead, so n8n needs no change. n8n files
+ * it under "Facebook Ads" because utm_source contains "meta", and emails the owner instead of creating a RoofLink job when
+ * the phone, ZIP or state is missing (RoofLink requires all three).
+ */
+export function buildMetaRooflinkPayload(mapped: MappedLead, built: ReturnType<typeof buildMetaLeadRow>, emailCheck: string, submittedAt: string) {
+  const { row, illinois, ilLicensePending } = built;
+  const [firstName = "", ...rest] = (row.name ?? "").split(/\s+/).filter(Boolean);
+  const lastName = rest.join(" ");
+  const phoneCheck = checkPhone(mapped.phone);
+  const phone = phoneCheck.ok ? phoneCheck.digits.replace(/^(\d{3})(\d{3})(\d{4})$/, "$1-$2-$3") : row.phone ?? "";
+  const state = illinois ? "IL" : mapped.state;
+  const city = row.city ?? "";
+  const contact = { first_name: firstName || "Facebook", ...(lastName ? { last_name: lastName } : {}), phone, ...(row.email ? { email: row.email } : {}) };
+  const job = {
+    name: `${row.name ?? "Facebook lead"} - ${serviceLabel(mapped.service) || "Facebook lead"}`,
+    job_type: "r",
+    ...(/repair/i.test(mapped.service) ? { bid_type: "r" } : {}),
+    // RoofLink needs an address; without a street, the city is used and the note says so.
+    address: row.address || [city, state].filter(Boolean).join(", ") || "Address not given",
+    ...(city ? { city } : {}),
+    state,
+    ...(mapped.zip ? { zipcode: mapped.zip } : {}),
+    source: "Facebook Ads",
+    ...contact,
+    customer: contact,
+    platform: "Website",
+    ...(row.utm_campaign ? { campaign_name: row.utm_campaign } : {}),
+    note: {
+      message: [
+        "Facebook / Instagram instant form lead",
+        ilLicensePending && "ILLINOIS LICENSE PENDING - do not quote or schedule roofing",
+        row.service_type && `Service: ${row.service_type}`,
+        !row.address && "No street address given - call to confirm",
+        !mapped.zip && "No ZIP code given - ask for it",
+        row.message,
+        row.utm_content && `Ad: ${row.utm_content.replace(/^ad_/, "")}`,
+      ].filter(Boolean).join("\n"),
+    },
+  };
+  return {
+    ...row,
+    phone,
+    first_name: contact.first_name,
+    last_name: lastName,
+    state,
+    zip: mapped.zip || null,
+    zipcode: mapped.zip || null,
+    lead_source: "Facebook / Instagram instant form",
+    website: "roofingnearmestl.com",
+    submitted_at: submittedAt,
+    phone_check: phoneCheck.ok ? "ok" : "invalid",
+    email_check: emailCheck,
+    rooflink_job_json: JSON.stringify(job),
+  };
+}
+
 export const leadKey = (leadgenId: string) => `${META_LEAD_SOURCE}:${leadgenId}`;
 
 /** Fetches one lead from the Graph API. The token is sent as a Bearer header, never in the URL. */

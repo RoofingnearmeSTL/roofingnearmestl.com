@@ -128,7 +128,7 @@ remarketing lists only to Missouri-targeted campaigns (Illinois is exterior only
 ## 4. Meta (Facebook, Instagram, ads, lead forms)
 
 One **system user** in Meta Business Settings with these permissions covers everything: `ads_read`, `ads_management`,
-`pages_show_list`, `pages_manage_posts`, `pages_manage_ads`, `leads_retrieval`, `instagram_content_publish`, with the
+`pages_show_list`, `pages_read_engagement`, `pages_manage_metadata`, `pages_manage_posts`, `pages_manage_ads`, `leads_retrieval`, `instagram_content_publish`, with the
 Facebook Page, the Instagram professional account and the ad account assigned to it.
 
 | Setting | Value | What it unlocks |
@@ -148,7 +148,14 @@ Then, by hand:
    `https://www.roofingnearmestl.com/api/meta/leads`, verify token = `META_WEBHOOK_VERIFY_TOKEN`. Meta lead-form leads then
    land in the leads table and are emailed to the team (GP-15). A homeowner who gave an email also gets the same one
    follow-up email as a website request (reply-to `LEAD_TO_EMAIL`), so the form must ask for an email. Test entries
-   (Meta's testing tool, or the name "test") are saved but get no follow-up. These leads are not sent to Rooflink.
+   (Meta's testing tool, or the name "test") are saved but get no follow-up and don't go to Rooflink.
+   - **Install the app on the Page too**, or Meta sends nothing: with a Page access token, POST to
+     `/{page-id}/subscribed_apps?subscribed_fields=leadgen` (Graph API Explorer works).
+   - **Rooflink:** the lead also goes to the same n8n webhook as website leads (`LEAD_WEBHOOK_URL`), filed under
+     Facebook Ads. Rooflink needs a phone, ZIP and state, so the instant form must ask for phone, ZIP and email. Without
+     them n8n emails the owner to add the lead by hand.
+   - **End-to-end test:** submit the form's preview as "TEST DO NOT CALL" with your own phone, ZIP and email. Rooflink
+     gets a job marked TEST; delete it afterwards. Leads sent before this setup are not imported.
 2. Accept the Custom Audience terms once in Ads Manager (the first audience call fails until you do).
 3. GP-01 (Missouri-only roofing ad, new copy, Illinois excluded, automatic descriptions off) and T-15 (website-visitor
    audience): `node scripts/ads/meta-apply.mjs targeting|copy|audience` (dry run), then add `--apply` with
