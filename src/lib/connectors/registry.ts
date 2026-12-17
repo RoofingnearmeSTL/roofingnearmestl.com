@@ -54,10 +54,10 @@ export const INTEGRATIONS: Integration[] = [
   { name: 'meta_capi', label: 'Meta Conversions API', group: 'tracking', env: ['META_CAPI_TOKEN'], optional: ['META_CAPI_TEST_CODE'], unlocks: 'Server-side Lead events to Meta for every saved request (hashed contact only).' },
   { name: 'meta_lead_ads', label: 'Meta Lead Ads webhook', group: 'tracking', env: ['META_APP_SECRET', 'META_WEBHOOK_VERIFY_TOKEN', 'META_SYSTEM_USER_TOKEN'], optional: ['META_PAGE_ID'], unlocks: 'Meta instant-form leads saved straight into the leads table and emailed (GP-15).' },
 
-  // Social posting (/api/social/cron, T-16).
-  { name: 'facebook', label: 'Facebook Page posts', group: 'social', env: ['META_SYSTEM_USER_TOKEN', 'META_PAGE_ID'], unlocks: 'Automatic posts of published jobs and the weekly tip.' },
-  { name: 'instagram', label: 'Instagram posts', group: 'social', env: ['META_SYSTEM_USER_TOKEN', 'META_IG_USER_ID'], unlocks: 'Automatic posts of published jobs (photos needed).' },
-  { name: 'gbp', label: 'Google Business Profile posts', group: 'social', env: ['GBP_ACCOUNT_ID', 'GBP_LOCATION_ID', 'GOOGLE_BUSINESS_REFRESH_TOKEN', 'GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET'], unlocks: 'Automatic Business Profile posts of published jobs and the weekly tip.' },
+  // Social posting (/api/social/cron, T-16). SOCIAL_POSTING must be 'on': nothing is posted without it.
+  { name: 'facebook', label: 'Facebook Page posts', group: 'social', env: ['SOCIAL_POSTING', 'META_SYSTEM_USER_TOKEN', 'META_PAGE_ID'], unlocks: 'Automatic posts of published jobs and the weekly tip.' },
+  { name: 'instagram', label: 'Instagram posts', group: 'social', env: ['SOCIAL_POSTING', 'META_SYSTEM_USER_TOKEN', 'META_IG_USER_ID'], unlocks: 'Automatic posts of published jobs (photos needed).' },
+  { name: 'gbp', label: 'Google Business Profile posts', group: 'social', env: ['SOCIAL_POSTING', 'GBP_ACCOUNT_ID', 'GBP_LOCATION_ID', 'GOOGLE_BUSINESS_REFRESH_TOKEN', 'GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET'], unlocks: 'Automatic Business Profile posts of published jobs and the weekly tip.' },
 
   // Automation (cockpit, Monday report, MCP from other AI apps).
   { name: 'cockpit_chat', label: 'Cockpit chat + Monday analysis', group: 'automation', env: [ANTHROPIC], unlocks: 'The cockpit chat panel and the analyzer/critic pass in the Monday report.' },
