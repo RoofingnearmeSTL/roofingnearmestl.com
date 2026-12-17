@@ -61,9 +61,9 @@ const corePages: SitePage[] = [
     description:
       "Roof replacement in St. Louis, MO: instant preliminary estimate when you submit, free photo-documented inspection, 10-yr workmanship warranty. 314-202-7663.",
     eyebrow: "Roof Replacement",
-    h1: "Roof Replacement in St. Louis, Missouri",
+    h1: "Roof Replacement in St. Louis, MO",
     intro:
-      "Don't replace yet. Before we quote a new roof, we photograph every slope and show you what we see. If a repair will buy you years, we tell you. If replacement is the right call, you get a clear plan, a real price range, and a local crew that stands behind the work.",
+      "We photograph every slope and show you what we find. If a repair makes sense, we’ll tell you.",
     defaultService: "Roof Replacement",
     sections: [
       {

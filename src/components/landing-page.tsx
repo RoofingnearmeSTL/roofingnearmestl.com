@@ -15,6 +15,7 @@ import CityReviews from "@/components/city-reviews";
 import { INSURANCE_SHORT, PHONES, type State } from "@/lib/business";
 import { jsonLd, type Scope, type SitePage } from "@/lib/site-pages";
 import { PhoneLink } from "@/components/phone-link";
+import RoofReplacementContent from "@/components/roof-replacement-content";
 
 export type LandingModel = {
   scope: Scope;
@@ -54,13 +55,15 @@ export default function LandingPage({ model }: { model: LandingModel }) {
   const call = heroCall(model.scope, model.arrivalState);
   const state = model.arrivalState ?? (model.scope === "il-exterior" ? "IL" : roofing ? "MO" : undefined);
   const crumbs = model.breadcrumbs;
+  const replacement = model.photoKey === "roof-replacement";
   return (
     <ProjectPageProvider key={model.arrivalState ?? ""} initialState={model.arrivalState}>
     <div className="min-h-screen bg-white text-zinc-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(model.schema)} />
       <EmergencyBar state={state} />
-      <BrandHeader illinois={state === "IL"} />
+      <BrandHeader illinois={state === "IL"} compact={replacement} />
 
+      {replacement ? <RoofReplacementContent model={model} /> : <>
       <div className="bg-[#f9fafb] border-b border-zinc-200 py-2">
         <div className="max-w-7xl mx-auto px-6 flex flex-wrap justify-center lg:justify-between gap-3 text-xs font-bold text-zinc-600">
           <Link href="/accreditation" className="hover:text-black">✓ {INSURANCE_SHORT}</Link>
@@ -148,6 +151,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
           ))}
         </div>
       </section>
+      </>}
 
       <section className="border-t border-zinc-200 py-12">
         <nav aria-label="More services and areas" className="max-w-4xl mx-auto px-6 text-center space-y-8">
@@ -165,7 +169,7 @@ export default function LandingPage({ model }: { model: LandingModel }) {
         </nav>
       </section>
 
-      <BrandFooter state={state} />
+      <BrandFooter state={state} keepCallBarClearOf={replacement ? "estimate" : undefined} />
     </div>
     </ProjectPageProvider>
   );

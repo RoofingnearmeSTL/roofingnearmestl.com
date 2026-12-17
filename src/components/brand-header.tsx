@@ -4,15 +4,15 @@ import Link from "next/link";
 import { DesktopNav, MobileNav } from "./nav-menus";
 import { visibleProjects } from "@/lib/projects";
 
-export default function BrandHeader({ illinois = false }: { illinois?: boolean }) {
+export default function BrandHeader({ illinois = false, compact = false }: { illinois?: boolean; compact?: boolean }) {
   return (
     <header className="sticky top-0 z-50 bg-white border-y-2 border-black">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-32 md:min-h-36 flex items-center justify-between gap-3 py-2">
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 py-2 ${compact ? "min-h-16" : "min-h-32 md:min-h-36"}`}>
         <div className="flex items-center gap-4 min-w-0">
           <Link href="/" aria-label="RoofingnearmeSTL home" className="shrink-0">
-            <Image src="/logo.png" alt="RoofingnearmeSTL" width={380} height={295} priority className="h-[106px] md:h-[128px] w-auto" />
+            <Image src="/logo.png" alt="RoofingnearmeSTL" width={380} height={295} priority className={`w-auto ${compact ? "h-12 md:h-16" : "h-[106px] md:h-[128px]"}`} />
           </Link>
-          <div aria-hidden="true" className="hidden lg:block h-16 w-px bg-zinc-200 shrink-0" />
+          <div aria-hidden="true" className={`hidden lg:block w-px bg-zinc-200 shrink-0 ${compact ? "h-12" : "h-16"}`} />
           <div className="hidden lg:block">
             <p className="text-xs font-bold tracking-[0.14em] text-black uppercase">Local. Reliable.</p>
             <p className="text-xs font-bold tracking-[0.14em] text-brand-ink uppercase mt-1">Protecting What Matters.</p>
