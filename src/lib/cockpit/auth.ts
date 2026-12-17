@@ -18,8 +18,9 @@ export const OWNER_ONLY_FACTS: readonly string[] = [
 // MCP tools staff may not use in chat. The owner decides money/legal items, and starting a Tesseract agent spends the
 // owner's monthly agent budget and runs with the owner's access there, so that is the owner's too. Staff can still see
 // which agents exist and read the status and result of a job the owner started.
-// Creating an ad on Meta/Google and turning it on spend the owner's money, so those are the owner's too.
-export const OWNER_ONLY_TOOLS: readonly string[] = ['queue_decide', 'tesseract_agent_run', 'ad_create_paused', 'ad_go_live']
+// Creating an ad on Meta/Google and turning it on spend the owner's money, so those are the owner's too. So are creating
+// a Facebook lead form and switching a live ad to it.
+export const OWNER_ONLY_TOOLS: readonly string[] = ['queue_decide', 'tesseract_agent_run', 'ad_create_paused', 'ad_go_live', 'fb_form_create', 'fb_ad_form_switch']
 
 export type Guard = { ok: true; role: DashboardRole } | { ok: false; response: Response }
 
