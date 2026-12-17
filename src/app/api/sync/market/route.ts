@@ -6,8 +6,8 @@ import { saveMemory, listMemory, archiveMemory } from '@/lib/data-store/memory-s
 import { CONNECTOR_NAMES, runMarketSync } from '@/lib/competitor/market-sync'
 
 // Weekly market sync (T-10, T-11): Meta ad insights, Local Falcon, Ahrefs, BuiltWith, Apify, Firecrawl, PlePer,
-// Perplexity. Raw output goes to the private "brain-files" Storage bucket, totals to metrics_daily, one aggregate note
-// to brain_memory. Connectors without keys are skipped. Vercel Cron (vercel.json, Sundays) calls it with
+// Perplexity, Ranked. Raw output goes to the private "brain-files" Storage bucket, totals to metrics_daily, one
+// aggregate note to brain_memory. Connectors without keys are skipped. Vercel Cron (vercel.json, Sundays) calls it with
 // "Authorization: Bearer <CRON_SECRET>"; ?only=local_falcon,ahrefs runs a subset (if a run is too long for the function
 // time limit). Responses and logs hold fixed messages only: never scraped text, keys or raw errors.
 export const runtime = 'nodejs'

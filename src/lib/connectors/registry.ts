@@ -48,6 +48,7 @@ export const INTEGRATIONS: Integration[] = [
   { name: 'firecrawl', label: 'Firecrawl', group: 'weekly_market', env: ['FIRECRAWL_API_KEY'], optional: ['MARKET_COMPETITOR_DOMAINS'], unlocks: 'Competitor page breakdown: section order, photos, form fields, video, citations (T-10).' },
   { name: 'pleper', label: 'PlePer', group: 'weekly_market', env: ['PLEPER_API_KEY', 'PLEPER_API_BASE'], optional: ['MARKET_PLEPER_CIDS'], unlocks: 'Google Business Profile data by CID (unverified until the PlePer docs are checked).' },
   { name: 'perplexity', label: 'Perplexity', group: 'weekly_market', env: ['PERPLEXITY_API_KEY'], unlocks: 'Weekly web research notes for the market run.' },
+  { name: 'ranked', label: 'Ranked (ranked.ai)', group: 'weekly_market', env: ['RANKED_API_KEY'], optional: ['MARKET_OWN_DOMAIN'], unlocks: 'Keyword rankings, AI mentions, site audit, backlinks and the article calendar (ranked_results and ranked_articles). Read-only.' },
 
   // Conversion tracking (T-14, GP-15).
   { name: 'call_conversions', label: 'Google Ads call conversions', group: 'tracking', env: ['NEXT_PUBLIC_GOOGLE_ADS_CALL_SEND_TO_MO', 'NEXT_PUBLIC_GOOGLE_ADS_CALL_SEND_TO_IL'], unlocks: 'Phone taps on the site count as Google Ads conversions (build-time: redeploy after setting).' },
