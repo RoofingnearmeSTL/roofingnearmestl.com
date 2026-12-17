@@ -323,6 +323,8 @@ test('autoship workflows parse, default to shadow, never use pull_request_target
   }
   assert.match(wfText('autoship.yml'), /vars\.AUTOSHIP \|\| 'shadow'/)
   assert.match(wfText('autoship.yml'), /workflow_dispatch/)
+  // Started by Vercel Cron (/api/autoship/cron), not by a GitHub schedule: GitHub delayed or skipped it too often.
+  assert.equal(wf('autoship.yml').on.schedule, undefined)
 })
 
 test('autoship workflow: change code runs only in secret-free jobs; the App token and the commit live in a fresh pr job', () => {

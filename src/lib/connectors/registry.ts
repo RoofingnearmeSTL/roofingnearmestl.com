@@ -29,7 +29,7 @@ const ANTHROPIC = ['ANTHROPIC_API_KEY', 'VERCEL_ANTHROPIC_API_KEY']
 export const INTEGRATIONS: Integration[] = [
   // Core: nothing else works without these.
   { name: 'database', label: 'Supabase database + storage', group: 'core', env: ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], unlocks: 'Leads, the queue, facts, memory, skills, files, reports, social posts and published projects.' },
-  { name: 'crons', label: 'Scheduled jobs', group: 'core', env: ['CRON_SECRET'], unlocks: 'Every Vercel cron (brain copy, metrics, market, Monday report, social) and the GitHub report trigger.' },
+  { name: 'crons', label: 'Scheduled jobs', group: 'core', env: ['CRON_SECRET'], unlocks: 'Every Vercel cron (brain copy, metrics, market, Monday report, social, the weekday autoship start) and the GitHub report trigger.' },
   { name: 'dashboard_owner', label: 'Dashboard owner login', group: 'core', env: ['DASHBOARD_PASSWORD'], unlocks: 'The dashboard, the cockpit and the MCP OAuth consent page.' },
   { name: 'dashboard_staff', label: 'Dashboard staff login', group: 'core', env: ['DASHBOARD_STAFF_PASSWORD'], unlocks: 'A second, limited login for the cockpit (chat, facts, social drafts, publishing jobs).' },
 
@@ -62,7 +62,7 @@ export const INTEGRATIONS: Integration[] = [
   // Automation (cockpit, Monday report, MCP from other AI apps).
   { name: 'cockpit_chat', label: 'Cockpit chat + Monday analysis', group: 'automation', env: [ANTHROPIC], unlocks: 'The cockpit chat panel and the analyzer/critic pass in the Monday report.' },
   { name: 'report_email', label: 'Monday report email', group: 'automation', env: ['RESEND_API_KEY', ['OWNER_EMAIL', 'LEAD_TO_EMAIL']], unlocks: 'The Monday report emailed to the owner (it is always saved in the dashboard).' },
-  { name: 'cockpit_undo', label: 'Cockpit Undo / Run now', group: 'automation', env: ['GITHUB_DISPATCH_TOKEN'], unlocks: 'The Undo and Run now buttons for automatic site changes.' },
+  { name: 'cockpit_undo', label: 'Cockpit Undo / Run now', group: 'automation', env: ['GITHUB_DISPATCH_TOKEN'], unlocks: 'The weekday autoship start and the Undo and Run now buttons for automatic site changes.' },
   { name: 'mcp_oauth', label: 'MCP sign-in for Claude.ai, ChatGPT, Gemini, Perplexity', group: 'automation', env: ['OAUTH_SIGNING_SECRET', 'DASHBOARD_PASSWORD'], unlocks: 'Adding the Brain as a connector in other AI apps (T-05).' },
   { name: 'tesseract_agents', label: 'Tesseract agents', group: 'automation', env: ['TESSERACT_CONNECTOR_URL', 'TESSERACT_CONNECTOR_TOKEN'], unlocks: 'The tesseract_agent_run tools: start long research, audits and reports as background jobs from any chat connected to the Brain.' },
   { name: 'mcp_token', label: 'MCP static token', group: 'automation', env: ['MCP_AUTH_TOKEN'], unlocks: 'Claude Desktop / Claude Code access to the Brain with a bearer token.' },

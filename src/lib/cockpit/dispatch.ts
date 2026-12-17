@@ -1,4 +1,4 @@
-// GitHub workflow_dispatch for Undo and Run now. Best-effort, injectable fetch, never throws, never logs the token.
+// GitHub workflow_dispatch for Undo, Run now and the weekday autoship start (/api/autoship/cron). Best-effort, injectable fetch, never throws, never logs the token.
 
 export const AUTOSHIP_REPO = 'RoofingnearmeSTL/roofingnearmestl.com'
 export const UNDO_WORKFLOW = 'autoship-undo.yml'
