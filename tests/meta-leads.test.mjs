@@ -5,6 +5,7 @@ import { loadTs } from './helpers/load-ts.mjs'
 import { fakeSupabase } from './helpers/fake-supabase.mjs'
 
 const SECRET = 'meta-app-secret-test'
+const HOOK = 'https://n8n.example.invalid/webhook/lead'
 const sign = (raw, secret = SECRET) => 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex')
 
 const notification = (ids = ['111111111111111'], pageId = '222222222222') => JSON.stringify({
@@ -14,28 +15,31 @@ const notification = (ids = ['111111111111111'], pageId = '222222222222') => JSO
 const graphLead = (fields) => ({ id: '111111111111111', created_time: '2026-12-01T10:00:00+0000', field_data: Object.entries(fields).map(([name, v]) => ({ name, values: [v] })) })
 const moFields = { full_name: 'Pat Example', phone_number: '+13145550101', email: 'pat@example.com', zip_code: '63011', city: 'Ballwin', 'which_service_do_you_need?': 'Roof Repair' }
 
-function load({ env = {}, graph = async () => ({ ok: true, json: async () => graphLead(moFields) }), tables = {}, fail = null } = {}) {
+function load({ env = {}, graph = async () => ({ ok: true, json: async () => graphLead(moFields) }), tables = {}, fail = null, mail = 'ok', send = null, hook = async () => ({ ok: true, status: 200 }) } = {}) {
   const db = fakeSupabase({ tables, fail })
   const sent = []
+  const sendOptions = []
+  const hooks = []
   const logs = []
   const fetches = []
   const mocks = {
     'next/server': { NextResponse: { json: (data, options) => ({ data, status: options?.status ?? 200 }) } },
     '@/lib/data-store/server-client': { serverSupabase: () => db },
-    resend: { Resend: class { emails = { send: async (p) => { sent.push(p); return { data: { id: 'x' }, error: null } } } } },
+    '@/lib/email-domain-check': { checkEmailDomain: async () => mail },
+    resend: { Resend: class { emails = { send: async (p, options) => { sent.push(p); sendOptions.push(options); if (send) return send(p); return { data: { id: 'x' }, error: null } } } } },
   }
   const mod = loadTs('src/app/api/meta/leads/route.ts', {
     mocks, env: { META_APP_SECRET: SECRET, META_SYSTEM_USER_TOKEN: 'graph-token', META_WEBHOOK_VERIFY_TOKEN: 'verify-me', RESEND_API_KEY: 'k', LEAD_TO_EMAIL: 'owner@example.invalid', ...env },
   })
   const run = async (fn) => {
     const sf = globalThis.fetch, ol = console.log, oe = console.error
-    globalThis.fetch = async (url, opts) => { fetches.push({ url, opts }); return graph(url, opts) }
+    globalThis.fetch = async (url, opts) => { if (String(url).startsWith(HOOK)) { hooks.push({ url, opts }); return hook() } fetches.push({ url, opts }); return graph(url, opts) }
     console.log = (...a) => logs.push(a); console.error = (...a) => logs.push(a)
     try { return await fn() } finally { globalThis.fetch = sf; console.log = ol; console.error = oe }
   }
   const post = (raw, sig = sign(raw)) => run(() => mod.POST({ text: async () => raw, headers: { get: (k) => (k.toLowerCase() === 'x-hub-signature-256' ? sig : null) } }))
   const get = (qs) => run(() => mod.GET({ url: 'https://example.invalid/api/meta/leads?' + qs }))
-  return { db, sent, logs, fetches, post, get }
+  return { db, sent, hooks, sendOptions, logs, fetches, post, get }
 }
 
 test('GET verification: right token echoes the challenge, wrong token is 403, unset is 503', async () => {
@@ -79,7 +83,8 @@ test('POST: a valid delivery fetches the lead with a Bearer header, saves it as 
   assert.equal(row.service_type, 'Roof Repair')
   assert.equal(row.completion, 'quick')
   assert.equal(row.status, undefined) // Missouri roofing: normal new lead
-  assert.equal(t.sent.length, 1)
+  assert.equal(t.sent.length, 2) // the team, then the homeowner
+  assert.equal(t.sent[0].to, 'owner@example.invalid')
   assert.match(t.sent[0].subject, /New Meta Lead Ad lead/)
 })
 
@@ -148,4 +153,154 @@ test('POST: the lead is still saved when optional columns are missing (retry wit
   const inserts = t.db.calls.filter((c) => c.op === 'insert')
   assert.equal(inserts.length, 2)
   assert.equal('completion' in inserts[1].payload[0], false)
+})
+
+// ---- The homeowner's follow-up email ----
+const lead = (fields) => async () => ({ ok: true, json: async () => graphLead(fields) })
+const homeowner = (t) => t.sent.find((m) => m.to !== 'owner@example.invalid')
+const logged = (t, text) => t.logs.some((l) => String(l[0]) === text)
+const GOOD_PHONE = '+13145552368'
+
+test('homeowner email: Missouri roofing gets the inspection email, replies go to the owner, sent once per lead', async () => {
+  const t = load({ graph: lead({ ...moFields, phone_number: GOOD_PHONE, 'which_service_do_you_need?': 'Roof repair' }) })
+  await t.post(notification())
+  const mail = homeowner(t)
+  assert.equal(mail.to, 'pat@example.com')
+  assert.equal(mail.replyTo, 'owner@example.invalid')
+  assert.match(mail.text, /Hi Pat,/)
+  assert.match(mail.text, /request for Roof Repair in Ballwin/)
+  assert.match(mail.text, /call you at 314-555-2368 to set up your free inspection/)
+  assert.match(mail.text, /our form on Facebook or Instagram/)
+  assert.doesNotMatch(mail.text, /asked for an estimate at roofingnearmestl\.com/)
+  assert.equal(t.sendOptions[1].idempotencyKey, 'meta-lead-homeowner/111111111111111')
+  await t.post(notification())
+  assert.equal(t.sent.length, 2) // the repeat delivery sends nothing
+  assert.doesNotMatch(JSON.stringify(t.logs), /Pat|pat@|2368/)
+})
+
+test('homeowner email: Illinois roof work in the form\'s own wording is license pending, with no inspection promised', async () => {
+  for (const service of ['Roof repair', 'Roof replacement', 'Full roof replacement', 'repair', 'replacement', 'Not sure', 'unsure', 'Roof and gutters']) {
+    const t = load({ graph: lead({ ...moFields, phone_number: GOOD_PHONE, zip_code: '62298', city: 'Waterloo', 'which_service_do_you_need?': service }) })
+    await t.post(notification())
+    assert.equal(t.db.calls.find((c) => c.op === 'insert').payload[0].status, 'il_license_pending', service)
+    assert.match(homeowner(t).text, /licensed Illinois roofer/, service)
+    assert.doesNotMatch(homeowner(t).text, /inspection|Roof Report/i, service)
+  }
+  const t = load({ graph: lead({ ...moFields, zip_code: '62298', city: 'Waterloo', 'which_service_do_you_need?': 'Siding repair' }) })
+  await t.post(notification())
+  assert.match(homeowner(t).text, /free siding, gutter or soffit & fascia estimate/)
+  assert.doesNotMatch(homeowner(t).text, /inspection|Roof Report|licensed Illinois roofer/i)
+})
+
+test('homeowner email: an unknown location is promised a call only', async () => {
+  const t = load({ graph: lead({ full_name: 'Pat Example', phone_number: GOOD_PHONE, email: 'pat@example.com', property_state: 'Somewhere else', service_needed: 'Roof replacement' }) })
+  await t.post(notification())
+  const { text } = homeowner(t)
+  assert.match(text, /to go over where the home is and what you need/)
+  assert.match(text, /314-202-7663 in Missouri or 618-612-5192 in Illinois/)
+  assert.doesNotMatch(text, /inspection|Roof Report|free .*estimate/i)
+})
+
+test('homeowner email: a missing or unusable phone never leaves a blank, and free text is not repeated back', async () => {
+  const t = load({ graph: lead({ ...moFields, phone_number: '', 'which_service_do_you_need?': 'my roof leaks over the kitchen, please hurry' }) })
+  await t.post(notification())
+  const { text } = homeowner(t)
+  assert.match(text, /will reply to you by email to set up your free inspection/)
+  assert.doesNotMatch(text, /call you at|kitchen|as soon as your request comes in/)
+})
+
+test('homeowner email: not sent without an email, to a dead domain, or for a test entry; the team still gets the lead', async () => {
+  const cases = [
+    [{ graph: lead({ ...moFields, email: '' }) }, null],
+    [{ graph: lead({ ...moFields, email: 'not-an-email' }) }, null],
+    [{ mail: 'no_mail_server' }, /No mail server found/],
+    [{ graph: lead({ ...moFields, full_name: '<test lead: dummy data for full_name>', email: 'test@fb.com' }) }, /Looks like a test entry/],
+    [{ graph: lead({ ...moFields, full_name: 'Test' }) }, /Looks like a test entry/],
+  ]
+  for (const [options, note] of cases) {
+    const t = load(options)
+    const r = await t.post(notification())
+    assert.equal(r.data.saved, 1)
+    assert.equal(t.sent.length, 1)
+    assert.equal(t.sent[0].to, 'owner@example.invalid')
+    if (note) assert.match(t.sent[0].text, note)
+    assert.ok(logged(t, 'CUSTOMER CONFIRMATION SKIPPED'))
+  }
+})
+
+test('homeowner email: a failed or crashing send never fails the saved lead or makes Meta retry', async () => {
+  for (const send of [async () => ({ data: null, error: { name: 'validation_error' } }), async () => { throw new Error('pat@example.com') }]) {
+    const t = load({ send })
+    const r = await t.post(notification())
+    assert.equal(r.status, 200)
+    assert.equal(r.data.saved, 1)
+    assert.ok(logged(t, 'CUSTOMER CONFIRMATION FAILED') || logged(t, 'CUSTOMER CONFIRMATION CRASH'))
+    assert.doesNotMatch(JSON.stringify(t.logs), /pat@/)
+  }
+})
+
+// ---- RoofLink handoff (through the same n8n webhook as website leads) ----
+const crm = { LEAD_WEBHOOK_URL: HOOK, LEAD_WEBHOOK_SECRET: 'hook-secret' }
+const jobOf = (t) => { const body = JSON.parse(t.hooks[0].opts.body); return { body, job: JSON.parse(body.rooflink_job_json) } }
+
+test('RoofLink: a Missouri lead is sent once with the secret and every field RoofLink requires', async () => {
+  const t = load({ env: crm, graph: lead({ ...moFields, phone_number: GOOD_PHONE, 'which_service_do_you_need?': 'Roof repair' }) })
+  await t.post(notification())
+  await t.post(notification()) // a repeat delivery must not create a second job
+  assert.equal(t.hooks.length, 1)
+  assert.equal(t.hooks[0].opts.headers['X-Webhook-Secret'], 'hook-secret')
+  const { body, job } = jobOf(t)
+  assert.equal(job.name, 'Pat Example - Roof Repair')
+  assert.equal(job.first_name, 'Pat')
+  assert.equal(job.last_name, 'Example')
+  assert.equal(job.phone, '314-555-2368')
+  assert.equal(job.customer.email, 'pat@example.com')
+  assert.equal(job.state, 'MO')
+  assert.equal(job.zipcode, '63011')
+  assert.equal(job.address, 'Ballwin, MO')
+  assert.equal(job.job_type, 'r')
+  assert.equal(job.bid_type, 'r')
+  assert.match(job.note.message, /No street address given/)
+  assert.match(body.utm_source, /meta/) // how n8n picks the Facebook Ads lead source
+  assert.equal(body.phone_check, 'ok')
+  assert.equal(body.email_check, 'ok')
+  assert.equal(body.status, undefined)
+  assert.doesNotMatch(JSON.stringify(t.logs), /hook-secret|n8n\.example|Pat|2368/)
+})
+
+test('RoofLink: Illinois roof work carries the license warning, even when the form answer says Missouri', async () => {
+  const t = load({ env: crm, graph: lead({ ...moFields, property_state: 'Missouri', zip_code: '62298', city: 'Waterloo', 'which_service_do_you_need?': 'Roof replacement' }) })
+  await t.post(notification())
+  const { body, job } = jobOf(t)
+  assert.equal(body.status, 'il_license_pending')
+  assert.equal(job.state, 'IL')
+  assert.match(job.note.message, /ILLINOIS LICENSE PENDING - do not quote or schedule roofing/)
+})
+
+test('RoofLink: missing ZIP, phone and email still reach n8n, flagged, so the owner is alerted', async () => {
+  const t = load({ env: crm, graph: lead({ full_name: 'Pat', service_needed: 'unsure' }) })
+  await t.post(notification())
+  const { body, job } = jobOf(t)
+  assert.equal(body.zipcode, null)
+  assert.equal(body.phone_check, 'invalid')
+  assert.equal(body.email_check, 'none')
+  assert.equal('zipcode' in job, false)
+  assert.equal(job.address, 'Address not given')
+  assert.match(job.note.message, /No ZIP code given/)
+})
+
+test('RoofLink: skipped when not set up, not https, or a test entry; a failure never fails the saved lead', async () => {
+  for (const options of [{}, { env: { LEAD_WEBHOOK_URL: 'http://example.invalid/x' } }, { env: crm, graph: lead({ ...moFields, email: 'test@fb.com' }) }]) {
+    const t = load(options)
+    assert.equal((await t.post(notification())).status, 200)
+    assert.equal(t.hooks.length, 0)
+  }
+  for (const hook of [async () => ({ ok: false, status: 500 }), async () => { throw new Error('314-555-2368') }]) {
+    const t = load({ env: crm, hook })
+    const r = await t.post(notification())
+    assert.equal(r.status, 200)
+    assert.equal(r.data.saved, 1)
+    assert.ok(logged(t, 'LEAD WEBHOOK FAILED') || logged(t, 'LEAD WEBHOOK CRASH'))
+    assert.doesNotMatch(JSON.stringify(t.logs), /2368/)
+  }
 })
