@@ -35,7 +35,7 @@ Search ad on Google. Every step that spends money or publishes waits for Mike.
 ## Not covered
 
 - Google image (Display, Performance Max, Demand Gen) ads. Google drafts are Search text ads.
-- Meta lead forms (the ad sends people to the site's own form).
+- Ads with a Meta lead form (these ads send people to the site's own form). Existing lead ads: docs/plans/brain-facebook-forms.md.
 - Editing a created ad. Pause it and draft a new one.
 - If Meta ever says these ads are in a special ad category, set `META_SPECIAL_AD_CATEGORY=HOUSING`.
 

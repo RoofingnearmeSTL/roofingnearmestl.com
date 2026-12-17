@@ -98,6 +98,17 @@ and the platform keys; `ad_create_paused` and `ad_go_live` are owner-only in the
 | `ad_go_live` | Turns it on, only when Mike says go live. |
 | `ad_pause` | Pauses it again. |
 
+Facebook lead form tools (plan and limits: docs/plans/brain-facebook-forms.md). `fb_form_create` and `fb_ad_form_switch`
+each need Mike's yes and `ADS_AUTOMATION=on`, and are owner-only in the cockpit. None of them reads a lead:
+
+| Tool | What it does |
+| --- | --- |
+| `fb_form_list` | The Page's lead forms: questions, what is missing (ZIP, phone, email), and the ads that use each one. |
+| `fb_form_draft` | Checks a new form, or a copy with changes, and saves it as a queue decision. Creates nothing. |
+| `fb_form_create` | After Mike's yes: creates exactly that form. Changes no ad. |
+| `fb_ad_form_draft` | Saves switching an ad to another form as its own queue decision. |
+| `fb_ad_form_switch` | After Mike's yes: switches the ad; only the form changes. |
+
 Eden ad library tools (real paid ads from the Meta Ad Library and TikTok Creative Center, from eden.so; read-only):
 
 | Tool | What it does |

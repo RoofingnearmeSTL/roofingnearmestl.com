@@ -33,7 +33,7 @@ test('tools/list exposes every brain tool, with readOnlyHint false on the writer
   // every tool says whether it reaches outside the brain; only the ones that send the caller's words elsewhere do
   for (const t of res.result.tools) assert.equal(typeof t.annotations.openWorldHint, 'boolean', t.name)
   const open = res.result.tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name).filter((n) => !n.startsWith('tesseract_') && !n.startsWith('eden_'))
-  assert.deepEqual(open.sort(), ['ad_create_paused', 'ad_go_live', 'ad_pause', 'competitor_analyze', 'keyword_ideas'])
+  assert.deepEqual(open.sort(), ['ad_create_paused', 'ad_go_live', 'ad_pause', 'competitor_analyze', 'fb_ad_form_draft', 'fb_ad_form_switch', 'fb_form_create', 'fb_form_draft', 'fb_form_list', 'keyword_ideas'])
   for (const n of ['context_pack', 'business_snapshot', 'leads_recent', 'ad_metrics_summary', 'queue_list']) assert.equal(byName[n].annotations.openWorldHint, false, n)
   // the cockpit list keeps the plain shape (no annotations) so it can be passed to the Anthropic API unchanged
   for (const t of server.toolList()) assert.deepEqual(Object.keys(t).sort(), ['description', 'inputSchema', 'name'])

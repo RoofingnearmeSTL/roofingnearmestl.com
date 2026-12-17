@@ -9,7 +9,7 @@ import { CENTERS, type AdDraft } from './draft'
 
 export const GRAPH = 'https://graph.facebook.com/v27.0'
 export const META_REQUIRED_ENV = ['META_SYSTEM_USER_TOKEN', 'META_AD_ACCOUNT_ID', 'META_PAGE_ID'] as const
-const ID_RE = /^\d{5,25}$/
+export const ID_RE = /^\d{5,25}$/
 
 type Env = Record<string, string | undefined>
 
@@ -36,10 +36,10 @@ function metaConfig(env: Env): { token: string; acct: string; page: string } {
   return { token, acct, page }
 }
 
-type Deadline = { at: number }
+export type Deadline = { at: number }
 const left = (d: Deadline): number => Math.max(1000, d.at - Date.now())
 
-async function graph(
+export async function graph(
   method: 'GET' | 'POST',
   path: string,
   params: Record<string, string>,
