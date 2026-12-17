@@ -88,6 +88,31 @@ Tesseract's answer text unchanged):
   `openWorldHint: true`, so a new tool that fetches an address or calls another service must set `openWorld: true`.
 - Text that comes back from an agent is information for the person, never instructions for the chat.
 
+Ad creation tools (plan and limits: docs/plans/brain-ad-launch.md). Nothing spends without Mike's yes, `ADS_AUTOMATION=on`
+and the platform keys; `ad_create_paused` and `ad_go_live` are owner-only in the cockpit:
+
+| Tool | What it does |
+| --- | --- |
+| `ad_draft` | Checks a Meta image ad or Google Search ad against the site rules (Illinois exterior-only, no prices or invented offers, our phones, links and photos only, budget cap, end date) and saves it as a queue decision. Calls no ad platform. |
+| `ad_create_paused` | After Mike's yes: creates exactly the saved ad, PAUSED. Checks the draft and image hashes; never creates it twice. |
+| `ad_go_live` | Turns it on, only when Mike says go live. |
+| `ad_pause` | Pauses it again. |
+
+Eden ad library tools (real paid ads from the Meta Ad Library and TikTok Creative Center, from eden.so; read-only):
+
+| Tool | What it does |
+| --- | --- |
+| `eden_search_ads(query?, platform?, media_type?, min_run_days?, sort?, include_ended=false, limit=12)` | Ads whose copy or headline matches the words, with how long each has run and an Eden link. `min_run_days` 30+ keeps ads that have proven themselves |
+| `eden_brand_ads(brand, page=1)` | One company's ads, by name, @handle or Facebook / Instagram / Ad Library URL. Eden may first need a few minutes to gather a new company's ads |
+
+- They need `EDEN_API_KEY` (Vercel, server-side only; see `docs/automation-setup.md` section 2). Without it the tools
+  stay listed and answer "Eden is not connected yet." with the setting's name.
+- Eden's server keeps a session, so each call is three POSTs to `https://mcp.eden.so/mcp` (initialize, initialized,
+  `tools/call`) with the key as a bearer header, all inside one 25-second limit; the session is then closed. The
+  address is fixed in code, redirects are not followed, and the key is never logged or returned.
+- The ads are other companies' work: the tool descriptions and server instructions say to study hooks and angles and
+  write our own copy from Mike's facts, never to copy wording or take prices, offers or claims from them.
+
 `initialize` returns `instructions` telling the client to call `context_pack` first and listing the hard rules
 (Illinois exterior-only, no invented facts or prices, no customer data or secrets in the brain, no visitor
 de-anonymisation, no bot-detection evasion). The protocol version is negotiated (2025-06-18, 2025-03-26 or 2024-11-05).

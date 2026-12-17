@@ -2,6 +2,8 @@ import { MissingTableError, StoreError, isMissingTable, safeCode } from '../data
 import { AHREFS_DR_ATTRIBUTION, isScanSetting } from '../connectors/sources'
 import { AGENT_TOOLS } from './tools-agents'
 import { DATA_TOOLS } from './tools-data'
+import { EDEN_TOOLS } from './tools-eden'
+import { AD_TOOLS } from './tools-ads'
 import { FILE_TOOLS } from './tools-files'
 import { MEMORY_TOOLS } from './tools-memory'
 import { QUEUE_TOOLS } from './tools-queue'
@@ -627,8 +629,8 @@ const READ_TOOL_DEFS: ToolDef[] = [
 ]
 
 // Original read-only tools first (unchanged), then the brain write tools from tools-*.ts, the roof report builder, and
-// the tools that forward to Tesseract's agents.
-export const TOOL_DEFS: ToolDef[] = [...READ_TOOL_DEFS, ...MEMORY_TOOLS, ...SKILL_TOOLS, ...FILE_TOOLS, ...QUEUE_TOOLS, ...DATA_TOOLS, ...REPORT_TOOLS, ...AGENT_TOOLS]
+// the tools that forward to Tesseract's agents and to Eden's ad library.
+export const TOOL_DEFS: ToolDef[] = [...READ_TOOL_DEFS, ...MEMORY_TOOLS, ...SKILL_TOOLS, ...FILE_TOOLS, ...QUEUE_TOOLS, ...DATA_TOOLS, ...REPORT_TOOLS, ...AGENT_TOOLS, ...EDEN_TOOLS, ...AD_TOOLS]
 
 export const TOOLS: Map<string, ToolDef> = new Map(TOOL_DEFS.map((t) => [t.name, t]))
 
