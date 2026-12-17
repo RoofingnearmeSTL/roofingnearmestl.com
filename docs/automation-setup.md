@@ -50,6 +50,7 @@ Existing settings used: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 
 | `OAUTH_SIGNING_SECRET` | new; `openssl rand -base64 48` | Sign-in from Claude.ai, ChatGPT, Gemini and Perplexity (`docs/mcp-connect.md`). Changing it signs every AI app out. |
 | `MCP_AUTH_TOKEN` | already set | Bearer-token access for Claude Desktop / Claude Code (unchanged). |
 | `TESSERACT_CONNECTOR_URL`, `TESSERACT_CONNECTOR_TOKEN` | optional; both from the Agents page of your Tesseract workspace: the connector address (it ends in `/connect/<workspace>/mcp`) and a static token made there (shown once) | The `tesseract_agent_*` tools: any chat connected to the Brain can start a long research, audit or report job in Tesseract and read the result. Without both, those tools answer "Agents are not set up yet". The token is a password: Vercel only, never in the repo or a chat. To rotate it, revoke it on the Agents page, make a new one and update Vercel. |
+| `SOCIAL_POSTING` (Vercel) | optional; `on` only when Mike wants automatic posts | Automatic posts to the Facebook Page, Instagram and Google Business Profile: newly published jobs and one tip a week, with no approval per post. Without it nothing is posted, even when the Meta and Google settings are there. |
 | `EDEN_API_KEY` | optional; made in Eden (eden.so) under Settings, API. Choose Custom and give it read access to ads only (shown once) | The `eden_search_ads` and `eden_brand_ads` tools: any chat connected to the Brain can pull real Meta and TikTok ad copy examples from Eden's ad library. Without it those tools answer "Eden is not connected yet". The key is a password: Vercel only, never in the repo or a chat. To rotate it, delete it in Eden, make a new one and update Vercel. |
 | `ADS_AUTOMATION` (Vercel) | optional; `on` only when Mike wants the brain to create ads | The `ad_create_paused` and `ad_go_live` tools (docs/plans/brain-ad-launch.md). Without it they refuse, even after Mike's yes. `ad_draft` and `ad_pause` work either way. Separate from the same name in your terminal for the ad scripts. |
 | `ADS_MAX_DAILY_BUDGET` | optional; whole dollars, default 25, never above 200 | The highest daily budget `ad_draft` accepts. Every ad also needs an end date at most 60 days away. |
@@ -139,7 +140,7 @@ Facebook Page, the Instagram professional account and the ad account assigned to
 | --- | --- | --- |
 | `META_SYSTEM_USER_TOKEN` | the system user token | Weekly Meta ad insights, lead-ad lookups, Facebook and Instagram posting, the Meta ad script. |
 | `META_AD_ACCOUNT_ID` | `act_...` or the digits | Meta ad insights and the ad script. |
-| `META_PAGE_ID` | the Facebook Page id | Facebook posts; lead ads from other Pages are ignored. |
+| `META_PAGE_ID` | the Facebook Page id | Facebook posts (only with `SOCIAL_POSTING=on`); lead ads from other Pages are ignored. |
 | `META_IG_USER_ID` | the Instagram professional account id | Instagram posts (needs photos; the site serves them from published jobs). |
 | `META_CAPI_TOKEN` | Events Manager, pixel 1445098534241466, Settings, Conversions API, Generate access token | A server-side Lead event for every saved request (hashed contact only, deduplicated with the browser pixel). |
 | `META_CAPI_TEST_CODE` | optional, from Events Manager, Test Events | Sends events to Test Events while you check them; remove afterwards. |
@@ -272,7 +273,7 @@ Town x service pages (TOWN) stay held by the similarity gate (70% max) and the 3
 | Metrics (GA4, Search Console, Google Ads) | daily 10:30 | Vercel Cron, `/api/sync/metrics` |
 | Brain copy (notes + queue) | daily 11:00 | Vercel Cron, `/api/sync/brain` |
 | Lead check / n8n usage | daily 13:00 / 14:00 | Vercel Cron (unchanged) |
-| Social posting | daily 15:00 | Vercel Cron, `/api/social/cron` |
+| Social posting (only with `SOCIAL_POSTING=on`) | daily 15:00 | Vercel Cron, `/api/social/cron` |
 | Market + competitor breakdown | Sundays 08:00 | Vercel Cron, `/api/sync/market` |
 | Monday report | Mondays 11:00 (backup 11:45) | Vercel Cron + GitHub `autoship-report.yml`, `/api/report/weekly` |
 | Facts to site | every 30 minutes | GitHub `autoship-facts.yml` |

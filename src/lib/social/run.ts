@@ -1,5 +1,5 @@
 // The social cron: (1) queue posts for newly published projects (last 14 days) and the weekly tip, (2) send the posts that
-// are due. Fully automatic, with these safety rules:
+// are due. Fully automatic once SOCIAL_POSTING=on (without it nothing is queued or sent), with these safety rules:
 //  - a channel without its settings is skipped entirely (no backlog that would suddenly post when keys are added);
 //  - every post is linted when queued AND again right before sending; lint errors -> 'blocked', never sent;
 //  - a project post is only sent while the project is still published with permission confirmed;

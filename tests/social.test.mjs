@@ -27,7 +27,7 @@ function db(tables) {
 const NOW = new Date('2026-12-07T15:00:00Z') // a Monday
 const proj = (over = {}) => ({ slug: 'siding-ab12cd', title: 'Siding and gutters on a two-story home', state: 'METRO', service: 'Siding, gutters & fascia', summary: 'Old beige siding replaced with dark gray siding.', photos: [{ src: '/projects/siding-ab12cd/photo/0', caption: '', stage: 'Before' }, { src: '/projects/siding-ab12cd/photo/1', caption: '', stage: 'After' }], ...over })
 const row = (over = {}) => ({ slug: 'siding-ab12cd', title: 'Siding and gutters on a two-story home', state: 'METRO', service: 'Siding, gutters & fascia', summary: 'Old beige siding replaced with dark gray siding.', photos: [{ path: 'siding-ab12cd/1-aaaaaaaa.jpg', caption: '', stage: 'Before' }, { path: 'siding-ab12cd/2-bbbbbbbb.jpg', caption: '', stage: 'After' }], permission_confirmed: true, permission_note: null, published: true, published_at: '2026-12-06T12:00:00Z', created_at: '2026-12-06T12:00:00Z', ...over })
-const ENV = { META_SYSTEM_USER_TOKEN: 'tok', META_PAGE_ID: 'p1', META_IG_USER_ID: 'ig1', GBP_ACCOUNT_ID: 'a1', GBP_LOCATION_ID: 'l1', GOOGLE_BUSINESS_REFRESH_TOKEN: 'r', GOOGLE_ADS_CLIENT_ID: 'c', GOOGLE_ADS_CLIENT_SECRET: 's' }
+const ENV = { SOCIAL_POSTING: 'on', META_SYSTEM_USER_TOKEN: 'tok', META_PAGE_ID: 'p1', META_IG_USER_ID: 'ig1', GBP_ACCOUNT_ID: 'a1', GBP_LOCATION_ID: 'l1', GOOGLE_BUSINESS_REFRESH_TOKEN: 'r', GOOGLE_ADS_CLIENT_ID: 'c', GOOGLE_ADS_CLIENT_SECRET: 's' }
 
 function mockFetch({ fail = [] } = {}) {
   const calls = []
@@ -129,7 +129,7 @@ test('cron: queues a new project and the weekly tip, holds them, then posts them
 test('cron: channels without settings are skipped and queue nothing; no keys at all does nothing', async () => {
   const c = db({ site_projects: [row()], social_posts: [] })
   const m = mockFetch()
-  const res = await runner.runSocialCron({ client: c, env: { META_SYSTEM_USER_TOKEN: 't', META_PAGE_ID: 'p1' }, fetchImpl: m.f, now: NOW })
+  const res = await runner.runSocialCron({ client: c, env: { SOCIAL_POSTING: 'on', META_SYSTEM_USER_TOKEN: 't', META_PAGE_ID: 'p1' }, fetchImpl: m.f, now: NOW })
   assert.deepEqual(res.skipped.sort(), ['gbp:not_configured', 'instagram:not_configured'])
   assert.ok(c.table('social_posts').every((p) => p.channel === 'facebook'))
   const none = db({ site_projects: [row()], social_posts: [] })
@@ -172,7 +172,21 @@ test('cron: a lint failure blocks the post and nothing is sent for it; failed se
 
 test('cron: new projects are spread one per channel per day', async () => {
   const c = db({ site_projects: [row(), row({ slug: 'second-111111', published_at: '2026-12-06T13:00:00Z', photos: [{ path: 'second-111111/1-aaaaaaaa.jpg', caption: '', stage: 'After' }] })], social_posts: [] })
-  await runner.runSocialCron({ client: c, env: { META_SYSTEM_USER_TOKEN: 't', META_PAGE_ID: 'p1' }, fetchImpl: mockFetch().f, now: NOW })
+  await runner.runSocialCron({ client: c, env: { SOCIAL_POSTING: 'on', META_SYSTEM_USER_TOKEN: 't', META_PAGE_ID: 'p1' }, fetchImpl: mockFetch().f, now: NOW })
   const at = (ref) => Date.parse(c.table('social_posts').find((p) => p.source_ref === ref).scheduled_for)
   assert.ok(at('project:second-111111') - at('project:siding-ab12cd') >= 86_400_000 - 1)
+})
+
+test('posting stays off until SOCIAL_POSTING is exactly "on", even with every key set', async () => {
+  for (const v of [undefined, '', 'off', 'true', 'ON']) {
+    const env = { ...ENV, SOCIAL_POSTING: v }
+    // one post is already waiting, as if posting had been on before
+    const waiting = { id: '00000000-0000-4000-8000-999999999999', channel: 'facebook', body: 'Weekly tip: rinse your siding.', media: [], source_ref: 'tip:x', status: 'scheduled', lint_errors: [], scheduled_for: '2026-12-07T14:00:00Z', created_at: '2026-12-07T14:00:00Z' }
+    const c = db({ site_projects: [row()], social_posts: [waiting] })
+    const m = mockFetch()
+    const r = await runner.runSocialCron({ client: c, env, fetchImpl: m.f, now: NOW })
+    assert.deepEqual([r.queued, r.posted, r.failed, m.calls.length], [0, 0, 0, 0], String(v))
+    assert.deepEqual(c.table('social_posts').map((p) => p.status), ['scheduled'])
+    assert.deepEqual(await ch.postTo('facebook', env, { body: 'x', media: [] }, m.f), { ok: false, skipped: 'not_configured' })
+  }
 })

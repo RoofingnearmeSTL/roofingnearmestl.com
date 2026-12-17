@@ -11,7 +11,12 @@ export type Outgoing = { body: string; media: { url: string }[]; linkUrl?: strin
 const GRAPH = 'https://graph.facebook.com/v21.0'
 const has = (env: Env, ...keys: string[]) => keys.every((k) => (env[k] ?? '').trim() !== '')
 
+// Posting is public, so it needs its own switch: the Meta and Google settings are also used for leads and ads, and adding
+// those must never start posts by itself. Only the exact value 'on' counts.
+export const postingOn = (env: Env): boolean => (env.SOCIAL_POSTING ?? '').trim() === 'on'
+
 export function channelConfigured(channel: SocialChannel, env: Env): boolean {
+  if (!postingOn(env)) return false
   if (channel === 'facebook') return has(env, 'META_SYSTEM_USER_TOKEN', 'META_PAGE_ID')
   if (channel === 'instagram') return has(env, 'META_SYSTEM_USER_TOKEN', 'META_IG_USER_ID')
   return has(env, 'GBP_ACCOUNT_ID', 'GBP_LOCATION_ID', 'GOOGLE_BUSINESS_REFRESH_TOKEN', 'GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET')
