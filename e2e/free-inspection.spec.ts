@@ -410,7 +410,7 @@ test("an untagged visit stays neutral, and phone lines follow a state the visito
 
 test("landing keyword and match type survive navigation to a different form page", async ({ page }) => {
   const calls = await mock(page, { body: { ok: true } });
-  await page.goto("/?utm_source=google&utm_medium=cpc&utm_term=gutter%20repair&utm_matchtype=e");
+  await page.goto("/?utm_source=google&utm_medium=cpc&utm_term=gutter%20repair&utm_matchtype=e&gad_campaignid=12345678901");
   await expect.poll(() => page.evaluate(() => !!localStorage.getItem("roofing-lead-source"))).toBe(true);
 
   const form = await open(page, "?state=MO");
@@ -420,7 +420,7 @@ test("landing keyword and match type survive navigation to a different form page
   await form.getByRole("button", { name: /Get My Free Inspection|Request My Free Inspection/i }).click();
 
   await expect.poll(() => calls.lead.length).toBe(1);
-  expect(calls.lead[0]).toMatchObject({ utm_term: "gutter repair", utm_matchtype: "e", utm_source: "google" });
+  expect(calls.lead[0]).toMatchObject({ utm_term: "gutter repair", utm_matchtype: "e", gad_campaignid: "12345678901", utm_source: "google" });
   const landing = new URL(String(calls.lead[0].landing_page));
   expect(landing.pathname).toBe("/");
   expect(landing.searchParams.get("utm_term")).toBe("gutter repair");

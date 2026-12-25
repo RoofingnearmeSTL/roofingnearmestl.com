@@ -132,3 +132,24 @@ test("the server refuses a quick request without a ZIP or a service (nothing is 
   const noService = await request.post("/api/lead", { data: { ...base, zip: "63122" } });
   expect(noService.status()).toBe(400);
 });
+
+test("the short form credits the ad that brought the visitor in on another page", async ({ page }) => {
+  let body: Record<string, unknown> | undefined;
+  await page.route("**/api/lead", async (r) => {
+    body = r.request().postDataJSON();
+    await r.fulfill({ status: 200, json: { ok: true, ref: "e2e-quick-ref-2", completion: "quick" } });
+  });
+  await blockTags(page);
+  await page.goto("/?utm_source=google&utm_medium=cpc&utm_term=gutter%20repair&utm_matchtype=p&gad_campaignid=12345678901");
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem("roofing-lead-source"))).toBe(true);
+  await open(page);
+  const f = form(page);
+  await f.getByLabel("Your name", { exact: true }).fill("Pat Example");
+  await f.getByLabel("Property address", { exact: true }).fill("123 Example St");
+  await f.getByLabel("Phone number", { exact: true }).fill("314-555-2368");
+  await f.getByLabel("ZIP code", { exact: true }).fill("63122");
+  await f.getByLabel("What do you need?", { exact: true }).selectOption("Gutters / Downspouts");
+  await f.getByRole("button", { name: "Request my free estimate" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Request received" })).toBeVisible();
+  expect(body).toMatchObject({ form: "quick-request", utm_source: "google", utm_term: "gutter repair", utm_matchtype: "p", gad_campaignid: "12345678901" });
+});
