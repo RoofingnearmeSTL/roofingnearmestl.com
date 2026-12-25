@@ -1413,3 +1413,23 @@ for (const scenario of ['full UTMs', 'location click', 'no paid parameters']) {
     }
   })
 }
+
+test('RoofLink campaign ID: sent as its own field, never read from a landing page that was cut off', async () => {
+  const campaign = async (input) => {
+    const { calls, post } = handler({ env: hook })
+    assert.equal((await post({ ...lead, ...input })).status, 200)
+    assert.equal(calls.inserts.length, 1)
+    assert.ok(!Object.hasOwn(calls.inserts[0][0], 'gad_campaignid'))
+    return zipJob(calls).campaign_name
+  }
+  const start = 'https://example.invalid/?pad='
+  const tag = '&gad_campaignid=12345678901'
+  // Cut in the middle of the ID, the way the form does it at 500 characters.
+  const cut = (start + 'x'.repeat(500 - start.length - tag.length + 5) + tag).slice(0, 500)
+  assert.match(cut, /gad_campaignid=123456$/)
+  assert.equal(await campaign({ landing_page: cut }), undefined)
+  assert.equal(await campaign({ landing_page: cut, gad_campaignid: '12345678901' }), 'Google Ads campaign 12345678901')
+  assert.equal(await campaign({ landing_page: start + 'x' + tag }), 'Google Ads campaign 12345678901')
+  assert.equal(await campaign({ gad_campaignid: 'not a number' }), undefined)
+  assert.equal(await campaign({ gad_campaignid: '12345678901', utm_campaign: 'Spring exterior' }), 'Spring exterior')
+})

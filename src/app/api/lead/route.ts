@@ -361,7 +361,7 @@ export async function POST(req: Request) {
         const estHigh = projectRequest ? serverEstimate?.high ?? null : field(body.est_price_high)
         const estimate = leadValue(estPrice)
         // RoofLink needs a first name and an address; without a street, the city is used and the note says so.
-        const attribution = rooflinkAttribution({ ...lead, utm_matchtype: field(body.utm_matchtype, 40) })
+        const attribution = rooflinkAttribution({ ...lead, utm_matchtype: field(body.utm_matchtype, 40), gad_campaignid: field(body.gad_campaignid, 40) })
         const rooflinkJob = {
           name: `${leadValue(lead.name)} - ${service || 'Website lead'}`,
           job_type: 'r',

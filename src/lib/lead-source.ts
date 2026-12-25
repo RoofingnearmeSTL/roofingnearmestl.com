@@ -68,6 +68,8 @@ export function rooflinkSource(lead: LeadSourceInput): 'Google Ads' | 'Facebook 
   return 'Website'
 }
 
+// The form and the server both cut the landing page at 500 characters, so a tag at the end of one that long may be cut too.
+const LANDING_PAGE_MAX = 500
 const CLICK_ID_FIELDS = ['gclid', 'gbraid', 'wbraid', 'fbclid'] as const
 
 function webUrl(value: unknown): URL | undefined {
@@ -83,14 +85,16 @@ function webUrl(value: unknown): URL | undefined {
 export function rooflinkAttribution(lead: LeadSourceInput & {
   utm_term?: unknown
   utm_matchtype?: unknown
+  gad_campaignid?: unknown
   landing_page?: unknown
   page_url?: unknown
 }) {
   const landing = webUrl(lead.landing_page)
-  const campaignId = landing?.searchParams.get('gad_campaignid') ?? ''
+  const wholeLanding = text(lead.landing_page).length < LANDING_PAGE_MAX ? landing : undefined
+  const campaignId = text(lead.gad_campaignid) || wholeLanding?.searchParams.get('gad_campaignid') || ''
   const campaign = text(lead.utm_campaign) || (/^\d{1,30}$/.test(campaignId) ? 'Google Ads campaign ' + campaignId : '')
   const keyword = text(lead.utm_term)
-  const matchtype = (text(lead.utm_matchtype) || landing?.searchParams.get('utm_matchtype') || '').slice(0, 40)
+  const matchtype = (text(lead.utm_matchtype) || wholeLanding?.searchParams.get('utm_matchtype') || '').slice(0, 40)
   const formPage = webUrl(lead.page_url)
   const clickIds = CLICK_ID_FIELDS.filter((key) => text(lead[key]) || landing?.searchParams.get(key) || formPage?.searchParams.get(key))
   for (const key of CLICK_ID_FIELDS) formPage?.searchParams.delete(key)
