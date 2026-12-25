@@ -67,3 +67,40 @@ export function rooflinkSource(lead: LeadSourceInput): 'Google Ads' | 'Facebook 
   if (text(lead.fbclid)) return 'Facebook Ads'
   return 'Website'
 }
+
+const CLICK_ID_FIELDS = ['gclid', 'gbraid', 'wbraid', 'fbclid'] as const
+
+function webUrl(value: unknown): URL | undefined {
+  try {
+    const url = new URL(text(value))
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url
+  } catch {
+    // Older leads and direct requests may have no valid URL.
+  }
+}
+
+/** Attribution fields for the RoofLink job only. Keep raw click IDs out of its note. */
+export function rooflinkAttribution(lead: LeadSourceInput & {
+  utm_term?: unknown
+  utm_matchtype?: unknown
+  landing_page?: unknown
+  page_url?: unknown
+}) {
+  const landing = webUrl(lead.landing_page)
+  const campaignId = landing?.searchParams.get('gad_campaignid') ?? ''
+  const campaign = text(lead.utm_campaign) || (/^\d{1,30}$/.test(campaignId) ? 'Google Ads campaign ' + campaignId : '')
+  const keyword = text(lead.utm_term)
+  const matchtype = (text(lead.utm_matchtype) || landing?.searchParams.get('utm_matchtype') || '').slice(0, 40)
+  const formPage = webUrl(lead.page_url)
+  const clickIds = CLICK_ID_FIELDS.filter((key) => text(lead[key]) || landing?.searchParams.get(key) || formPage?.searchParams.get(key))
+  for (const key of CLICK_ID_FIELDS) formPage?.searchParams.delete(key)
+  return {
+    campaignFields: campaign ? { campaign_name: campaign } : {},
+    noteLines: [
+      keyword && 'Keyword: ' + keyword,
+      matchtype && 'Match type: ' + matchtype,
+      ...clickIds.map((key) => key + ': present'),
+      formPage && 'Form page: ' + formPage.href,
+    ],
+  }
+}
