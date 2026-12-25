@@ -6,7 +6,7 @@
 
 ## Rebuild on current main (Dec 25, 2026)
 
-Status: built locally, waiting for Mike's review. It ships separately from the tracking and review-wording package.
+Status: saved for later on `claude/archive-2026-12-25-roof-replacement`. It ships separately from, and after, the tracking and review-wording package.
 
 - Kept from the draft: small header on phones, form near the top, before and after photos, call bar that stays off the form.
 - Put back because the live page has it: full heading and intro, Meet Mike and the sample report card, job photos, 4-step process, certifications, business-hours note, breadcrumb on desktop.
