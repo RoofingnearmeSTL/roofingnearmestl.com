@@ -31,7 +31,7 @@ export default function RoofReplacementContent({ model }: { model: LandingModel 
   const jobPhotos = PAGE_PHOTOS[model.photoKey ?? ""] ?? [];
   const pair = visibleProjects().find(({ slug }) => slug === "missouri-roof-replacement")?.pairs[0];
   return (
-    <main className="text-base leading-normal text-zinc-900 [&_.text-sm]:text-base">
+    <main className="text-base leading-normal text-zinc-900 [&_.text-sm]:text-base [&_p.text-xs]:text-base">
       <div data-roof-trust className="border-b border-zinc-200 bg-zinc-50 px-4 py-2">
         <div className="mx-auto flex max-w-6xl flex-wrap gap-x-4 gap-y-1 text-base font-semibold leading-tight text-zinc-700">
           <span>✓ 10-Yr Workmanship Warranty</span>
@@ -43,14 +43,14 @@ export default function RoofReplacementContent({ model }: { model: LandingModel 
       </div>
 
       <div className="bg-black px-4 pt-5 text-white sm:px-6 lg:py-10">
+        <nav aria-label="Breadcrumb" className="mx-auto mb-4 hidden max-w-6xl text-base text-zinc-300 lg:block">
+          <Link href="/" className="underline hover:text-white">Home</Link>
+          {model.breadcrumbs.map((crumb, index) => (
+            <span key={crumb.href}> / {index === model.breadcrumbs.length - 1 ? <span className="text-white">{crumb.name}</span> : <Link href={crumb.href} className="underline hover:text-white">{crumb.name}</Link>}</span>
+          ))}
+        </nav>
         <div className="mx-auto grid max-w-6xl items-start gap-5 lg:grid-cols-[1fr_minmax(0,30rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-6">
           <div>
-            <nav aria-label="Breadcrumb" className="mb-2 hidden text-base text-zinc-300 lg:block">
-              <Link href="/" className="underline hover:text-white">Home</Link>
-              {model.breadcrumbs.map((crumb, index) => (
-                <span key={crumb.href}> / {index === model.breadcrumbs.length - 1 ? <span className="text-white">{crumb.name}</span> : <Link href={crumb.href} className="underline hover:text-white">{crumb.name}</Link>}</span>
-              ))}
-            </nav>
             <h1 className="text-balance text-[1.875rem] font-extrabold leading-[1.12] tracking-tight sm:text-5xl">{model.h1}</h1>
             <p className="mt-2 text-base leading-relaxed text-zinc-100 sm:text-xl">{lead}</p>
             <p className="mt-2 text-base font-semibold leading-snug text-zinc-100" data-start-line>{TWO_WEEK_START_SENTENCE}</p>
