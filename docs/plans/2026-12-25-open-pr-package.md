@@ -1,6 +1,15 @@
 # Open pull requests: one clean package (Dec 25, 2026)
 
-Status: built and tested locally on live version `cc178a3`. Waiting for Mike's decision. Nothing here is live.
+Status: saved for later on archive branches, on Mike's go-ahead (Dec 25, 2026). Built on live version `cc178a3`. Nothing here
+is live, and no pull request is open for it.
+
+- Package 1: branch `claude/archive-2026-12-25-pr-package`
+- Package 2: branch `claude/archive-2026-12-25-roof-replacement` (package 1 plus the roof replacement page)
+
+The original commits of PRs 99, 100, 117, 118 and 120 are in the history of these branches, so nothing is lost if those pull
+requests are closed.
+
+To pick this up: update the branch from `main`, run `npm run check`, and get Mike's yes before opening a pull request.
 
 ## Package 1: tracking, review wording, tool updates
 
