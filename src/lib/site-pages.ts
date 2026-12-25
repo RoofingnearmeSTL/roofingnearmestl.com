@@ -40,7 +40,8 @@ export type SitePage = {
   region?: RegionId;
   /** Slugs of nearby city pages, linked from the page. */
   nearby?: string[];
-  sections: { heading: string; body: string; bullets?: string[] }[];
+  /** key: names a section that a custom layout places itself (roof-replacement-content.tsx). Text order never matters. */
+  sections: { key?: string; heading: string; body: string; bullets?: string[] }[];
   faqs: [question: string, answer: string][];
 };
 
@@ -61,17 +62,19 @@ const corePages: SitePage[] = [
     description:
       "Roof replacement in St. Louis, MO: instant preliminary estimate when you submit, free photo-documented inspection, 10-yr workmanship warranty. 314-202-7663.",
     eyebrow: "Roof Replacement",
-    h1: "Roof Replacement in St. Louis, MO",
+    h1: "Roof Replacement in St. Louis, Missouri",
     intro:
-      "We photograph every slope and show you what we find. If a repair makes sense, we’ll tell you.",
+      "Don't replace yet. Before we quote a new roof, we photograph every slope and show you what we see. If a repair will buy you years, we tell you. If replacement is the right call, you get a clear plan, a real price range, and a local crew that stands behind the work.",
     defaultService: "Roof Replacement",
     sections: [
       {
+        key: "inspection",
         heading: "Replace only when the photos prove it",
         body:
           "Every replacement starts with our Free Photo-Documented Report: shingle identification, close-up photos of granule loss, cracking, bruising and seal-strip failure, and honest Repair vs Replace options. The report is yours to keep, whether you hire us or not.",
       },
       {
+        key: "installation",
         heading: "What a replacement with us includes",
         body: "One local crew handles the job from tear-off to clean-up:",
         bullets: [
@@ -85,16 +88,19 @@ const corePages: SitePage[] = [
         ],
       },
       {
+        key: "brands",
         heading: "Shingle brands we install",
         body:
           "We install shingles from Owens Corning, CertainTeed, TAMKO and IKO. We'll walk you through the product lines, colors and price points that fit your home and budget, and the manufacturer's warranty applies to the shingles we install.",
       },
       {
+        key: "signs",
         heading: "Signs it may be time for a new roof",
         body:
           "Age alone doesn't decide it. We look for widespread granule loss, curling or cracked shingles, repeated leaks, soft decking, and storm damage across multiple slopes. If only one area is failing, a repair is often the better value, and we'll say so.",
       },
       {
+        key: "cost",
         heading: "Get a preliminary estimate before anyone visits",
         body: `${ROOF_PRICE_HOW} ${ROOF_PRICE_GET} Financing is available on retail projects.`,
       },

@@ -3,7 +3,7 @@ import { blockTags, IL_TEL, MO_TEL } from "./qa-helpers";
 
 const callBarLabel = "Call for a free estimate";
 const cases = [
-  { path: "/roof-replacement", headline: "Roof Replacement in St. Louis, MO", phones: [MO_TEL], illinois: false },
+  { path: "/roof-replacement", headline: "Roof Replacement in St. Louis, Missouri", phones: [MO_TEL], illinois: false },
   { path: "/services/roof-replacement/kirkwood-mo", headline: /Roof Replacement.*Kirkwood/i, phones: [MO_TEL], illinois: false },
   { path: "/siding-gutters-waterloo-il", headline: "Siding, Gutters, Soffit & Fascia in Waterloo, IL", phones: [IL_TEL], illinois: true },
   { path: "/services/siding/waterloo-il", headline: /Siding.*Waterloo/i, phones: [IL_TEL], illinois: true },

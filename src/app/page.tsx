@@ -103,7 +103,7 @@ export default function Home() {
       <section id="services" className="bg-brand-light/50 py-16 scroll-mt-40">
         <div className="max-w-7xl mx-auto px-6">
           <h2 className="text-black font-extrabold text-3xl text-center">We Document Damage. We Don&apos;t Just Sell Roofs.</h2>
-          <p className="text-zinc-600 text-center max-w-3xl mx-auto mt-4 leading-relaxed">Every free inspection comes with photos: the shingle you have, any damage we find, and your repair or replace options.</p>
+          <p className="text-zinc-600 text-center max-w-3xl mx-auto mt-4 leading-relaxed">Free Photo-Documented: Shingle ID + Damage Evidence + Repair vs Replace Options.</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10">
             {[["DON'T REPLACE YET!", "Free Honest Evaluation - Should you repair or replace? We show you the photos."], ["Storm Damage? Aging Roof?", "Free Photo-Documented Report - We photograph what we see. Shingle ID + Damage Photos + Repair vs Replace options you keep. We document damage, we don't just sell roofs."], ["Aging Roof?", "Is it time? We document granular loss, seal strip failure, and remaining life."], ["Roof Repair", "Leak stopped today. No pushy replacement pitch unless photos prove you need it."], ["Retail Upgrades Welcome - F&I Available", "Roof • Siding • Gutters • Soffit & Fascia. One local crew."], ["Where We Work", "Roofing in Missouri. Siding, gutters, soffit, fascia and more exterior work on both sides of the river."]].map(([title, description]) => (
               <article key={title} className="bg-white border-2 border-zinc-200 rounded-2xl p-6 shadow-sm hover:border-brand/40 transition-colors">

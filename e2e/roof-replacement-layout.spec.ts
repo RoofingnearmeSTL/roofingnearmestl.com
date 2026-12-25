@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { blockTags, MO_TEL } from "./qa-helpers";
+import { servicePages } from "../src/lib/site-pages";
 
 test("roof replacement mobile reading order, readability and form clearance", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -87,4 +88,36 @@ test("roof replacement desktop places the form beside the heading and proof abov
   expect(estimator!.y).toBeGreaterThan(proof!.y + proof!.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
   await expect(page.locator('nav[aria-label="Call for a free estimate"]')).toBeHidden();
+});
+
+test("roof replacement keeps the live page's content: every section, Meet Mike, the report, process and certificates", async ({ page }) => {
+  const model = servicePages.find(({ slug }) => slug === "roof-replacement")!;
+  await blockTags(page);
+  await page.goto("/roof-replacement");
+  const main = page.getByRole("main");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Roof Replacement in St. Louis, Missouri");
+  for (const sentence of model.intro.split(/(?<=[.!?])\s+/)) await expect(main).toContainText(sentence);
+  for (const { heading, body, bullets } of model.sections) {
+    const section = main.locator("section").filter({ has: page.getByRole("heading", { name: heading, exact: true }) }).last();
+    await expect(section, heading).toContainText(body);
+    for (const bullet of bullets ?? []) await expect(section, heading).toContainText(bullet);
+  }
+  await expect(main.locator("[data-meet-mike]")).toBeVisible();
+  await expect(main.locator("[data-report-card]")).toBeVisible();
+  await expect(main.locator("#process")).toBeVisible();
+  await expect(main.locator("#certifications")).toBeVisible();
+  // Phones: the form comes first, then Meet Mike and the report.
+  const form = await page.locator("#estimate").boundingBox();
+  const proof = await main.locator("[data-intake-proof]").boundingBox();
+  if (page.viewportSize()!.width < 1024) expect(proof!.y).toBeGreaterThanOrEqual(form!.y + form!.height);
+});
+
+test("the call bar works on phones even when scripts do not run", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
+  const page = await context.newPage();
+  await page.goto("/roof-replacement");
+  const bar = page.getByRole("navigation", { name: "Call for a free estimate" });
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("link")).toHaveAttribute("href", MO_TEL);
+  await context.close();
 });
