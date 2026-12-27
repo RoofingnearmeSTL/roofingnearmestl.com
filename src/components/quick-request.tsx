@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useRef, useState, useEffect } from "react";
 import { attributionFields, useLandingUtm } from "@/components/lead-form";
 import { PhoneLink } from "@/components/phone-link";
+import { useFormTracking } from "@/lib/form-tracking";
 import { reportLeadConversion } from "@/lib/lead-conversion";
 import { BEST_DAYS, BEST_DAY_LABEL, BEST_TIMES, BEST_TIME_LABEL } from "@/lib/visit-preference";
 import { quickErrors, quickNotice, quickPayload, quickServices, quickState, type QuickErrors, type QuickState } from "@/lib/quick-request";
@@ -72,6 +73,8 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const tracking = useFormTracking(formRef, "quick_request", !!result);
 
   const state = quickState(zip, defaultState);
   const services = quickServices(state);
@@ -85,6 +88,7 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
     setErrors(found);
     if (Object.keys(found).length > 0) {
       const order = ["service", "name", "address", "zip", "phone", "email"] as const;
+      tracking.error("check", order.filter((k) => found[k]));
       document.getElementById(id(order.find((k) => found[k]) ?? "name"))?.focus();
       return;
     }
@@ -104,12 +108,14 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
       const data: { ok?: boolean; ref?: string; area?: string; suspected?: boolean } = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error("not saved");
       const ilPending = data.area === "il-pending";
+      tracking.saved();
       setResult({ state: data.area === "il" || ilPending ? "IL" : state === "IL" ? "IL" : "MO", ilPending });
       // One lead conversion per saved request. License-pending Illinois roofing and suspected bots are not ad
       // conversions. The contact details go to the Google tag only for enhanced conversions (hashed in the browser).
       reportLeadConversion(typeof data.ref === "string" ? data.ref : crypto.randomUUID(), ilPending || data.suspected === true, "Quick request", { phone, name, zip, email });
       requestAnimationFrame(() => resultRef.current?.focus());
     } catch {
+      tracking.error("send_failed");
       setFailure("We couldn't send your request just now. Your answers are still filled in, so please try again.");
     } finally {
       setSending(false);
@@ -144,7 +150,7 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
   const aria = (n: keyof QuickErrors) => ({ "aria-invalid": errors[n] ? true : undefined, "aria-describedby": errors[n] ? id(n + "-error") : undefined });
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4" aria-label={heading}>
+    <form ref={formRef} onSubmit={submit} noValidate className="space-y-4" aria-label={heading}>
       <p className={t.heading}>{heading}</p>
       {field("service", "What do you need?", (
         <select id={id("service")} name="service" required value={chosen} onChange={(e) => setService(e.target.value)} className={t.input + (errors.service ? t.invalid : "")} {...aria("service")}>

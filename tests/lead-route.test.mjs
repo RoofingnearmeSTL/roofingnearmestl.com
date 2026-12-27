@@ -754,6 +754,13 @@ test('lead check stays quiet when every saved lead has a delivered team email', 
   assert.equal(calls.emails.length, 0)
 })
 
+test('lead check counts the Facebook form lead email too', async () => {
+  const facebook = { ...teamEmail(), subject: 'New Meta Lead Ad lead: Arnold - Roof Repair' }
+  const res = await checker({ leads: [{ created_at: now(), status: 'new' }], sent: [facebook] }).get('Bearer cron-test-secret')
+  assert.equal(res.data.ok, true)
+  assert.equal(res.data.delivered, 1)
+})
+
 test('lead check emails Mike when a saved lead has no delivered team email', async () => {
   const { calls, get } = checker({ leads: [{ created_at: now(), status: 'new', city: 'Arnold', service_type: 'Roof Repair' }, { created_at: now(), status: 'new' }], sent: [teamEmail(), teamEmail('bounced')] })
   const res = await get('Bearer cron-test-secret')

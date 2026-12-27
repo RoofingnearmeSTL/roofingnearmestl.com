@@ -21,6 +21,7 @@ import {
   canShowNumber, roughEstimate, type EstimateInputs, type EstimateOutcome, type RoughEstimate,
 } from "@/lib/estimate-offer";
 import { FORM_ID, yellowButton, MO_ROOFING_SERVICES, SERVICES_BY_STATE, issueChoices } from "@/lib/free-inspection";
+import { useFormTracking } from "@/lib/form-tracking";
 import { reportEngagement, reportLeadConversion } from "@/lib/lead-conversion";
 import { BEST_DAYS, BEST_DAY_LABEL, BEST_TIMES, BEST_TIME_LABEL } from "@/lib/visit-preference";
 
@@ -180,6 +181,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
   useEffect(() => { shownAt.current = Date.now(); }, []);
 
   const result = submitted ?? (restored ? { stored: restored, estimate: null } : null);
+  const tracking = useFormTracking(formRef, "project_request", !!result);
   const { setDone, setState: setPageState } = page;
   const hasResult = !!result;
   useEffect(() => { setDone(hasResult); }, [hasResult, setDone]);
@@ -293,6 +295,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     const order: FieldName[] = ["state", "service", ...CONTACT_FIELDS, "size", "material", "pitch"];
     const first = order.find((field) => found[field]);
     if (first) {
+      tracking.error("check", order.filter((field) => found[field]));
       // A problem in the optional section (a city) opens it so the message and the field can be seen.
       if (first === "city" && moreRef.current) moreRef.current.open = true;
       flushSync(() => setErrors(found));
@@ -355,6 +358,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       } catch {
         // Blocked storage: the result still shows; it just won't survive a refresh.
       }
+      tracking.saved();
       setSubmitted({ stored, estimate: outcome?.status === "ready" ? outcome.estimate : null });
       // One lead conversion per saved request, here and never again (a refresh restores the result without it).
       // License-pending Illinois roofing and suspected bots are not ad conversions.
@@ -366,6 +370,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       if (kind === "estimate") reportEngagement("estimate_view", "first");
       requestAnimationFrame(() => document.getElementById(RESULT_ID)?.focus());
     } catch {
+      tracking.error("send_failed");
       setFailure("We couldn't send your request just now. Your answers are still filled in, so please try again.");
     } finally {
       setSending(false);

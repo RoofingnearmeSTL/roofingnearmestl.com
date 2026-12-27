@@ -59,7 +59,7 @@ export async function GET(req: Request) {
     const teamEmails = (list?.data ?? []).filter((email) =>
       Date.parse(email.created_at) >= since.getTime() &&
       email.to.some((to) => to.toLowerCase() === owner.toLowerCase()) &&
-      /New Roofing Lead/.test(email.subject))
+      /New (?:Roofing Lead|Meta Lead Ad lead)/.test(email.subject))
     const delivered = teamEmails.filter((email) => DELIVERED.has(email.last_event)).length
     const failed = teamEmails.filter((email) => !DELIVERED.has(email.last_event) && email.last_event !== 'queued' && email.last_event !== 'scheduled').length
 

@@ -272,6 +272,7 @@ Town x service pages (TOWN) stay held by the similarity gate (70% max) and the 3
 | --- | --- | --- |
 | Metrics (GA4, Search Console, Google Ads) | daily 10:30 | Vercel Cron, `/api/sync/metrics` |
 | Brain copy (notes + queue) | daily 11:00 | Vercel Cron, `/api/sync/brain` |
+| Missed Facebook lead alarm | hourly, at :10 | Vercel Cron, `/api/meta/lead-watch` |
 | Lead check / n8n usage | daily 13:00 / 14:00 | Vercel Cron (unchanged) |
 | Social posting (only with `SOCIAL_POSTING=on`) | daily 15:00 | Vercel Cron, `/api/social/cron` |
 | Market + competitor breakdown | Sundays 08:00 | Vercel Cron, `/api/sync/market` |

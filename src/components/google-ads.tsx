@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { rememberLandingSource } from "./lead-form";
 import { ADS_ENHANCED_CONVERSIONS, ADS_TAG_ID, LIVE_HOST, META_PIXEL_ID } from "@/lib/tracking";
 import { reportPhoneTap } from "@/lib/call-conversion";
+import { useScrollDepth } from "@/lib/form-tracking";
 
 // Marketing tags:
 // - Google Ads: always on; conversion IDs live in src/lib/tracking.ts (Vercel env vars can override them)
@@ -62,6 +63,7 @@ export default function GoogleAds() {
   useMetaPageViews();
   const pathname = usePathname();
   const isDashboard = pathname?.startsWith("/dashboard") ?? false;
+  useScrollDepth(pathname, !isDashboard);
   useEffect(() => { if (!isDashboard) rememberLandingSource(); }, [isDashboard]);
   // The private owner dashboard loads no ad or analytics tags (its URLs hold note names and searches).
   if (isDashboard) return null;

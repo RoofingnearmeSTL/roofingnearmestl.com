@@ -234,6 +234,38 @@ export async function listForms(env: Env, opts: NetOpts = {}): Promise<{ forms: 
   return { forms, more: true }
 }
 
+export type FormLead = { id: string; at: number; form: string }
+
+/**
+ * Meta's own list of the leads our forms received since a moment: lead id, time and form name only. It never asks Meta
+ * for the answers (names, phones, addresses). Throws rather than return a short list, so a gap is never hidden.
+ */
+export async function recentFormLeads(env: Env, since: number, opts: NetOpts = {}): Promise<FormLead[]> {
+  const { forms, more } = await listForms(env, opts)
+  if (more) throw new AdPlatformError('The Page has too many forms to check them all')
+  const d = deadlineIn(30_000)
+  const token = await pageToken(env, numeric(env, 'META_PAGE_ID'), d, opts.fetchImpl)
+  const out: FormLead[] = []
+  for (const form of forms) {
+    if (form.leads === 0) continue
+    let after = ''
+    for (let i = 0; ; i++) {
+      if (i === 10) throw new AdPlatformError('A form has too many leads to check them all')
+      const r = await graph('GET', `/${form.id}/leads`, { fields: 'id,created_time', limit: '100', ...(after ? { after } : {}) }, token, d, opts.fetchImpl)
+      for (const raw of arr(r.data)) {
+        const id = str(rec(raw).id)
+        const at = Date.parse(str(rec(raw).created_time).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'))
+        if (!ID_RE.test(id) || !Number.isFinite(at)) throw new AdPlatformError('Meta sent a lead without an id or time')
+        if (at >= since) out.push({ id, at, form: form.name })
+      }
+      const paging = rec(r.paging)
+      after = paging.next ? str(rec(paging.cursors).after) : ''
+      if (!after) break
+    }
+  }
+  return out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
+}
+
 /** One form's own questions and wording, to start a copy from. */
 export async function readForm(id: string, env: Env, opts: NetOpts = {}): Promise<{ info: FormInfo; introTitle: string; introText: string; thanksTitle: string; thanksText: string; notCopied: string[] }> {
   if (!(await listForms(env, opts)).forms.some((f) => f.id === id)) throw new AdPlatformError('That form is not on our Facebook Page')
