@@ -22,7 +22,7 @@ const getServerLocationSnapshot = () => "";
 // The campaign tags a visitor arrived with are remembered (30 days) so a lead submitted
 // on a later page, or a later visit, is still credited to the ad/post that brought them in.
 const SOURCE_KEY = "roofing-lead-source";
-const SOURCE_PARAMS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "gbraid", "wbraid", "fbclid"] as const;
+const SOURCE_PARAMS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_matchtype", "utm_content", "gad_campaignid", "gclid", "gbraid", "wbraid", "fbclid"] as const;
 type LeadSource = Partial<Record<(typeof SOURCE_PARAMS)[number] | "landing_page" | "referrer", string>> & { saved_at?: number };
 
 // The site that sent the visitor (other websites only), capped at 500 characters.
@@ -80,6 +80,7 @@ export function useLandingUtm() {
     campaign: p.get("utm_campaign") || saved.utm_campaign || "",
     content: p.get("utm_content") || saved.utm_content || "",
     term: p.get("utm_term") || saved.utm_term || "",
+    matchtype: p.get("utm_matchtype") || saved.utm_matchtype || "",
     gclid: p.get("gclid") || saved.gclid || "",
     gbraid: p.get("gbraid") || saved.gbraid || "",
     wbraid: p.get("wbraid") || saved.wbraid || "",
@@ -97,6 +98,7 @@ export function attributionFields(utm: ReturnType<typeof useLandingUtm>) {
     utm_campaign: utm.campaign,
     utm_content: utm.content,
     utm_term: utm.term,
+    utm_matchtype: utm.matchtype,
     gclid: utm.gclid,
     gbraid: utm.gbraid,
     wbraid: utm.wbraid,
@@ -219,18 +221,7 @@ export default function LeadForm({ extras, defaultService = "Roof Repair", defau
       form_ms: shownAt.current ? Date.now() - shownAt.current : null,
       message: fd.get("details"),
       company: fd.get("company"),
-      utm_source: utm.source,
-      utm_medium: utm.medium,
-      utm_campaign: utm.campaign,
-      utm_content: utm.content,
-      utm_term: utm.term,
-      gclid: utm.gclid,
-      gbraid: utm.gbraid,
-      wbraid: utm.wbraid,
-      referrer: utm.referrer,
-      fbclid: utm.fbclid,
-      landing_page: utm.landing,
-      page: typeof window !== 'undefined' ? window.location.href : '',
+      ...attributionFields(utm),
     };
     try {
       const res = await fetch("/api/lead", {

@@ -108,6 +108,14 @@ function handler({ insertError = null, insertErrors = [], emailError = null, ema
   return { calls, post: body => exports.POST({ json: async () => body }) }
 }
 
+function formPayloadSource(leadForm) {
+  const attributionStart = leadForm.indexOf('export function attributionFields')
+  const attribution = leadForm.slice(attributionStart, leadForm.indexOf('\n}', attributionStart) + 2).replace('export function', 'function')
+  const start = leadForm.indexOf('    const payload = {')
+  const payload = leadForm.slice(start, leadForm.indexOf('\n    try {', start))
+  return attribution + '\n' + payload
+}
+
 const noSource = { utm_source: null, utm_medium: null, utm_campaign: null, utm_term: null, utm_content: null, gclid: null, fbclid: null, landing_page: null, page_url: null }
 
 const lead = {
@@ -191,7 +199,7 @@ for (const [material, label] of [['clay', 'Clay Tile'], ['slate', 'Slate'], ['me
     const page = fs.readFileSync('src/app/page.tsx', 'utf8')
     const estimator = fs.readFileSync('src/components/roof-estimator.tsx', 'utf8')
     const leadForm = fs.readFileSync('src/components/lead-form.tsx', 'utf8')
-    const payloadSource = leadForm.slice(leadForm.indexOf('    const payload = {'), leadForm.indexOf('\n    try {', leadForm.indexOf('    const payload = {')))
+    const payloadSource = formPayloadSource(leadForm)
     const compiled = ts.transpileModule(`${payloadSource}\nexports.payload = payload`, {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText
@@ -1073,8 +1081,7 @@ test('another insert error is not retried', async () => {
 
 test('the form payload carries gbraid, wbraid and referrer', () => {
   const leadForm = fs.readFileSync('src/components/lead-form.tsx', 'utf8')
-  const start = leadForm.indexOf('    const payload = {')
-  const payloadSource = leadForm.slice(start, leadForm.indexOf('\n    try {', start))
+  const payloadSource = formPayloadSource(leadForm)
   const compiled = ts.transpileModule(`${payloadSource}\nexports.payload = payload`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   const exports = {}
   vm.runInNewContext(compiled, { exports, fd: new Map(Object.entries({ name: 'Pat', phone: '3145552368', email: 'pat@example.invalid' })),
@@ -1358,3 +1365,44 @@ test('the team email shows the plain Source and where the visitor came from', as
   await direct.post({ ...mo })
   assert.doesNotMatch(toOwner(direct.calls)[0].text, /Came From:/)
 })
+
+for (const scenario of ['full UTMs', 'location click', 'no paid parameters']) {
+  test(`RoofLink job attribution: ${scenario}`, async () => {
+    const click = crypto.randomUUID()
+    const landing = new URL('https://example.invalid/')
+    const input = {}
+    if (scenario === 'full UTMs') {
+      Object.assign(input, {
+        utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'Spring exterior', utm_content: 'text',
+        utm_term: 'gutter repair', utm_matchtype: 'e', gclid: click, gbraid: click, wbraid: click, fbclid: click,
+      })
+      landing.searchParams.set('gad_campaignid', '12345')
+      for (const [key, value] of Object.entries(input)) landing.searchParams.set(key, value)
+      input.page = landing.href
+    }
+    if (scenario === 'location click') {
+      landing.searchParams.set('gad_campaignid', '12345')
+      landing.searchParams.set('gclid', click)
+      input.gclid = click
+    }
+    const { calls, post } = handler({ env: hook })
+    const preferences = scenario === 'full UTMs' ? { best_time: 'Evening', best_day: 'Weekend' } : {}
+    assert.equal((await post({ ...lead, ...input, ...preferences, landing_page: landing.href })).status, 200)
+    const job = zipJob(calls)
+    const note = job.note.message
+    assert.ok(!note.includes(click))
+    assert.equal(job.source, scenario === 'no paid parameters' ? 'Website' : 'Google Ads')
+    assert.equal(job.campaign_name, { 'full UTMs': 'Spring exterior', 'location click': 'Google Ads campaign 12345' }[scenario])
+    if (scenario === 'full UTMs') {
+      assert.match(note, /Keyword: gutter repair\nMatch type: e/)
+      assert.match(note, /Best time to visit: Evening, Weekend/)
+      assert.match(calls.emails.find((email) => email.to === 'recipient@example.invalid').text, /Best time to visit: Evening, Weekend/)
+      for (const key of ['gclid', 'gbraid', 'wbraid', 'fbclid']) assert.ok(note.includes(key + ': present'))
+      assert.equal(calls.inserts[0][0].utm_term, 'gutter repair')
+      assert.ok(!Object.hasOwn(calls.inserts[0][0], 'utm_matchtype'))
+    } else {
+      assert.doesNotMatch(note, /Keyword:|Match type:/)
+      assert.equal(note.includes('gclid: present'), scenario === 'location click')
+    }
+  })
+}
