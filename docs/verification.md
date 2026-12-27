@@ -19,7 +19,7 @@ as "unverified" once a row below is marked PASS with a date.
 | Email required on the lead form (browser only; the server still saves leads without one) | Built, not yet owner-tested |
 | Lead-source fields `gbraid`, `wbraid`, `referrer` (saved once the README migration has run; until then leads save without them) | Built, not yet owner-tested |
 | Daily lead check email (`/api/lead-check`) | Built |
-| Missed Facebook lead alarm (`/api/meta/lead-watch`, hourly): emails when Meta has a form lead we did not save, or when Meta won't let us look | Built, not yet owner-tested |
+| Missed Facebook lead alarm (`/api/meta/lead-watch`, hourly): emails when Meta has a form lead from the last seven days we did not save, or when Meta won't let us look. Checks saving only, not the team email or RoofLink | Built, not yet owner-tested |
 | GA4 `form_seen`, `form_error`, `form_left`, `scroll_depth` (box names only, never what people type) | Built, runs only if `NEXT_PUBLIC_GA4_ID` is set in Vercel |
 | Owner dashboard `/dashboard` (password, counts only) | Built, off until `DASHBOARD_PASSWORD` is set; not yet owner-tested |
 | Data store tables (migration file) | Built, waiting for the owner to run the SQL |

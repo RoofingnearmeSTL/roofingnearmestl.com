@@ -93,6 +93,7 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
       return;
     }
     setSending(true);
+    tracking.sending();
     setFailure("");
     const company = String(new FormData(event.currentTarget).get("company") ?? "");
     try {
@@ -108,7 +109,6 @@ export function QuickRequest({ tone = "light", defaultState = "", defaultService
       const data: { ok?: boolean; ref?: string; area?: string; suspected?: boolean } = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error("not saved");
       const ilPending = data.area === "il-pending";
-      tracking.saved();
       setResult({ state: data.area === "il" || ilPending ? "IL" : state === "IL" ? "IL" : "MO", ilPending });
       // One lead conversion per saved request. License-pending Illinois roofing and suspected bots are not ad
       // conversions. The contact details go to the Google tag only for enhanced conversions (hashed in the browser).

@@ -5,7 +5,10 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 // Where people stop on our forms and pages (GA4 only, never an ad conversion):
 // - form_seen: the form came into view (once per form and page view)
 // - form_error: Send was pressed but boxes need fixing (reason "check"), or the request could not be saved ("send_failed")
-// - form_left: someone touched the form and left or switched away before it was saved; last_field is where they stopped
+// - form_left: someone touched the form, then left the page (closed it or went to another page) with no request saved or
+//   being sent; last_field is the last box they touched. Switching tabs or apps is NOT leaving: they may come back and
+//   send it. It means "left this page", not "gave up": they can still return, so compare it with generate_lead. A phone
+//   that closes the browser in the background may never tell us, so it is a low count.
 // - scroll_depth: 25, 50 or 75 percent of the page
 // GA4 already reports form_start by itself, and generate_lead is the saved request (lead-conversion.ts).
 // PRIVACY: only our own box names from FIELDS are ever sent, never what anyone typed or picked.
@@ -56,20 +59,19 @@ export function sendEvent(name: EventName, parameters: Record<string, string | n
   const timer = setInterval(() => { if (attempt() || ++tries >= 40) clearInterval(timer); }, 250);
 }
 
-/** Reports form_seen and form_left for one form; the form calls error() and saved() itself. */
+/** Reports form_seen and form_left for one form; the form calls sending() and error() itself. */
 export function useFormTracking(ref: RefObject<HTMLFormElement | null>, formName: TrackedForm, finished: boolean) {
-  const progress = useRef({ last: "", seen: false, done: false });
+  const progress = useRef({ last: "", seen: false, left: false, sending: false });
   useEffect(() => {
     const form = ref.current;
     const p = progress.current;
     if (finished || !form) return;
     const onFocus = (e: Event) => { p.last = fieldName((e.target as Element | null)?.getAttribute?.("name")) || p.last; };
     const left = () => {
-      if (p.done || !p.last) return;
-      p.done = true;
+      if (p.left || p.sending || !p.last) return;
+      p.left = true;
       sendEvent("form_left", { form_name: formName, last_field: p.last });
     };
-    const onHide = () => { if (document.visibilityState === "hidden") left(); };
     // Counted once the top of the form is clearly on screen, not just touching the bottom edge.
     const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
       if (p.seen || !entries.some((entry) => entry.isIntersecting)) return;
@@ -80,19 +82,22 @@ export function useFormTracking(ref: RefObject<HTMLFormElement | null>, formName
     observer?.observe(form);
     form.addEventListener("focusin", onFocus);
     form.addEventListener("change", onFocus);
-    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", left);
     return () => {
       observer?.disconnect();
       form.removeEventListener("focusin", onFocus);
       form.removeEventListener("change", onFocus);
-      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", left);
       left(); // moved to another page of the site
     };
   }, [ref, formName, finished]);
   return useMemo(() => ({
-    error: (reason: "check" | "send_failed", names: string[] = []) =>
-      sendEvent("form_error", { form_name: formName, reason, ...(names.length ? { fields: errorFields(names) } : {}) }),
-    saved: () => { progress.current.done = true; },
+    /** Send was pressed and the boxes are fine: from here until error(), leaving is not an unsent form. */
+    sending: () => { progress.current.sending = true; },
+    error: (reason: "check" | "send_failed", names: string[] = []) => {
+      progress.current.sending = false;
+      sendEvent("form_error", { form_name: formName, reason, ...(names.length ? { fields: errorFields(names) } : {}) });
+    },
   }), [formName]);
 }
 

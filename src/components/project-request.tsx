@@ -307,6 +307,7 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
     setErrors({});
     setFailure("");
     setSending(true);
+    tracking.sending();
     const fd = new FormData(form);
     const estimateRequest = showEstimator ? { size: inputs.size, material: inputs.material, pitch: inputs.pitch } : undefined;
     // The street address is required now (Mike, Dec 11 2026), so this form no longer sends quick requests.
@@ -358,7 +359,6 @@ export function ProjectRequest({ tone = "dark", defaultState = "", defaultServic
       } catch {
         // Blocked storage: the result still shows; it just won't survive a refresh.
       }
-      tracking.saved();
       setSubmitted({ stored, estimate: outcome?.status === "ready" ? outcome.estimate : null });
       // One lead conversion per saved request, here and never again (a refresh restores the result without it).
       // License-pending Illinois roofing and suspected bots are not ad conversions.

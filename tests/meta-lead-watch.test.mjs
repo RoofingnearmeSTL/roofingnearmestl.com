@@ -68,15 +68,21 @@ test('Meta has leads we never saved, so Mike gets one email with form and time',
   assert.equal(r.data.alerted, true)
   assert.equal(t.sent.length, 1)
   assert.equal(t.sent[0].to, 'owner@example.invalid')
-  assert.match(t.sent[0].subject, /^CALL NOW: 2 Facebook leads did not reach us$/)
+  assert.match(t.sent[0].subject, /^CALL NOW: 2 Facebook leads not saved in our system$/)
   assert.equal(t.sent[0].text.match(/\| Dec form/g).length, 2)
   assert.match(t.sent[0].text, /Leads Center/)
+  assert.doesNotMatch(t.sent[0].text, /You got no|not sent to RoofLink/, 'it only knows the lead was not saved')
 })
 
 test('a lead from the last 15 minutes and one from before the window are left alone', async () => {
-  const t = load({ leads: [lead('100001', 0.1), lead('100002', 24 * 5)] })
+  const t = load({ leads: [lead('100001', 0.1), lead('100002', 24 * 9)] })
   assert.equal((await t.get()).data.missed, 0)
   assert.equal(t.sent.length, 0)
+})
+
+test('an outage of six days still lists its first lead', async () => {
+  const t = load({ leads: [lead('100001', 24 * 6)] })
+  assert.equal((await t.get()).data.missed, 1)
 })
 
 test('the same gap keeps the same key (one email a day); a new missed lead changes it', async () => {
@@ -95,8 +101,20 @@ test('Meta refusing access emails Mike with the fix and leaks nothing', async ()
   assert.equal(r.data.alerted, true)
   assert.match(t.sent[0].subject, /^CHECK FACEBOOK LEADS/)
   assert.match(t.sent[0].text, /code 200\/5258005/)
+  assert.match(t.sent[0].text, /API access blocked.*App Dashboard/)
+  assert.doesNotMatch(t.sent[0].text, /permission|missing access/)
   assert.match(t.sent[0].text, /by hand every day/)
   assert.doesNotMatch(JSON.stringify([t.sent, t.logs, r.data]), /secret details|made-up|mail-key/)
+})
+
+test('only 200/5258005 is called blocked; other refusals keep their own hint', () => {
+  const { withHint } = loadTs('src/lib/ads-launch/form.ts')
+  assert.match(withHint('Meta refused GET /<id> (HTTP 400, code 200/5258005)'), /API access blocked/)
+  for (const m of ['code 200)', 'code 200/52580051)', 'code 200/1234)', 'code 10)']) {
+    assert.match(withHint(m), /may be missing access/)
+    assert.doesNotMatch(withHint(m), /API access blocked/)
+  }
+  assert.match(withHint('code 190/460)'), /token is no longer valid/)
 })
 
 test('missing settings and a refused lead list also raise the alarm', async () => {

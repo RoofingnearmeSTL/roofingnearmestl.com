@@ -3,14 +3,19 @@ import { leadKey } from "./meta-leads";
 
 // The missed Facebook lead alarm (/api/meta/lead-watch). The daily lead check only looks at leads we already saved, so it
 // cannot see a lead that Meta never sent us. This compares Meta's own list with ours, lead by lead.
+// It answers one question: is this Meta lead SAVED in our leads table? It does not check what happens after saving:
+// - team email: /api/lead-check compares daily totals of saved leads and Resend team emails (totals, not lead by lead)
+// - RoofLink: the site only knows that n8n accepted the lead ("LEAD WEBHOOK SENT"), not that a job was made
+// Other limits: a lead is noticed 15 to 75 minutes after it is sent, it looks back seven days, and it needs Vercel Cron,
+// Meta access and Resend to be working. If the cron never runs or Resend refuses the email, nobody is told.
 // Pure helpers: no network, no contact details. Emails name the form and the time, never the person.
 
 const HOUR = 60 * 60 * 1000;
 /** A lead this new may still be on its way to us. */
 export const GRACE_MS = 15 * 60 * 1000;
 
-/** Start of the UTC day three days back. It moves once a day, so the same gap makes the same email all day. */
-export const watchSince = (now: number): number => Math.floor(now / (24 * HOUR)) * 24 * HOUR - 3 * 24 * HOUR;
+/** Start of the UTC day seven days back, so an outage of a few days still lists every lead once access is back. It moves once a day, so the same gap makes the same email all day. */
+export const watchSince = (now: number): number => Math.floor(now / (24 * HOUR)) * 24 * HOUR - 7 * 24 * HOUR;
 
 /** The leads Meta has that are not in our table (matched on the key the webhook saves with every Facebook lead). */
 export function missedLeads(leads: FormLead[], savedKeys: Iterable<string>, now: number): FormLead[] {
@@ -26,9 +31,9 @@ const WHERE = "Open Meta Business Suite, then Leads Center, to see their names a
 export function missedEmail(missed: FormLead[]): { subject: string; text: string } {
   const one = missed.length === 1;
   return {
-    subject: `CALL NOW: ${missed.length} Facebook lead${one ? "" : "s"} did not reach us`,
+    subject: `CALL NOW: ${missed.length} Facebook lead${one ? "" : "s"} not saved in our system`,
     text: [
-      `Facebook has ${missed.length} form lead${one ? "" : "s"} from the last few days that our system never saved. You got no lead email for ${one ? "it" : "them"}, and ${one ? "it was" : "they were"} not sent to RoofLink.`,
+      `Facebook has ${missed.length} form lead${one ? "" : "s"} from the last seven days that ${one ? "is" : "are"} not in our leads table. Our lead email and RoofLink handoff only run after a lead is saved, so don't count on either. Check RoofLink before adding anyone, in case ${one ? "it was" : "they were"} added by hand.`,
       "",
       WHERE,
       "",
@@ -36,7 +41,7 @@ export function missedEmail(missed: FormLead[]): { subject: string; text: string
       ...missed.map((lead) => `- ${central(lead.at)} | ${lead.form.replace(/[\r\n]+/g, " ") || "Unnamed form"}`),
       "",
       "If this keeps happening, the Facebook connection needs fixing. Steps: docs/automation-setup.md, section 4.",
-      "You get this again each day until the lead is saved or is more than three days old. A new missed lead sends a new email.",
+      "You get this again each day until the lead is saved or is more than seven days old. A new missed lead sends a new email.",
     ].join("\n"),
   };
 }

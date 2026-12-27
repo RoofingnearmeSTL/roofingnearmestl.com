@@ -172,6 +172,8 @@ const deadlineIn = (ms: number): Deadline => ({ at: Date.now() + ms })
 
 /** Adds what to fix when Meta answers with a permission code. */
 export function withHint(message: string): string {
+  // Meta's error reference calls 200/5258005 "API access blocked". It does not say why, so don't guess at permissions.
+  if (/code 200\/5258005\b/.test(message)) return `${message}. Meta calls this "API access blocked". Open the app in Meta's App Dashboard (developers.facebook.com/apps) and read the alerts there: they should say what Meta wants done.`
   if (/code (?:10|200)\b/.test(message)) return `${message}. The Meta system user may be missing access to the Page or ad account, or the pages_manage_ads / ads_management permission (docs/automation-setup.md section 4).`
   if (/code 190\b/.test(message)) return `${message}. The Meta token is no longer valid: make a new one and update META_SYSTEM_USER_TOKEN in Vercel.`
   return message

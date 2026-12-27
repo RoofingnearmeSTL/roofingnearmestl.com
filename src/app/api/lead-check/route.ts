@@ -4,7 +4,7 @@ import { Resend } from 'resend'
 
 // Daily saved-vs-sent check (Phase 1). Vercel Cron calls this once a day (vercel.json) with
 // "Authorization: Bearer <CRON_SECRET>". It counts the leads saved in Supabase in the last 24 hours and the
-// team lead emails Resend delivered in the same window. If any saved lead has no delivered team email, it
+// team lead emails Resend shows as sent or delivered in the same window (totals only; it can't tell which lead is which). If any saved lead has no delivered team email, it
 // emails Mike a short alert so no lead is ever silently lost. It changes no data and sends nothing to customers.
 // Off until CRON_SECRET is set in Vercel (answers 503 without it, so it cannot be triggered by strangers).
 //
@@ -72,7 +72,7 @@ export async function GET(req: Request) {
 
     console.error('LEAD CHECK MISMATCH', summary)
     const lines = [
-      `Lead check for the last 24 hours: ${saved.length} lead(s) saved, ${delivered} team email(s) delivered${failed ? `, ${failed} failed or bounced` : ''}.`,
+      `Lead check for the last 24 hours: ${saved.length} lead(s) saved, ${delivered} team email(s) sent or delivered${failed ? `, ${failed} failed or bounced` : ''}.`,
       missing ? `${missing} saved lead(s) may not have reached your inbox. Open the Supabase "leads" table and call them.` : 'Some team emails failed or bounced. Check the Resend dashboard.',
       '',
       'Leads saved in the window (time UTC, status, city, service):',
