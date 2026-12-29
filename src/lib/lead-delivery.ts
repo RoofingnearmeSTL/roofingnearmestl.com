@@ -76,6 +76,14 @@ export async function heartbeat() {
   if (!url) return true
   try {
     if (!url.startsWith('https://')) return false
-    return (await fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(4000) })).ok
+    const res = await fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(4000) })
+    if (!res.ok) return false
+    // Healthchecks can answer HTTP 200 for a nonexistent or rate-limited check.
+    const host = new URL(url).hostname
+    if (host === 'hc-ping.com' || host === 'healthchecks.io' || host.endsWith('.healthchecks.io')
+      || process.env.LEAD_WATCH_REQUIRE_OK === '1') {
+      return res.status === 200 && (await res.text()).trim() === 'OK'
+    }
+    return true
   } catch { return false }
 }

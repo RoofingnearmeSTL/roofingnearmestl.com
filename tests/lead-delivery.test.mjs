@@ -19,6 +19,29 @@ test('crashes before or after each handoff stay visible and unrelated emails nev
   assert.match(exceptions([{...row,team_mail_id:null,crm_state:null}],mail,Date.now())[0],/team delivery.*CRM/)
 })
 
+test('strict heartbeat rejects false success and rate limiting',async()=>{
+  const {heartbeat}=loadTs('src/lib/lead-delivery.ts',{env:{LEAD_WATCH_HEARTBEAT_URL:'https://example.invalid',LEAD_WATCH_REQUIRE_OK:'1'}})
+  const orig=globalThis.fetch
+  try {
+    for (const body of ['OK (not found)','OK (rate limited)','', 'OK']) {
+      globalThis.fetch=async()=>new Response(body)
+      assert.equal(await heartbeat(),body==='OK')
+    }
+  } finally { globalThis.fetch=orig }
+})
+
+test('a timeout callback uses a conditional update and reports a protected state',async()=>{
+  let filter
+  const builder={update(p){assert.equal(p.crm_state,'unknown');return this},eq(){return this},or(f){filter=f;return this},select:async()=>({data:[]})}
+  const {POST}=loadTs('src/app/api/lead-receipt/route.ts',{
+    env:{LEAD_DELIVERY_TRACKING:'1',LEAD_RECEIPT_SECRET:'fake'},
+    mocks:{'@/lib/data-store/server-client':{serverSupabase:()=>({from:()=>builder})}},
+  })
+  const response=await POST({headers:{get:()=> 'Bearer fake'},json:async()=>({outcome:'unknown',delivery_ref:ref})})
+  assert.equal(response.status,409)
+  assert.equal(filter,'crm_state.is.null,crm_state.in.(accepted,unknown)')
+})
+
 test('operations alerts fall back to the existing inbox and reveal no customer details', async () => {
   const {incident, retryable}=loadTs('src/lib/lead-delivery.ts',{env:{LEAD_TO_EMAIL:'owner@example.invalid',RESEND_API_KEY:'test'}})
   const mail=[]
