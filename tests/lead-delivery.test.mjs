@@ -6,17 +6,34 @@ import { fakeSupabase } from './helpers/fake-supabase.mjs'
 const ref = 'be41100a-0123-4321-89ab-123456789012'
 const { exceptions, recordStep } = loadTs('src/lib/lead-delivery.ts')
 test('crashes before or after each handoff stay visible and unrelated emails never compensate', () => {
-  const row = { created_at:'now', delivery_ref:ref, team_mail_id:'a', crm_state:'confirmed' }
+  const row = { created_at:new Date().toISOString(), delivery_ref:ref, team_mail_id:'a', crm_state:'confirmed' }
   const mail = [{id:'a', last_event:'delivered'}, {id:'other',last_event:'delivered'}]
-  assert.deepEqual(exceptions([row],mail,true),[])
+  assert.deepEqual(exceptions([row],mail,Date.now()),[])
   for (const crm_state of [null,'manual','unknown','accepted']) {
-    assert.match(exceptions([{...row,crm_state}],mail,true)[0],/CRM/)
+    assert.match(exceptions([{...row,crm_state}],mail,Date.now())[0],/CRM/)
   }
-  assert.equal(exceptions([{...row,crm_state:'accepted'}],mail,false).length,0)
+  assert.equal(exceptions([{...row,crm_state:'accepted'}],mail,Date.now()).length,1)
   for (const last_event of ['sent','delivery_delayed','bounced']) {
-    assert.match(exceptions([row],[{id:'a',last_event},mail[1]],true)[0],/team delivery/)
+    assert.match(exceptions([row],[{id:'a',last_event},mail[1]],Date.now())[0],/team delivery/)
   }
-  assert.match(exceptions([{...row,team_mail_id:null,crm_state:null}],mail,true)[0],/team delivery.*CRM/)
+  assert.match(exceptions([{...row,team_mail_id:null,crm_state:null}],mail,Date.now())[0],/team delivery.*CRM/)
+})
+
+test('operations alerts fall back to the existing inbox and reveal no customer details', async () => {
+  const {incident, retryable}=loadTs('src/lib/lead-delivery.ts',{env:{LEAD_TO_EMAIL:'owner@example.invalid',RESEND_API_KEY:'test'}})
+  const mail=[]
+  class Sender {emails={send:async data=>{mail.push(data);return {error:null}}}}
+  await incident(Sender,'CRM handoff',ref)
+  assert.equal(mail[0].to,'owner@example.invalid')
+  assert.ok(!mail[0].text.includes(ref))
+  assert.equal(retryable('concurrent_idempotent_requests'),true)
+  assert.equal(retryable('validation_error'),false)
+})
+test('an older accepted handoff remains flagged after the mail window',()=>{
+  const row={created_at:new Date(Date.now()-3*86400000).toISOString(),team_mail_id:'a',crm_state:'accepted'}
+  const result=exceptions([row],[],Date.now())
+  assert.match(result[0],/CRM unconfirmed/)
+  assert.doesNotMatch(result[0],/team delivery/)
 })
 
 test('the scheduled check reports a saved lead lacking CRM confirmation even when Meta is complete',async()=>{
@@ -26,7 +43,7 @@ test('the scheduled check reports a saved lead lacking CRM confirmation even whe
     limit(){return {data:[{delivery_ref:ref,created_at:'now',team_mail_id:'ok',crm_state:'accepted'}]}},
   }
   const {GET}=loadTs('src/app/api/meta/lead-watch/route.ts',{
-    env:{LEAD_DELIVERY_TRACKING:'1',LEAD_CRM_CONFIRMATION:'1',CRON_SECRET:'fake',RESEND_LEAD_CHECK_KEY:'read',RESEND_API_KEY:'send',LEAD_TO_EMAIL:'owner@example.invalid'},
+    env:{LEAD_DELIVERY_TRACKING:'1',CRON_SECRET:'fake',RESEND_LEAD_CHECK_KEY:'read',RESEND_API_KEY:'send',LEAD_TO_EMAIL:'owner@example.invalid'},
     mocks:{
       'next/server':{NextResponse:{json:(data,opts)=>({data,status:opts?.status??200})}},
       '@/lib/data-store/server-client':{serverSupabase:()=>({from:()=>query})},
@@ -36,6 +53,8 @@ test('the scheduled check reports a saved lead lacking CRM confirmation even whe
   })
   const r=await GET({headers:{get:()=> 'Bearer fake'}})
   assert.equal(r.status,200)
+  assert.equal(r.data.deliveryReview,true)
+  assert.equal(r.data.ok,false)
   assert.equal(sent.length,1)
   assert.match(sent[0].text,/CRM unconfirmed/)
   assert.ok(!sent[0].text.includes(ref))

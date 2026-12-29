@@ -43,7 +43,7 @@ async function checkReceipts(now: number) {
     const { data, error } = await db.from('leads')
       .select('created_at, delivery_ref, team_mail_id, crm_state')
       .not('delivery_ref', 'is', null)
-      .gte('created_at', new Date(now - 86400000 - 900000).toISOString())
+      .gte('created_at', new Date(now - 7 * 86400000 - 900000).toISOString())
       .lte('created_at', new Date(now - 900000).toISOString())
       .order('created_at', { ascending: true }).limit(501)
     if (error || !data || data.length > 500) throw new Error()
@@ -51,12 +51,13 @@ async function checkReceipts(now: number) {
     const listed = await new Resend(key).emails.list({ limit: 100 })
     if (listed.error || !listed.data) throw new Error()
     // IDs outside the visible mail window remain unconfirmed, never silently passed.
-    const issues = exceptions(data, listed.data.data, process.env.LEAD_CRM_CONFIRMATION === '1')
+    const issues = exceptions(data, listed.data.data, now)
     if (!issues.length) return true
-    return await alert({ subject: 'Review lead delivery', text: [
+    const notified = await alert({ subject: 'Review lead delivery', text: [
       'Verify each record before resending or creating a job. Check the manual-entry emails too.',
       ...issues,
     ].join('\n') })
+    return notified ? 'review' as const : false
   } catch {
     console.error('LEAD RECEIPT CHECK FAILED')
     await alert({ subject: 'Lead delivery check unavailable', text: 'Check the tracking columns, read permissions and mail list manually.' })
@@ -64,12 +65,22 @@ async function checkReceipts(now: number) {
   }
 }
 
+async function boundedReceipts(now: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      checkReceipts(now),
+      new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), 15000) }),
+    ])
+  } finally { clearTimeout(timer) }
+}
+
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret) return NextResponse.json({ error: 'lead watch not configured' }, { status: 503 })
   if (req.headers.get('authorization') !== `Bearer ${secret}`) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const now = Date.now()
-  const checked = await checkReceipts(now)
+  const receipts = boundedReceipts(now)
   try {
     const missing = formsMissing(process.env)
     if (missing.length) throw new AdPlatformError(`These Vercel settings are missing: ${missing.join(', ')}`)
@@ -83,9 +94,11 @@ export async function GET(req: Request) {
       savedKeys = (data ?? []).map((row) => String(row.landing_page))
     }
     const missed = missedLeads(leads, savedKeys, now)
-    const summary = { meta: leads.length, missed: missed.length }
+    const checked = await receipts
+    const summary = { meta: leads.length, missed: missed.length, ...(checked === 'review' ? { deliveryReview: true } : {}) }
     if (!missed.length) {
       if (!checked || !await heartbeat()) return NextResponse.json({ ok: false, ...summary }, { status: 503 })
+      if (checked === 'review') return NextResponse.json({ ok: false, ...summary, alerted: true })
       console.log('LEAD WATCH OK', summary)
       return NextResponse.json({ ok: true, ...summary })
     }
@@ -94,6 +107,7 @@ export async function GET(req: Request) {
     const healthy = checked && alerted && await heartbeat()
     return NextResponse.json({ ok: false, ...summary, alerted }, { status: healthy ? 200 : 503 })
   } catch (error) {
+    await receipts
     // Only our own fixed messages; anything else could carry request details.
     const problem = error instanceof AdPlatformError ? error.message : 'Unexpected error in the lead watch'
     console.error('LEAD WATCH BLOCKED', { problem })

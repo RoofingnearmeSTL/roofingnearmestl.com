@@ -164,12 +164,18 @@ test('maps existing form fields and preserves explicit false and zero', async ()
   assert.equal(row.issue_type, null)
 })
 
-test('schema failure returns 500 without sending email or leaking database details', async () => {
+function onlyRecovery(calls) {
+  assert.equal(calls.emails.length, 1)
+  assert.equal(calls.emails[0].to, 'recipient@example.invalid')
+  assert.match(calls.emails[0].subject, /^NOT SAVED/)
+  assert.doesNotMatch(calls.emails[0].text, /\$|estimate/i)
+}
+test('schema failure returns 500 with only an owner recovery notice', async () => {
   const { calls, post } = handler({ insertError: { code: 'PGRST204', message: 'private schema details' } })
   const response = await post(lead)
   assert.equal(response.status, 500)
   assert.equal(calls.inserts.length, 1)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
   assert.doesNotMatch(JSON.stringify([response, calls.logs]), /private schema details/)
 })
 
@@ -192,7 +198,7 @@ test('missing service role key rejects the request without insert or secret disc
   const response = await post(lead)
   assert.equal(response.status, 500)
   assert.equal(calls.inserts.length, 0)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
 })
 
 test('requires name and phone before inserting', async () => {
@@ -915,7 +921,7 @@ test('the email check runs alongside the save', async () => {
   assert.equal(ok.calls.insertSawPendingCheck, true)
   const failed = handler({ emailCheckDelayMs: 30, insertError: { code: 'X' } })
   assert.equal((await failed.post(lead)).status, 500)
-  assert.equal(failed.calls.emails.length, 0)
+  onlyRecovery(failed.calls)
 })
 
 test('X-Webhook-Secret is sent only when LEAD_WEBHOOK_SECRET is set and is never logged', async () => {
@@ -1081,18 +1087,18 @@ test('PGRST204 with tracking fields retries once without them and still emails e
   assert.doesNotMatch(JSON.stringify(calls.logs), /private schema details/)
 })
 
-test('PGRST204 on both tries returns 500 and sends nothing', async () => {
+test('PGRST204 on both tries returns 500 and sends only recovery', async () => {
   const { calls, post } = handler({ insertError: { code: 'PGRST204', message: 'x' } })
   assert.equal((await post({ ...mo, gbraid: 'gb-1' })).status, 500)
   assert.equal(calls.inserts.length, 2)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
 })
 
 test('another insert error is not retried', async () => {
   const { calls, post } = handler({ insertError: { code: '23502', message: 'x' } })
   assert.equal((await post({ ...mo, gbraid: 'gb-1' })).status, 500)
   assert.equal(calls.inserts.length, 1)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
 })
 
 test('the form payload carries gbraid, wbraid and referrer', () => {

@@ -11,7 +11,7 @@ import { ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, estimateEligible, estim
 import { TOKEN_TTL_MS, sealEstimateToken } from '../../../lib/estimate-token'
 import { leadSourceLabel, rooflinkAttribution, rooflinkSource } from '../../../lib/lead-source'
 import { visitPreferenceText } from '../../../lib/visit-preference'
-import { tracking, recordStep, incident, retryable } from '../../../lib/lead-delivery'
+import { tracking, recordStep, incident, retryable, unsaved } from '../../../lib/lead-delivery'
 import { randomUUID } from 'node:crypto'
 
 // node:dns (email domain check) needs the Node.js runtime, which is also the Next 16 default.
@@ -65,7 +65,7 @@ const OPTIONAL_COLUMNS = new Set(['gbraid', 'wbraid', 'referrer', 'zip', 'comple
 
 export async function POST(req: Request) {
   const ref = randomUUID()
-  let saving = false
+  let recovery = ''
   try {
     if (Number(req.headers?.get('content-length') ?? 0) > MAX_BODY_BYTES) {
       return NextResponse.json({ error: 'Request too large' }, { status: 413 })
@@ -122,7 +122,13 @@ export async function POST(req: Request) {
     // no customer email and no ad conversion. A real lead that is wrongly flagged is therefore never lost.
     const bot = looksLikeTestEntry(body) ? { suspected: true, reason: TEST_ENTRY } : await looksAutomated(body.form_ms)
     if (bot.suspected) console.log('LEAD SUSPECTED BOT', { reason: bot.reason })
-    saving = true
+    recovery = [
+      ilLicensePending && 'Illinois hold - do not quote or schedule roofing.',
+      bot.suspected && 'Possible spam - verify before contact.',
+      'Name: ' + String(field(body.name, 100) ?? '').replace(/[\r\n]/g, ' '),
+      'Phone: ' + body.phone.replace(/\D/g, '').slice(0, 15),
+      'ZIP: ' + (zip5 || 'verify'),
+    ].filter(Boolean).join('\n')
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
       throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in Production')
     }
@@ -190,13 +196,13 @@ export async function POST(req: Request) {
       error = retry.error
     }
     if (error) {
-      await incident(Resend, 'website save', ref)
+      await unsaved(Resend, ref, recovery)
       console.error('SUPABASE INSERT FAILED', { code: error.code })
       return NextResponse.json({ error: 'Unable to save lead' }, { status: 500 })
     }
     // One id for this saved request: the browser reports its ad conversion with it (dedupe) and the Meta server event
     // uses the same id as event_id. It carries no customer data.
-    saving = false
+    recovery = ''
     // Meta Conversions API: best-effort and in parallel with the emails below; awaited before answering so the
     // serverless function is not frozen mid-request. Never for a suspected bot or an Illinois license-pending roofing
     // request (the same people the browser does not report), and loaded only when META_CAPI_TOKEN is set.
@@ -361,6 +367,7 @@ export async function POST(req: Request) {
       const hook = process.env.LEAD_WEBHOOK_URL
       if (hook && !hook.startsWith('https://')) {
         console.error('LEAD WEBHOOK URL MUST START WITH https://')
+        await incident(Resend, 'CRM handoff', ref)
       } else if (hook) {
         const [firstName, ...rest] = leadValue(lead.name).split(/\s+/)
         const location = leadValue(field(body.est_location, 80)) || leadValue(lead.city)
@@ -480,7 +487,7 @@ export async function POST(req: Request) {
     await capi
     return NextResponse.json({ ok: true, ...(quick ? { ref, completion: 'quick' } : {}), ...(bot.suspected ? { suspected: true } : {}), ...area })
   } catch (error) {
-    if (saving) await incident(Resend, 'website save', ref)
+    if (recovery) await unsaved(Resend, ref, recovery)
     console.error('LEAD API FAILED', { name: error instanceof Error ? error.name : 'UnknownError' })
     return NextResponse.json({ error: 'Unable to submit lead' }, { status: 500 })
   }

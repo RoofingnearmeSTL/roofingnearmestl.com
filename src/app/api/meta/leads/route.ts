@@ -94,7 +94,7 @@ export async function POST(req: Request) {
         await emailHomeowner(mapped, built, emailCheck, testLead, event.leadgenId)
         const accepted = await sendToCrm(mapped, built, emailCheck, testLead, receipt.delivery_ref)
         if (!testLead) {
-          const manual = !mapped.zip || (!mapped.state && !built.illinois)
+          const manual = !mapped.zip || (!mapped.state && !built.illinois) || mapped.phone.replace(/\D/g, '').length < 10
           await recordStep(supabase, receipt.delivery_ref, { crm_state: accepted ? (manual ? 'manual' : 'accepted') : 'unknown' })
           if (!accepted && process.env.LEAD_WEBHOOK_URL) await incident(Resend, 'CRM handoff', ref)
         }

@@ -20,13 +20,14 @@ export async function recordStep(db: SupabaseClient, ref: string | undefined, st
 
 export function retryable(name: string, status?: number | null) {
   return status === 429 || (status != null && status >= 500) ||
-    ['rate_limit_exceeded', 'application_error', 'internal_server_error', 'api_error'].includes(name)
+    ['concurrent_idempotent_requests', 'rate_limit_exceeded', 'application_error', 'internal_server_error', 'api_error'].includes(name)
 }
 
 // These notices must never carry form fields, raw exceptions or campaign URLs.
 export async function incident(ResendClass: typeof Resend, kind: 'website save' | 'Meta save' | 'CRM handoff' | 'tracking schema', ref: string) {
   console.error('LEAD ACTION REQUIRED', { kind })
-  const { LEAD_FAILURE_TO: to, RESEND_API_KEY: key } = process.env
+  const { RESEND_API_KEY: key } = process.env
+  const to = process.env.LEAD_FAILURE_TO?.trim() || process.env.LEAD_TO_EMAIL
   if (!to || !key) return
   try {
     const { error } = await new ResendClass(key).emails.send({
@@ -38,15 +39,33 @@ export async function incident(ResendClass: typeof Resend, kind: 'website save' 
   } catch { console.error('LEAD INCIDENT SEND FAILED') }
 }
 
+// Only the normal lead inbox gets callback details, never a monitoring address.
+// This is a recovery notice, not a successful conversion or customer confirmation.
+export async function unsaved(ResendClass: typeof Resend, ref: string, callback: string) {
+  const { LEAD_TO_EMAIL: to, RESEND_API_KEY: key, LEAD_FAILURE_TO: ops } = process.env
+  let sent = false
+  if (key && to && callback) {
+    try {
+      const { data, error } = await new ResendClass(key).emails.send({
+        from: 'RoofingnearmeSTL <leads@roofingnearmestl.com>', to,
+        subject: 'NOT SAVED - verify website request before calling',
+        text: 'Save unconfirmed. Check for a retry or existing record before adding manually.\n' + callback,
+      }, { idempotencyKey: 'unsaved/' + ref })
+      sent = Boolean(data?.id && !error)
+    } catch { console.error('RECOVERY EMAIL FAILED') }
+  }
+  if (!sent || (ops?.trim() && ops.trim() !== to)) await incident(ResendClass, 'website save', ref)
+}
+
 type Receipt = { delivery_ref: string; created_at: string; team_mail_id: string | null; crm_state: string | null }
 type Mail = { id: string; last_event: string }
-export function exceptions(rows: Receipt[], emails: Mail[], requireConfirmation: boolean) {
+export function exceptions(rows: Receipt[], emails: Mail[], now: number) {
   const delivered = new Set(emails.filter(e => ['delivered', 'opened', 'clicked'].includes(e.last_event)).map(e => e.id))
   return rows.flatMap(row => {
     const issues = []
-    if (!row.team_mail_id || !delivered.has(row.team_mail_id)) issues.push('team delivery unconfirmed')
+    if (!row.team_mail_id || (!delivered.has(row.team_mail_id) && Date.parse(row.created_at) >= now - 87300000)) issues.push('team delivery unconfirmed')
     if (row.crm_state === 'manual') issues.push('manual CRM review')
-    else if (row.crm_state !== 'confirmed' && (requireConfirmation || row.crm_state !== 'accepted')) issues.push('CRM unconfirmed')
+    else if (row.crm_state !== 'confirmed') issues.push('CRM unconfirmed')
     return issues.length ? [row.created_at + ' UTC record - ' + issues.join(', ')] : []
   })
 }

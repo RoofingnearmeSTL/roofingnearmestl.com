@@ -50,9 +50,12 @@ test('quick request: needs name, phone, ZIP and service, otherwise 400 and nothi
 test('failed website save can notify operations without sending form data or success mail', async () => {
   const t=load({env:{LEAD_FAILURE_TO:'ops@example.invalid'},insertErrors:[{code:'X'}]})
   assert.equal((await t.post(quickBody)).status,500)
-  assert.equal(t.calls.emails.length,1)
-  assert.equal(t.calls.emails[0].to,'ops@example.invalid')
-  assert.doesNotMatch(JSON.stringify(t.calls.emails),/Pat Example|555|63011/)
+  assert.equal(t.calls.emails.length,2)
+  assert.equal(t.calls.emails[0].to,'owner@example.invalid')
+  assert.match(t.calls.emails[0].subject,/NOT SAVED/)
+  assert.match(t.calls.emails[0].text,/3145550199/)
+  assert.equal(t.calls.emails[1].to,'ops@example.invalid')
+  assert.doesNotMatch(JSON.stringify(t.calls.emails[1]),/Pat Example|555|63011/)
 })
 
 test('quick request is saved with completion=quick, alerts the team like any lead, and returns a ref', async () => {
