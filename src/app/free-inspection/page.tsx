@@ -12,7 +12,7 @@ import JobGallery from "@/components/job-gallery";
 import { JOB_GALLERIES, type GalleryKey } from "@/lib/job-galleries";
 import { AD_VIDEO, CLEANUP_CONFIRMED, CLEANUP_PRACTICES, FORM_ID, TWO_WEEK_START_CONDITIONS, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT, yellowButton } from "@/lib/free-inspection";
 import IntakeProof, { ReportLink } from "@/components/intake-proof";
-import { IL_REPORT_LABEL, SAMPLE_REPORT } from "@/lib/site-media";
+import { IL_REPORT_LABEL, MEET_MIKE, SAMPLE_REPORT } from "@/lib/site-media";
 import { publicTown, quoteFor, reviews } from "@/lib/reviews";
 import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
 import { AdVideo, ForState, ProjectPageProvider, ProjectRequest, ProjectStickyBar, ShowForState } from "@/components/project-request";
@@ -153,7 +153,15 @@ export default async function FreeInspectionPage({ searchParams }: { searchParam
                     <p className="text-base leading-snug text-zinc-100 sm:text-lg">{TWO_WEEK_START_CONDITIONS}</p>
                   </div>
                 )}
-                <p className="mt-2 text-base leading-snug text-zinc-200 sm:mt-4 sm:text-lg sm:leading-relaxed">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
+                {/* The ad is a video of Mike: his face and the rating are on the first screen, so visitors know they're in the right place.
+                    Desktop skips the small photo: the Meet Mike video is right below. */}
+                <div data-hero-mike className="mt-2 flex items-center gap-3 sm:mt-4 sm:gap-4">
+                  <Image src={MEET_MIKE.poster} alt="Mike, owner of RoofingnearmeSTL" width={480} height={853} sizes="96px" loading="eager" className="h-20 w-20 shrink-0 rounded-full border-2 border-[#1CA3D8] object-cover object-[50%_24%] sm:h-24 sm:w-24 lg:hidden" />
+                  <div className="min-w-0">
+                    <p className="text-base leading-snug text-zinc-200 sm:text-lg sm:leading-relaxed">We show you what needs attention now, what can wait, and when a repair makes sense.</p>
+                    <p className="mt-1 text-sm font-bold leading-snug text-white sm:text-base">Mike, owner{average && <> · <span className="whitespace-nowrap"><span aria-hidden="true" className="text-[#FFD400]">★</span> {average} Google rating</span></>}</p>
+                  </div>
+                </div>
               </div>
 
               {/* Right column on desktop. Phones: the form comes straight after the headline. */}
