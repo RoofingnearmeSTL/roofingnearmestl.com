@@ -3,11 +3,11 @@ import { leadKey } from "./meta-leads";
 
 // The missed Facebook lead alarm (/api/meta/lead-watch). The daily lead check only looks at leads we already saved, so it
 // cannot see a lead that Meta never sent us. This compares Meta's own list with ours, lead by lead.
-// It answers one question: is this Meta lead SAVED in our leads table? It does not check what happens after saving:
+// These helpers check saves. The route separately checks receipts when tracking is enabled.
 // - team email: /api/lead-check compares daily totals of saved leads and Resend team emails (totals, not lead by lead)
-// - RoofLink: the site only knows that n8n accepted the lead ("LEAD WEBHOOK SENT"), not that a job was made
+// - RoofLink confirmation requires the optional n8n callback.
 // Other limits: a lead is noticed 15 to 75 minutes after it is sent, it looks back seven days, and it needs Vercel Cron,
-// Meta access and Resend to be working. If the cron never runs or Resend refuses the email, nobody is told.
+// Meta access and Resend to be working. A separate heartbeat monitor can detect silent failures.
 // Pure helpers: no network, no contact details. Emails name the form and the time, never the person.
 
 const HOUR = 60 * 60 * 1000;

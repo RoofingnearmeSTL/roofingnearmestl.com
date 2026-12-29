@@ -4,13 +4,13 @@ import { Resend } from 'resend'
 import { formsMissing, recentFormLeads } from '@/lib/ads-launch/form'
 import { AdPlatformError } from '@/lib/ads-launch/meta'
 import { serverSupabase } from '@/lib/data-store/server-client'
+import { exceptions, heartbeat } from '@/lib/lead-delivery'
 import { leadKey } from '@/lib/meta-leads'
 import { blockedEmail, emailNow, missedEmail, missedLeads, watchSince } from '@/lib/meta-lead-watch'
 
 // Missed Facebook lead alarm. Vercel Cron calls this every hour (vercel.json) with "Authorization: Bearer <CRON_SECRET>".
 // It asks Meta which form leads came in over the last seven days and emails Mike (LEAD_TO_EMAIL) when one is not in our
-// leads table, or when Meta won't let us look. It checks saving only, not
-// the team email or RoofLink (see lib/meta-lead-watch.ts). It is read only: it saves no lead and contacts no homeowner.
+// leads table, or when Meta won't let us look. Optional receipt checks run independently of the Meta comparison. It is read only: it saves no lead and contacts no homeowner.
 // The email's idempotency key is its own content, so Resend sends the same alert at most once in 24 hours.
 // Logs and responses hold counts and fixed messages only.
 export const runtime = 'nodejs'
@@ -33,11 +33,43 @@ async function alert(mail: { subject: string; text: string }): Promise<boolean> 
   }
 }
 
+// Never replay a CRM request. An uncertain write may already have created a job.
+async function checkReceipts(now: number) {
+  if (process.env.LEAD_DELIVERY_TRACKING !== '1') return true
+  try {
+    const db = serverSupabase(process.env)
+    const key = process.env.RESEND_LEAD_CHECK_KEY
+    if (!db || !key) throw new Error()
+    const { data, error } = await db.from('leads')
+      .select('created_at, delivery_ref, team_mail_id, crm_state')
+      .not('delivery_ref', 'is', null)
+      .gte('created_at', new Date(now - 86400000 - 900000).toISOString())
+      .lte('created_at', new Date(now - 900000).toISOString())
+      .order('created_at', { ascending: true }).limit(501)
+    if (error || !data || data.length > 500) throw new Error()
+    if (!data.length) return true
+    const listed = await new Resend(key).emails.list({ limit: 100 })
+    if (listed.error || !listed.data) throw new Error()
+    // IDs outside the visible mail window remain unconfirmed, never silently passed.
+    const issues = exceptions(data, listed.data.data, process.env.LEAD_CRM_CONFIRMATION === '1')
+    if (!issues.length) return true
+    return await alert({ subject: 'Review lead delivery', text: [
+      'Verify each record before resending or creating a job. Check the manual-entry emails too.',
+      ...issues,
+    ].join('\n') })
+  } catch {
+    console.error('LEAD RECEIPT CHECK FAILED')
+    await alert({ subject: 'Lead delivery check unavailable', text: 'Check the tracking columns, read permissions and mail list manually.' })
+    return false
+  }
+}
+
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret) return NextResponse.json({ error: 'lead watch not configured' }, { status: 503 })
   if (req.headers.get('authorization') !== `Bearer ${secret}`) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   const now = Date.now()
+  const checked = await checkReceipts(now)
   try {
     const missing = formsMissing(process.env)
     if (missing.length) throw new AdPlatformError(`These Vercel settings are missing: ${missing.join(', ')}`)
@@ -53,11 +85,14 @@ export async function GET(req: Request) {
     const missed = missedLeads(leads, savedKeys, now)
     const summary = { meta: leads.length, missed: missed.length }
     if (!missed.length) {
+      if (!checked || !await heartbeat()) return NextResponse.json({ ok: false, ...summary }, { status: 503 })
       console.log('LEAD WATCH OK', summary)
       return NextResponse.json({ ok: true, ...summary })
     }
     console.error('LEAD WATCH MISSED LEADS', summary)
-    return NextResponse.json({ ok: false, ...summary, alerted: await alert(missedEmail(missed)) })
+    const alerted = await alert(missedEmail(missed))
+    const healthy = checked && alerted && await heartbeat()
+    return NextResponse.json({ ok: false, ...summary, alerted }, { status: healthy ? 200 : 503 })
   } catch (error) {
     // Only our own fixed messages; anything else could carry request details.
     const problem = error instanceof AdPlatformError ? error.message : 'Unexpected error in the lead watch'

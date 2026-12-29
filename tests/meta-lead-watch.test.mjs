@@ -51,6 +51,25 @@ test('off without CRON_SECRET, and refuses a wrong one', async () => {
   assert.equal(t.urls.length, 0)
 })
 
+test('incomplete form and lead pages fail closed, including a missing expected form', async () => {
+  for (const [path,body] of [
+    ['/leadgen_forms', {data:[]}], ['/leadgen_forms', {data:[],paging:{next:'more'}}],
+    ['/leads',{data:[],paging:{next:'more'}}], ['/leads',{}],
+  ]) {
+    const t = load({ leads:[lead('100001',2)], on:u=>u.pathname.endsWith(path)?reply(body):null })
+    assert.equal((await t.get()).status,500)
+    assert.equal(t.sent.length,1)
+  }
+  assert.equal((await load({env:{META_WATCH_FORM_ID:'999999'}}).get()).status,500)
+})
+
+test('duplicate IDs count once and undeliverable alerts fail the health check', async () => {
+  const t = load({ leads:[lead('100001',2), lead('100001',2)], send:()=>({error:{name:'failed'}}) })
+  const r = await t.get()
+  assert.equal(r.data.missed,1)
+  assert.equal(r.status,503)
+})
+
 test('quiet when every Meta lead is saved, and it never asks Meta for contact details', async () => {
   const t = load({ leads: [lead('100001', 2), lead('100002', 30)], saved: ['100001', '100002'] })
   const r = await t.get()

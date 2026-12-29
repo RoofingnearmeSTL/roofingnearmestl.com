@@ -78,6 +78,7 @@ function handler({ insertError = null, insertErrors = [], emailError = null, ema
       if (name.endsWith('customer-email')) return customerEmail
       if (name.endsWith('estimate-offer')) return estimateOffer
       if (name.endsWith('estimate-token')) return estimateToken
+      if (name.endsWith('lead-delivery')) return loadTs('src/lib/lead-delivery.ts', {}, { process: { env: environment }, console: { error: (...args) => calls.logs.push(args) } })
       if (name.endsWith('lead-source')) return leadSource
       if (name.endsWith('visit-preference')) return visitPreference
       if (name === 'node:crypto') return crypto
@@ -140,6 +141,14 @@ test('inserts all requested columns with server credentials, then emails configu
   assert.doesNotMatch(JSON.stringify([response, calls.logs]), /test-server-key|test-email-key|customer@example|123 Example/)
 })
 
+test('sent and delayed do not prove delivery to the team',async()=>{
+  for (const status of ['sent','delivery_delayed']) {
+    const r=await checker({leads:[{created_at:now(),status:'new'}],sent:[teamEmail(status)]}).get('Bearer cron-test-secret')
+    assert.equal(r.data.delivered,0)
+    assert.equal(r.data.missing,1)
+  }
+})
+
 test('maps existing form fields and preserves explicit false and zero', async () => {
   const { calls, post } = handler()
   await post({ name: 'Test', phone: '3145550100', service: 'replacement', details: 'Details',
@@ -168,8 +177,8 @@ test('email failure does not fail a saved lead', async () => {
   const { calls, post } = handler({ emailError: { name: 'validation_error', message: 'private details' } })
   assert.equal((await post(lead)).status, 200)
   assert.equal(calls.inserts.length, 1)
-  // one automatic retry, then the daily lead check takes over
-  assert.equal(calls.emails.filter((e) => e.to === 'recipient@example.invalid').length, 2)
+  // Permanent validation errors cannot succeed on an identical retry.
+  assert.equal(calls.emails.filter((e) => e.to === 'recipient@example.invalid').length, 1)
 })
 
 test('missing recipient never falls back to a hardcoded address', async () => {

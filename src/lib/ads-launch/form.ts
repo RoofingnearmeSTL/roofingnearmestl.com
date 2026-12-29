@@ -228,9 +228,11 @@ export async function listForms(env: Env, opts: NetOpts = {}): Promise<{ forms: 
       fields = 'id,name,status,questions'
       r = await read()
     }
-    forms.push(...arr(r.data).map(formInfo))
+    if (!Array.isArray(r.data)) throw new AdPlatformError('Incomplete Meta form list')
+    forms.push(...r.data.map(formInfo))
     const paging = rec(r.paging)
     after = paging.next ? str(rec(paging.cursors).after) : ''
+    if (paging.next && !after) throw new AdPlatformError('Incomplete Meta form pagination')
     if (!after) return { forms, more: false }
   }
   return { forms, more: true }
@@ -247,21 +249,31 @@ export async function recentFormLeads(env: Env, since: number, opts: NetOpts = {
   if (more) throw new AdPlatformError('The Page has too many forms to check them all')
   const d = deadlineIn(30_000)
   const token = await pageToken(env, numeric(env, 'META_PAGE_ID'), d, opts.fetchImpl)
+  const expected = env.META_WATCH_FORM_ID?.trim()
+  if (!forms.length || (expected && !forms.some(f => f.id === expected))) {
+    throw new AdPlatformError('Expected Facebook forms were not visible')
+  }
+  const seen = new Set<string>()
   const out: FormLead[] = []
   for (const form of forms) {
-    if (form.leads === 0) continue
+    if (form.leads === 0 && expected !== form.id) continue
     let after = ''
     for (let i = 0; ; i++) {
       if (i === 10) throw new AdPlatformError('A form has too many leads to check them all')
       const r = await graph('GET', `/${form.id}/leads`, { fields: 'id,created_time', limit: '100', ...(after ? { after } : {}) }, token, d, opts.fetchImpl)
-      for (const raw of arr(r.data)) {
+      if (!Array.isArray(r.data)) throw new AdPlatformError('Incomplete Meta lead list')
+      for (const raw of r.data) {
         const id = str(rec(raw).id)
         const at = Date.parse(str(rec(raw).created_time).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'))
         if (!ID_RE.test(id) || !Number.isFinite(at)) throw new AdPlatformError('Meta sent a lead without an id or time')
-        if (at >= since) out.push({ id, at, form: form.name })
+        if (at >= since && !seen.has(id)) {
+          seen.add(id)
+          out.push({ id, at, form: form.name })
+        }
       }
       const paging = rec(r.paging)
       after = paging.next ? str(rec(paging.cursors).after) : ''
+      if (paging.next && !after) throw new AdPlatformError('Incomplete Meta lead pagination')
       if (!after) break
     }
   }

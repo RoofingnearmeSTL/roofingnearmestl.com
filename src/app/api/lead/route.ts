@@ -11,6 +11,7 @@ import { ROUGH_ESTIMATE_HEADLINE, ROUGH_ESTIMATE_NOTICE, estimateEligible, estim
 import { TOKEN_TTL_MS, sealEstimateToken } from '../../../lib/estimate-token'
 import { leadSourceLabel, rooflinkAttribution, rooflinkSource } from '../../../lib/lead-source'
 import { visitPreferenceText } from '../../../lib/visit-preference'
+import { tracking, recordStep, incident, retryable } from '../../../lib/lead-delivery'
 import { randomUUID } from 'node:crypto'
 
 // node:dns (email domain check) needs the Node.js runtime, which is also the Next 16 default.
@@ -63,6 +64,8 @@ const MAX_BODY_BYTES = 20_000
 const OPTIONAL_COLUMNS = new Set(['gbraid', 'wbraid', 'referrer', 'zip', 'completion'])
 
 export async function POST(req: Request) {
+  const ref = randomUUID()
+  let saving = false
   try {
     if (Number(req.headers?.get('content-length') ?? 0) > MAX_BODY_BYTES) {
       return NextResponse.json({ error: 'Request too large' }, { status: 413 })
@@ -119,6 +122,7 @@ export async function POST(req: Request) {
     // no customer email and no ad conversion. A real lead that is wrongly flagged is therefore never lost.
     const bot = looksLikeTestEntry(body) ? { suspected: true, reason: TEST_ENTRY } : await looksAutomated(body.form_ms)
     if (bot.suspected) console.log('LEAD SUSPECTED BOT', { reason: bot.reason })
+    saving = true
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
       throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in Production')
     }
@@ -160,7 +164,8 @@ export async function POST(req: Request) {
       utm_content: field(body.utm_content, 200),
       gclid: field(body.gclid, 300),
       fbclid: field(body.fbclid, 300),
-      landing_page: field(body.landing_page, 500),
+      // Reserve signed Meta event keys for the webhook's duplicate check.
+      landing_page: /^meta_lead_ad:/i.test(String(body.landing_page ?? '').trim()) ? null : field(body.landing_page, 500),
       page_url: field(body.page, 500),
       // Only present when sent, so a lead without them never touches the new columns.
       ...(gbraid !== null ? { gbraid } : {}),
@@ -171,20 +176,27 @@ export async function POST(req: Request) {
     const sourceLabel = leadSourceLabel({ ...lead, referrer })
     // The email domain check runs alongside the save, never rejects and gives up after 1.5 s.
     const emailCheckPending: Promise<EmailCheckField> = lead.email ? checkEmailDomain(lead.email).catch(() => 'unknown' as const) : Promise.resolve('none' as const)
-    const firstTry = await supabase.from('leads').insert([lead])
+    const receipt = tracking(ref)
+    const firstTry = await supabase.from('leads').insert([{ ...lead, ...receipt }])
     let error = firstTry.error
+    if (error?.code === 'PGRST204' && receipt.delivery_ref) {
+      delete receipt.delivery_ref
+      error = (await supabase.from('leads').insert([lead])).error
+      await incident(Resend, 'tracking schema', ref)
+    }
     if (error?.code === 'PGRST204' && Object.keys(lead).some((key) => OPTIONAL_COLUMNS.has(key))) {
       console.error('SUPABASE INSERT RETRY WITHOUT gbraid/wbraid/referrer/zip/completion (run the README lead-source, ZIP and automation migrations)', { code: error.code })
       const retry = await supabase.from('leads').insert([Object.fromEntries(Object.entries(lead).filter(([key]) => !OPTIONAL_COLUMNS.has(key)))])
       error = retry.error
     }
     if (error) {
+      await incident(Resend, 'website save', ref)
       console.error('SUPABASE INSERT FAILED', { code: error.code })
       return NextResponse.json({ error: 'Unable to save lead' }, { status: 500 })
     }
     // One id for this saved request: the browser reports its ad conversion with it (dedupe) and the Meta server event
     // uses the same id as event_id. It carries no customer data.
-    const ref = randomUUID()
+    saving = false
     // Meta Conversions API: best-effort and in parallel with the emails below; awaited before answering so the
     // serverless function is not frozen mid-request. Never for a suspected bot or an Illinois license-pending roofing
     // request (the same people the browser does not report), and loaded only when META_CAPI_TOKEN is set.
@@ -263,12 +275,14 @@ export async function POST(req: Request) {
         // (/api/lead-check) alerts Mike if a saved lead still has no delivered team email.
         for (let attempt = 1; attempt <= 2; attempt++) {
           try {
-            const { data: emailData, error: emailError } = await resend.emails.send(ownerEmail)
+            const { data: emailData, error: emailError } = await resend.emails.send(ownerEmail, { idempotencyKey: 'website-team/' + ref })
             if (!emailError) {
+              if (emailData?.id) await recordStep(supabase, receipt.delivery_ref, { team_mail_id: emailData.id })
               console.log('LEAD EMAIL SENT', { id: emailData?.id, attempt })
               break
             }
             console.error('RESEND EMAIL FAILED', { name: emailError.name, attempt })
+            if (!retryable(emailError.name, emailError.statusCode)) break
           } catch (sendError) {
             console.error('RESEND EMAIL CRASH', { name: sendError instanceof Error ? sendError.name : 'UnknownError', attempt })
           }
@@ -417,6 +431,7 @@ export async function POST(req: Request) {
           headers: { 'Content-Type': 'application/json', ...(hookSecret ? { 'X-Webhook-Secret': hookSecret } : {}) },
           body: JSON.stringify({
             ...lead,
+            ...receipt,
             first_name: firstName,
             last_name: rest.join(' '),
             state,
@@ -435,9 +450,15 @@ export async function POST(req: Request) {
           }),
           signal: AbortSignal.timeout(5000),
         })
-        if (!res.ok) console.error('LEAD WEBHOOK FAILED', { status: res.status })
+        await recordStep(supabase, receipt.delivery_ref, { crm_state: res.ok ? (!state || !zip5 ? 'manual' : 'accepted') : 'unknown' })
+        if (!res.ok) {
+          console.error('LEAD WEBHOOK FAILED', { status: res.status })
+          await incident(Resend, 'CRM handoff', ref)
+        }
       }
     } catch (hookError) {
+      await recordStep(supabase, receipt.delivery_ref, { crm_state: 'unknown' })
+      await incident(Resend, 'CRM handoff', ref)
       console.error('LEAD WEBHOOK CRASH', { name: hookError instanceof Error ? hookError.name : 'UnknownError' })
     }
     // Tells the form which thank-you page to show (a license-pending lead is not reported as an ad conversion).
@@ -459,6 +480,7 @@ export async function POST(req: Request) {
     await capi
     return NextResponse.json({ ok: true, ...(quick ? { ref, completion: 'quick' } : {}), ...(bot.suspected ? { suspected: true } : {}), ...area })
   } catch (error) {
+    if (saving) await incident(Resend, 'website save', ref)
     console.error('LEAD API FAILED', { name: error instanceof Error ? error.name : 'UnknownError' })
     return NextResponse.json({ error: 'Unable to submit lead' }, { status: 500 })
   }

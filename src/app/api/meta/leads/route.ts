@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { timingSafeEqual } from 'node:crypto'
+import { tracking, recordStep, incident, retryable } from '@/lib/lead-delivery'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { Resend } from 'resend'
 import { serverSupabase } from '@/lib/data-store/server-client'
 import { PHONES } from '@/lib/business'
@@ -66,20 +67,37 @@ export async function POST(req: Request) {
         if (!mapped.name && !mapped.phone && !mapped.email) { failed++; console.error('META LEAD EMPTY'); continue }
         const built = buildMetaLeadRow(mapped, event)
         const { row } = built
-        let { error } = await supabase.from('leads').insert([row])
+        const testLead = isTestLead(mapped)
+        const ref = randomUUID()
+        const receipt = testLead ? {} : tracking(ref)
+        let { error } = await supabase.from('leads').insert([{ ...row, ...receipt }])
+        if (error?.code === 'PGRST204' && receipt.delivery_ref) {
+          delete receipt.delivery_ref
+          error = (await supabase.from('leads').insert([row])).error
+          await incident(Resend, 'tracking schema', ref)
+        }
         if (error?.code === 'PGRST204') {
           // A column that the automation migration adds is missing: save without the optional ones rather than lose the lead.
           const lean = Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'completion' && key !== 'zip'))
           error = (await supabase.from('leads').insert([lean])).error
         }
-        if (error) { failed++; console.error('META LEAD INSERT FAILED', { code: error.code }); continue }
+        if (error?.code === '23505') {
+          const check = await supabase.from('leads').select('id').eq('landing_page', leadKey(event.leadgenId)).limit(1)
+          if (!check.error && check.data?.length) { duplicate++; continue }
+        }
+        if (error) { await incident(Resend, 'Meta save', ref); failed++; console.error('META LEAD INSERT FAILED', { code: error.code }); continue }
         saved++
         // These steps are best-effort and never reject: the lead is already saved.
-        const testLead = isTestLead(mapped)
         const emailCheck: EmailCheckField = row.email && !testLead ? await checkEmailDomain(row.email).catch(() => 'unknown' as const) : 'none'
-        await alertTeam(built, emailCheck, testLead)
+        const mailId = await alertTeam(built, emailCheck, testLead, mapped, event.leadgenId)
+        if (mailId) await recordStep(supabase, receipt.delivery_ref, { team_mail_id: mailId })
         await emailHomeowner(mapped, built, emailCheck, testLead, event.leadgenId)
-        await sendToCrm(mapped, built, emailCheck, testLead)
+        const accepted = await sendToCrm(mapped, built, emailCheck, testLead, receipt.delivery_ref)
+        if (!testLead) {
+          const manual = !mapped.zip || (!mapped.state && !built.illinois)
+          await recordStep(supabase, receipt.delivery_ref, { crm_state: accepted ? (manual ? 'manual' : 'accepted') : 'unknown' })
+          if (!accepted && process.env.LEAD_WEBHOOK_URL) await incident(Resend, 'CRM handoff', ref)
+        }
       } catch (leadError) {
         failed++
         console.error('META LEAD CRASH', { name: leadError instanceof Error ? leadError.name : 'UnknownError' })
@@ -97,12 +115,14 @@ export async function POST(req: Request) {
 type BuiltLead = ReturnType<typeof buildMetaLeadRow>
 
 /** Team email for a saved Meta lead. Best-effort: a failure here never un-saves the lead or makes Meta retry it. */
-async function alertTeam({ row, ilLicensePending }: BuiltLead, emailCheck: EmailCheckField, testLead: boolean) {
+async function alertTeam({ row, ilLicensePending, illinois }: BuiltLead, emailCheck: EmailCheckField, testLead: boolean, mapped: MappedLead, id: string) {
   try {
     if (!process.env.RESEND_API_KEY || !process.env.LEAD_TO_EMAIL) return
     const fields: [string, string][] = [
       ...(ilLicensePending ? [['Illinois License Pending', 'YES - Illinois home. Do NOT quote, schedule or do any roof work. Call back fast, help with exterior work, and point roof needs to a licensed Illinois roofer.'] as [string, string]] : []),
       ...(testLead ? [['Test lead', 'Looks like a test entry. Saved anyway; no follow-up email was sent to the address given.'] as [string, string]] : []),
+      ...(!mapped.zip ? [['Verify ZIP before CRM entry', mapped.invalidZip || 'Missing'] as [string, string]] : []),
+      ...(!mapped.state && !illinois ? [['Verify state', 'Missing'] as [string, string]] : []),
       ['Source', 'Meta lead ad (Facebook / Instagram instant form)'],
       ['Name', row.name ?? ''], ['Phone', row.phone ?? ''], ['Email', row.email ?? ''],
       ...(emailCheck === 'no_mail_server' ? [['Email check', 'No mail server found for this address. Saved anyway; no follow-up email was sent. Confirm the address when you call.'] as [string, string]] : []),
@@ -110,14 +130,25 @@ async function alertTeam({ row, ilLicensePending }: BuiltLead, emailCheck: Email
       ['Service', row.service_type ?? ''], ['Notes', row.message ?? ''],
     ]
     const resend = new Resend(process.env.RESEND_API_KEY)
-    await resend.emails.send({
+    const mail = {
       from: 'RoofingnearmeSTL <leads@roofingnearmestl.com>',
       to: process.env.LEAD_TO_EMAIL,
       ...(row.email ? { replyTo: row.email } : {}),
       subject: `${ilLicensePending ? 'IL ROOFING - LICENSE PENDING - do not quote or schedule roofing - ' : ''}New Meta Lead Ad lead: ${row.city ?? ''} - ${row.service_type ?? ''}`.replace(/[\r\n]/g, ' '),
       html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px"><h2>${ilLicensePending ? 'IL License Pending: do not quote or schedule roofing' : 'New Meta Lead Ad lead'}</h2><table style="width:100%;border-collapse:collapse">${fields.map(([l, v]) => `<tr><th style="text-align:left;padding:8px 0">${escapeHtml(l)}:</th><td>${escapeHtml(v).replace(/\r?\n/g, '<br>')}</td></tr>`).join('')}</table></div>`,
       text: fields.map(([l, v]) => `${l}: ${v}`).join('\n'),
-    })
+    }
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const { data, error } = await resend.emails.send(mail, { idempotencyKey: 'meta-team/' + id })
+        if (!error && data?.id) return data.id
+        console.error('META TEAM EMAIL FAILED', { attempt })
+        if (!error || !retryable(error.name, error.statusCode)) break
+      } catch {
+        console.error('META TEAM EMAIL CRASH', { attempt })
+      }
+      if (attempt === 1) await new Promise(resolve => setTimeout(resolve, 1000))
+    }
   } catch (emailError) {
     console.error('META LEAD EMAIL CRASH', { name: emailError instanceof Error ? emailError.name : 'UnknownError' })
   }
@@ -167,7 +198,7 @@ async function emailHomeowner(mapped: MappedLead, built: BuiltLead, emailCheck: 
  * Hands the saved lead to RoofLink through the same n8n webhook as website leads. Runs once per lead (a repeat delivery is
  * skipped before this), is skipped until LEAD_WEBHOOK_URL is set, and never un-saves the lead or makes Meta retry it.
  */
-async function sendToCrm(mapped: MappedLead, built: BuiltLead, emailCheck: EmailCheckField, testLead: boolean) {
+async function sendToCrm(mapped: MappedLead, built: BuiltLead, emailCheck: EmailCheckField, testLead: boolean, deliveryRef?: string) {
   const source = 'meta_lead_ad'
   try {
     const hook = process.env.LEAD_WEBHOOK_URL
@@ -178,10 +209,10 @@ async function sendToCrm(mapped: MappedLead, built: BuiltLead, emailCheck: Email
     const res = await fetch(hook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(hookSecret ? { 'X-Webhook-Secret': hookSecret } : {}) },
-      body: JSON.stringify(buildMetaRooflinkPayload(mapped, built, emailCheck, new Date().toISOString())),
+      body: JSON.stringify({ ...buildMetaRooflinkPayload(mapped, built, emailCheck, new Date().toISOString()), delivery_ref: deliveryRef }),
       signal: AbortSignal.timeout(5000),
     })
-    if (res.ok) console.log('LEAD WEBHOOK SENT', { source })
+    if (res.ok) { console.log('LEAD WEBHOOK SENT', { source }); return true }
     else console.error('LEAD WEBHOOK FAILED', { source, status: res.status })
   } catch (hookError) {
     console.error('LEAD WEBHOOK CRASH', { source, name: hookError instanceof Error ? hookError.name : 'UnknownError' })
