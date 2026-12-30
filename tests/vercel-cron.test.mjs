@@ -8,6 +8,7 @@ test('vercel.json holds exactly the expected crons', () => {
   const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'))
   assert.deepEqual(config.crons, [
     { path: '/api/lead-check', schedule: '0 13 * * *' },
+    { path: '/api/meta/lead-watch', schedule: '10 * * * *' }, // Facebook form leads Meta has but we don't: hourly
     { path: '/api/sync/brain', schedule: '0 11 * * *' },
     { path: '/api/n8n-usage-check', schedule: '0 14 * * *' },
     { path: '/api/sync/metrics', schedule: '30 10 * * *' }, // GA4, Search Console, Google Ads: daily

@@ -78,6 +78,7 @@ function handler({ insertError = null, insertErrors = [], emailError = null, ema
       if (name.endsWith('customer-email')) return customerEmail
       if (name.endsWith('estimate-offer')) return estimateOffer
       if (name.endsWith('estimate-token')) return estimateToken
+      if (name.endsWith('lead-delivery')) return loadTs('src/lib/lead-delivery.ts', {}, { process: { env: environment }, console: { error: (...args) => calls.logs.push(args) } })
       if (name.endsWith('lead-source')) return leadSource
       if (name.endsWith('visit-preference')) return visitPreference
       if (name === 'node:crypto') return crypto
@@ -108,6 +109,14 @@ function handler({ insertError = null, insertErrors = [], emailError = null, ema
   return { calls, post: body => exports.POST({ json: async () => body }) }
 }
 
+function formPayloadSource(leadForm) {
+  const attributionStart = leadForm.indexOf('export function attributionFields')
+  const attribution = leadForm.slice(attributionStart, leadForm.indexOf('\n}', attributionStart) + 2).replace('export function', 'function')
+  const start = leadForm.indexOf('    const payload = {')
+  const payload = leadForm.slice(start, leadForm.indexOf('\n    try {', start))
+  return attribution + '\n' + payload
+}
+
 const noSource = { utm_source: null, utm_medium: null, utm_campaign: null, utm_term: null, utm_content: null, gclid: null, fbclid: null, landing_page: null, page_url: null }
 
 const lead = {
@@ -132,6 +141,14 @@ test('inserts all requested columns with server credentials, then emails configu
   assert.doesNotMatch(JSON.stringify([response, calls.logs]), /test-server-key|test-email-key|customer@example|123 Example/)
 })
 
+test('sent and delayed do not prove delivery to the team',async()=>{
+  for (const status of ['sent','delivery_delayed']) {
+    const r=await checker({leads:[{created_at:now(),status:'new'}],sent:[teamEmail(status)]}).get('Bearer cron-test-secret')
+    assert.equal(r.data.delivered,0)
+    assert.equal(r.data.missing,1)
+  }
+})
+
 test('maps existing form fields and preserves explicit false and zero', async () => {
   const { calls, post } = handler()
   await post({ name: 'Test', phone: '3145550100', service: 'replacement', details: 'Details',
@@ -147,12 +164,18 @@ test('maps existing form fields and preserves explicit false and zero', async ()
   assert.equal(row.issue_type, null)
 })
 
-test('schema failure returns 500 without sending email or leaking database details', async () => {
+function onlyRecovery(calls) {
+  assert.equal(calls.emails.length, 1)
+  assert.equal(calls.emails[0].to, 'recipient@example.invalid')
+  assert.match(calls.emails[0].subject, /^NOT SAVED/)
+  assert.doesNotMatch(calls.emails[0].text, /\$|estimate/i)
+}
+test('schema failure returns 500 with only an owner recovery notice', async () => {
   const { calls, post } = handler({ insertError: { code: 'PGRST204', message: 'private schema details' } })
   const response = await post(lead)
   assert.equal(response.status, 500)
   assert.equal(calls.inserts.length, 1)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
   assert.doesNotMatch(JSON.stringify([response, calls.logs]), /private schema details/)
 })
 
@@ -160,8 +183,8 @@ test('email failure does not fail a saved lead', async () => {
   const { calls, post } = handler({ emailError: { name: 'validation_error', message: 'private details' } })
   assert.equal((await post(lead)).status, 200)
   assert.equal(calls.inserts.length, 1)
-  // one automatic retry, then the daily lead check takes over
-  assert.equal(calls.emails.filter((e) => e.to === 'recipient@example.invalid').length, 2)
+  // Permanent validation errors cannot succeed on an identical retry.
+  assert.equal(calls.emails.filter((e) => e.to === 'recipient@example.invalid').length, 1)
 })
 
 test('missing recipient never falls back to a hardcoded address', async () => {
@@ -175,7 +198,7 @@ test('missing service role key rejects the request without insert or secret disc
   const response = await post(lead)
   assert.equal(response.status, 500)
   assert.equal(calls.inserts.length, 0)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
 })
 
 test('requires name and phone before inserting', async () => {
@@ -191,7 +214,7 @@ for (const [material, label] of [['clay', 'Clay Tile'], ['slate', 'Slate'], ['me
     const page = fs.readFileSync('src/app/page.tsx', 'utf8')
     const estimator = fs.readFileSync('src/components/roof-estimator.tsx', 'utf8')
     const leadForm = fs.readFileSync('src/components/lead-form.tsx', 'utf8')
-    const payloadSource = leadForm.slice(leadForm.indexOf('    const payload = {'), leadForm.indexOf('\n    try {', leadForm.indexOf('    const payload = {')))
+    const payloadSource = formPayloadSource(leadForm)
     const compiled = ts.transpileModule(`${payloadSource}\nexports.payload = payload`, {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText
@@ -746,6 +769,13 @@ test('lead check stays quiet when every saved lead has a delivered team email', 
   assert.equal(calls.emails.length, 0)
 })
 
+test('lead check counts the Facebook form lead email too', async () => {
+  const facebook = { ...teamEmail(), subject: 'New Meta Lead Ad lead: Arnold - Roof Repair' }
+  const res = await checker({ leads: [{ created_at: now(), status: 'new' }], sent: [facebook] }).get('Bearer cron-test-secret')
+  assert.equal(res.data.ok, true)
+  assert.equal(res.data.delivered, 1)
+})
+
 test('lead check emails Mike when a saved lead has no delivered team email', async () => {
   const { calls, get } = checker({ leads: [{ created_at: now(), status: 'new', city: 'Arnold', service_type: 'Roof Repair' }, { created_at: now(), status: 'new' }], sent: [teamEmail(), teamEmail('bounced')] })
   const res = await get('Bearer cron-test-secret')
@@ -891,7 +921,7 @@ test('the email check runs alongside the save', async () => {
   assert.equal(ok.calls.insertSawPendingCheck, true)
   const failed = handler({ emailCheckDelayMs: 30, insertError: { code: 'X' } })
   assert.equal((await failed.post(lead)).status, 500)
-  assert.equal(failed.calls.emails.length, 0)
+  onlyRecovery(failed.calls)
 })
 
 test('X-Webhook-Secret is sent only when LEAD_WEBHOOK_SECRET is set and is never logged', async () => {
@@ -1057,24 +1087,23 @@ test('PGRST204 with tracking fields retries once without them and still emails e
   assert.doesNotMatch(JSON.stringify(calls.logs), /private schema details/)
 })
 
-test('PGRST204 on both tries returns 500 and sends nothing', async () => {
+test('PGRST204 on both tries returns 500 and sends only recovery', async () => {
   const { calls, post } = handler({ insertError: { code: 'PGRST204', message: 'x' } })
   assert.equal((await post({ ...mo, gbraid: 'gb-1' })).status, 500)
   assert.equal(calls.inserts.length, 2)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
 })
 
 test('another insert error is not retried', async () => {
   const { calls, post } = handler({ insertError: { code: '23502', message: 'x' } })
   assert.equal((await post({ ...mo, gbraid: 'gb-1' })).status, 500)
   assert.equal(calls.inserts.length, 1)
-  assert.equal(calls.emails.length, 0)
+  onlyRecovery(calls)
 })
 
 test('the form payload carries gbraid, wbraid and referrer', () => {
   const leadForm = fs.readFileSync('src/components/lead-form.tsx', 'utf8')
-  const start = leadForm.indexOf('    const payload = {')
-  const payloadSource = leadForm.slice(start, leadForm.indexOf('\n    try {', start))
+  const payloadSource = formPayloadSource(leadForm)
   const compiled = ts.transpileModule(`${payloadSource}\nexports.payload = payload`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   const exports = {}
   vm.runInNewContext(compiled, { exports, fd: new Map(Object.entries({ name: 'Pat', phone: '3145552368', email: 'pat@example.invalid' })),
@@ -1357,4 +1386,65 @@ test('the team email shows the plain Source and where the visitor came from', as
   const direct = handler()
   await direct.post({ ...mo })
   assert.doesNotMatch(toOwner(direct.calls)[0].text, /Came From:/)
+})
+
+for (const scenario of ['full UTMs', 'location click', 'no paid parameters']) {
+  test(`RoofLink job attribution: ${scenario}`, async () => {
+    const click = crypto.randomUUID()
+    const landing = new URL('https://example.invalid/')
+    const input = {}
+    if (scenario === 'full UTMs') {
+      Object.assign(input, {
+        utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'Spring exterior', utm_content: 'text',
+        utm_term: 'gutter repair', utm_matchtype: 'e', gclid: click, gbraid: click, wbraid: click, fbclid: click,
+      })
+      landing.searchParams.set('gad_campaignid', '12345')
+      for (const [key, value] of Object.entries(input)) landing.searchParams.set(key, value)
+      input.page = landing.href
+    }
+    if (scenario === 'location click') {
+      landing.searchParams.set('gad_campaignid', '12345')
+      landing.searchParams.set('gclid', click)
+      input.gclid = click
+    }
+    const { calls, post } = handler({ env: hook })
+    const preferences = scenario === 'full UTMs' ? { best_time: 'Evening', best_day: 'Weekend' } : {}
+    assert.equal((await post({ ...lead, ...input, ...preferences, landing_page: landing.href })).status, 200)
+    const job = zipJob(calls)
+    const note = job.note.message
+    assert.ok(!note.includes(click))
+    assert.equal(job.source, scenario === 'no paid parameters' ? 'Website' : 'Google Ads')
+    assert.equal(job.campaign_name, { 'full UTMs': 'Spring exterior', 'location click': 'Google Ads campaign 12345' }[scenario])
+    if (scenario === 'full UTMs') {
+      assert.match(note, /Keyword: gutter repair\nMatch type: e/)
+      assert.match(note, /Best time to visit: Evening, Weekend/)
+      assert.match(calls.emails.find((email) => email.to === 'recipient@example.invalid').text, /Best time to visit: Evening, Weekend/)
+      for (const key of ['gclid', 'gbraid', 'wbraid', 'fbclid']) assert.ok(note.includes(key + ': present'))
+      assert.equal(calls.inserts[0][0].utm_term, 'gutter repair')
+      assert.ok(!Object.hasOwn(calls.inserts[0][0], 'utm_matchtype'))
+    } else {
+      assert.doesNotMatch(note, /Keyword:|Match type:/)
+      assert.equal(note.includes('gclid: present'), scenario === 'location click')
+    }
+  })
+}
+
+test('RoofLink campaign ID: sent as its own field, never read from a landing page that was cut off', async () => {
+  const campaign = async (input) => {
+    const { calls, post } = handler({ env: hook })
+    assert.equal((await post({ ...lead, ...input })).status, 200)
+    assert.equal(calls.inserts.length, 1)
+    assert.ok(!Object.hasOwn(calls.inserts[0][0], 'gad_campaignid'))
+    return zipJob(calls).campaign_name
+  }
+  const start = 'https://example.invalid/?pad='
+  const tag = '&gad_campaignid=12345678901'
+  // Cut in the middle of the ID, the way the form does it at 500 characters.
+  const cut = (start + 'x'.repeat(500 - start.length - tag.length + 5) + tag).slice(0, 500)
+  assert.match(cut, /gad_campaignid=123456$/)
+  assert.equal(await campaign({ landing_page: cut }), undefined)
+  assert.equal(await campaign({ landing_page: cut, gad_campaignid: '12345678901' }), 'Google Ads campaign 12345678901')
+  assert.equal(await campaign({ landing_page: start + 'x' + tag }), 'Google Ads campaign 12345678901')
+  assert.equal(await campaign({ gad_campaignid: 'not a number' }), undefined)
+  assert.equal(await campaign({ gad_campaignid: '12345678901', utm_campaign: 'Spring exterior' }), 'Spring exterior')
 })

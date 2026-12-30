@@ -172,6 +172,8 @@ const deadlineIn = (ms: number): Deadline => ({ at: Date.now() + ms })
 
 /** Adds what to fix when Meta answers with a permission code. */
 export function withHint(message: string): string {
+  // Meta's error reference calls 200/5258005 "API access blocked". It does not say why, so don't guess at permissions.
+  if (/code 200\/5258005\b/.test(message)) return `${message}. Meta calls this "API access blocked". Open the app in Meta's App Dashboard (developers.facebook.com/apps) and read the alerts there: they should say what Meta wants done.`
   if (/code (?:10|200)\b/.test(message)) return `${message}. The Meta system user may be missing access to the Page or ad account, or the pages_manage_ads / ads_management permission (docs/automation-setup.md section 4).`
   if (/code 190\b/.test(message)) return `${message}. The Meta token is no longer valid: make a new one and update META_SYSTEM_USER_TOKEN in Vercel.`
   return message
@@ -226,12 +228,56 @@ export async function listForms(env: Env, opts: NetOpts = {}): Promise<{ forms: 
       fields = 'id,name,status,questions'
       r = await read()
     }
-    forms.push(...arr(r.data).map(formInfo))
+    if (!Array.isArray(r.data)) throw new AdPlatformError('Incomplete Meta form list')
+    forms.push(...r.data.map(formInfo))
     const paging = rec(r.paging)
     after = paging.next ? str(rec(paging.cursors).after) : ''
+    if (paging.next && !after) throw new AdPlatformError('Incomplete Meta form pagination')
     if (!after) return { forms, more: false }
   }
   return { forms, more: true }
+}
+
+export type FormLead = { id: string; at: number; form: string }
+
+/**
+ * Meta's own list of the leads our forms received since a moment: lead id, time and form name only. It never asks Meta
+ * for the answers (names, phones, addresses). Throws rather than return a short list, so a gap is never hidden.
+ */
+export async function recentFormLeads(env: Env, since: number, opts: NetOpts = {}): Promise<FormLead[]> {
+  const { forms, more } = await listForms(env, opts)
+  if (more) throw new AdPlatformError('The Page has too many forms to check them all')
+  const d = deadlineIn(30_000)
+  const token = await pageToken(env, numeric(env, 'META_PAGE_ID'), d, opts.fetchImpl)
+  const expected = env.META_WATCH_FORM_ID?.trim()
+  if (!forms.length || (expected && !forms.some(f => f.id === expected))) {
+    throw new AdPlatformError('Expected Facebook forms were not visible')
+  }
+  const seen = new Set<string>()
+  const out: FormLead[] = []
+  for (const form of forms) {
+    if (form.leads === 0 && expected !== form.id) continue
+    let after = ''
+    for (let i = 0; ; i++) {
+      if (i === 10) throw new AdPlatformError('A form has too many leads to check them all')
+      const r = await graph('GET', `/${form.id}/leads`, { fields: 'id,created_time', limit: '100', ...(after ? { after } : {}) }, token, d, opts.fetchImpl)
+      if (!Array.isArray(r.data)) throw new AdPlatformError('Incomplete Meta lead list')
+      for (const raw of r.data) {
+        const id = str(rec(raw).id)
+        const at = Date.parse(str(rec(raw).created_time).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'))
+        if (!ID_RE.test(id) || !Number.isFinite(at)) throw new AdPlatformError('Meta sent a lead without an id or time')
+        if (at >= since && !seen.has(id)) {
+          seen.add(id)
+          out.push({ id, at, form: form.name })
+        }
+      }
+      const paging = rec(r.paging)
+      after = paging.next ? str(rec(paging.cursors).after) : ''
+      if (paging.next && !after) throw new AdPlatformError('Incomplete Meta lead pagination')
+      if (!after) break
+    }
+  }
+  return out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
 }
 
 /** One form's own questions and wording, to start a copy from. */
