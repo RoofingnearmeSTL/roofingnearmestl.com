@@ -85,7 +85,7 @@ export async function POST(req: Request) {
           const check = await supabase.from('leads').select('id').eq('landing_page', leadKey(event.leadgenId)).limit(1)
           if (!check.error && check.data?.length) { duplicate++; continue }
         }
-        if (error) { await incident(Resend, 'Meta save', ref); failed++; console.error('META LEAD INSERT FAILED', { code: error.code }); continue }
+        if (error) { await incident(Resend, 'Meta save', event.leadgenId); failed++; console.error('META LEAD INSERT FAILED', { code: error.code }); continue }
         saved++
         // These steps are best-effort and never reject: the lead is already saved.
         const emailCheck: EmailCheckField = row.email && !testLead ? await checkEmailDomain(row.email).catch(() => 'unknown' as const) : 'none'

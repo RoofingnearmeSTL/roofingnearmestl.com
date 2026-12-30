@@ -359,3 +359,13 @@ test('RoofLink: skipped when not set up, not https, or a test entry; a failure n
     assert.doesNotMatch(JSON.stringify(t.logs), /2368/)
   }
 })
+
+test('repeated Meta save failures reuse the same incident email key', async () => {
+  const t = load({ fail: c => c.op === 'insert' ? { code: 'XX000' } : null })
+  assert.equal((await t.post(notification())).status, 500)
+  assert.equal((await t.post(notification())).status, 500)
+  assert.deepEqual(t.sendOptions.map(options => options.idempotencyKey), [
+    'lead-incident/Meta-save/111111111111111',
+    'lead-incident/Meta-save/111111111111111',
+  ])
+})
