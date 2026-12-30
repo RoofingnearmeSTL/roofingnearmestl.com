@@ -52,6 +52,61 @@ test('GET verification: right token echoes the challenge, wrong token is 403, un
   assert.equal((await load({ env: { META_WEBHOOK_VERIFY_TOKEN: '' } }).get('hub.mode=subscribe&hub.verify_token=&hub.challenge=1')).status, 503)
 })
 
+test('a concurrent insert winning the unique key race prevents a second email and CRM write',async()=>{
+  const t=load({env:{LEAD_WEBHOOK_URL:HOOK},fail:c=>{
+    if (c.op==='insert') {
+      t.db.table('leads').push({...c.payload[0]})
+      return {code:'23505'}
+    }
+  }})
+  const r=await t.post(notification())
+  assert.equal(r.data.duplicate,1)
+  assert.equal(t.hooks.length,0)
+  assert.equal(t.sent.length,0)
+})
+test('unrelated unique violation still reports failure',async()=>{
+  const t=load({fail:c=>c.op==='insert'?{code:'23505'}:null})
+  assert.equal((await t.post(notification())).status,500)
+})
+
+test('transient returned team error retries with same key and does not replay the CRM', async () => {
+  let calls = 0
+  const t = load({env:{LEAD_WEBHOOK_URL:HOOK, LEAD_DELIVERY_TRACKING:'1'},
+    send: async () => ++calls === 1 ? { error:{name:'rate_limit_exceeded'} } : {data:{id:'mail'}} })
+  await t.post(notification())
+  assert.equal(calls,3)
+  assert.equal(t.sendOptions[0].idempotencyKey,t.sendOptions[1].idempotencyKey)
+  assert.equal(t.hooks.length,1)
+  const row=t.db.table('leads')[0]
+  assert.equal(row.team_mail_id,'mail')
+  assert.equal(row.crm_state,'accepted')
+  assert.equal(JSON.parse(t.hooks[0].opts.body).delivery_ref,row.delivery_ref)
+})
+
+test('bad ZIP and missing state are flagged to the owner and never guessed', async () => {
+  const t=load({env:{LEAD_WEBHOOK_URL:HOOK,LEAD_DELIVERY_TRACKING:'1'},
+    graph:async()=>({ok:true,json:async()=>graphLead({...moFields,city:'',zip_code:'7'})})})
+  await t.post(notification())
+  assert.match(t.sent[0].text,/Verify ZIP before CRM entry: 7/)
+  assert.match(t.sent[0].text,/Verify state: Missing/)
+  assert.equal(t.db.table('leads')[0].crm_state,'manual')
+  assert.equal(JSON.parse(t.hooks[0].opts.body).zipcode,null)
+})
+
+test('CRM timeout after save never creates a second request on redelivery', async () => {
+  const t=load({env:{LEAD_WEBHOOK_URL:HOOK,LEAD_DELIVERY_TRACKING:'1'},hook:async()=>{throw new Error('timeout')}})
+  await t.post(notification())
+  await t.post(notification())
+  assert.equal(t.hooks.length,1)
+  assert.equal(t.db.table('leads')[0].crm_state,'unknown')
+})
+
+test('missing receipt columns fall back to original save without losing ZIP',async()=>{
+  const t=load({env:{LEAD_DELIVERY_TRACKING:'1'},fail:c=>c.op==='insert'&&c.payload[0].delivery_ref?{code:'PGRST204'}:null})
+  assert.equal((await t.post(notification())).data.saved,1)
+  assert.equal(t.db.table('leads')[0].zip,'63011')
+})
+
 test('POST: unset secrets are 503; a bad or missing signature is 401 and nothing is fetched or saved', async () => {
   assert.equal((await load({ env: { META_APP_SECRET: '' } }).post(notification())).status, 503)
   assert.equal((await load({ env: { META_SYSTEM_USER_TOKEN: '' } }).post(notification())).status, 503)
@@ -303,4 +358,14 @@ test('RoofLink: skipped when not set up, not https, or a test entry; a failure n
     assert.ok(logged(t, 'LEAD WEBHOOK FAILED') || logged(t, 'LEAD WEBHOOK CRASH'))
     assert.doesNotMatch(JSON.stringify(t.logs), /2368/)
   }
+})
+
+test('repeated Meta save failures reuse the same incident email key', async () => {
+  const t = load({ fail: c => c.op === 'insert' ? { code: 'XX000' } : null })
+  assert.equal((await t.post(notification())).status, 500)
+  assert.equal((await t.post(notification())).status, 500)
+  assert.deepEqual(t.sendOptions.map(options => options.idempotencyKey), [
+    'lead-incident/Meta-save/111111111111111',
+    'lead-incident/Meta-save/111111111111111',
+  ])
 })

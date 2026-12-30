@@ -45,7 +45,7 @@ export function parseLeadgenEvents(payload: unknown): LeadgenEvent[] {
 export type GraphLead = { id?: string; created_time?: string; field_data?: { name?: string; values?: unknown[] }[] };
 
 export type MappedLead = {
-  name: string; phone: string; email: string; zip: string; city: string; address: string;
+  name: string; phone: string; email: string; invalidZip?: string; zip: string; city: string; address: string;
   state: "MO" | "IL" | ""; service: string; answers: string;
 };
 
@@ -72,6 +72,7 @@ export function mapGraphLead(graph: GraphLead): MappedLead {
     phone: get("phone_number", "phone"),
     email: get("email"),
     zip: zip.ok ? zip.zip5 : "",
+    ...(!zip.ok && zipRaw ? { invalidZip: zipRaw.replace(/[\r\n]/g, " ").slice(0, 16) } : {}),
     city: get("city"),
     address: get("street_address"),
     state: fromText || (zip.ok ? stateFromZip(zip.zip5) : ""),
