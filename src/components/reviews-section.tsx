@@ -1,6 +1,6 @@
 import ReviewButtons from "./review-buttons";
 import { publicTown, reviews } from "@/lib/reviews";
-import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
+import { FACEBOOK_REVIEWS_URL, FACEBOOK_REVIEW_COUNT, GOOGLE_BUSINESS_URL, GOOGLE_REVIEW_COUNT } from "@/lib/site-pages";
 
 export const Stars = ({ rating }: { rating: number }) => (
   <span role="img" className="text-yellow-500 tracking-wider" aria-label={`${rating} out of 5 stars`}><span aria-hidden="true">{"★".repeat(rating)}<span className="text-zinc-300">{"★".repeat(5 - rating)}</span></span></span>
@@ -9,19 +9,22 @@ export const Stars = ({ rating }: { rating: number }) => (
 // Long reviews are trimmed on the card (the full text stays in the page) with a link to read them on Google.
 const LONG_REVIEW = 320;
 
-// Homepage review showcase. Shows the real Google reviews listed in src/lib/reviews.ts (newest first);
+// Homepage review showcase. Shows the real Google reviews listed in src/lib/reviews.ts (newest first) under the full
+// counts from site-pages.ts (not every review is copied here);
 // with no reviews yet, it invites the first ones.
 export default function ReviewsSection() {
   const shown = reviews.slice(0, 6);
   const average = reviews.length ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1) : null;
-  const allGoogle = reviews.every((review) => review.source === "google");
   return (
     <section id="reviews" className="bg-white py-16 scroll-mt-40">
       <div className="max-w-7xl mx-auto px-6">
         <p className="text-center text-sm font-bold uppercase tracking-[0.14em] text-brand-ink">Customer Reviews</p>
         <h2 className="text-black font-extrabold text-3xl text-center mt-2">What Our Neighbors Say</h2>
         {average ? (
-          <p className="text-center text-zinc-600 mt-3"><Stars rating={Math.round(Number(average))} /> <b className="text-black">{average}</b> from {reviews.length} {allGoogle ? "Google " : ""}review{reviews.length === 1 ? "" : "s"} · <a href={GOOGLE_BUSINESS_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-ink underline">See them on Google</a></p>
+          <div data-review-totals className="mt-3 space-y-1 text-center text-zinc-600">
+            <p><Stars rating={Math.round(Number(average))} /> <b className="text-black">{average}</b> from {GOOGLE_REVIEW_COUNT} Google reviews · <a href={GOOGLE_BUSINESS_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-ink underline">See them on Google</a></p>
+            <p><Stars rating={5} /> <b className="text-black">5.0</b> from {FACEBOOK_REVIEW_COUNT} Facebook reviews · <a href={FACEBOOK_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-ink underline">See them on Facebook</a></p>
+          </div>
         ) : (
           <p className="text-center text-zinc-600 max-w-2xl mx-auto mt-3">We&apos;re a new local company and our first reviews are coming in now. Had us out to your home? We&apos;d be grateful for an honest review on Google or Facebook.</p>
         )}

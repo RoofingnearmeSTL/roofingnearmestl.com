@@ -30,3 +30,22 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* Every dropdown: our own arrow, set in from the right edge, instead of the browser's arrow jammed against it (Mike, Dec 30 2026).
+   Outside Tailwind's layers on purpose, so the right padding wins over px-* and long choices never run under the arrow. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%233f3f46' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1.125rem center;
+  background-size: 1.25rem;
+  padding-right: 3rem;
+}
+@media (max-width: 639px) {
+  select:not([multiple]):not([size]) { background-position: right 0.875rem center; background-size: 1.125rem; padding-right: 2.25rem; }
+}
+/* Best time and Best day: side by side when both fit, one above the other on narrow phones, so "Choose one" is never cut off. */
+.grid:has(> div > select[name="best_time"]) { grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr)); }
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) { appearance: auto; background-image: none; }
+}

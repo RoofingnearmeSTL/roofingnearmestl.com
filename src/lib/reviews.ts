@@ -33,6 +33,8 @@ export type Review = {
   work: "roofing" | "exterior";
   /** Short piece of `text`, word for word (tests check this). Shown on city pages. */
   excerpt?: string;
+  /** One review only: the short piece of `text`, word for word, shown at the top of the homepage form (see TOP_REVIEW). */
+  highlight?: string;
   town?: ReviewTown;
 };
 
@@ -67,8 +69,13 @@ export const reviews: Review[] = [
     source: "google",
     work: "roofing",
     excerpt: "Mike went above and beyond to help me work through the insurance process. He worked extremely hard, provided the documentation needed, and continued to follow up with the insurance company for months.",
+    // About the work and the service, not the claim: we document damage, we don't negotiate claims.
+    highlight: "Mike was professional, hardworking, persistent, and truly looked out for my best interest throughout the entire process. I'm incredibly grateful for everything he did and would absolutely recommend him to anyone who needs a roofer.",
   },
 ];
+
+/** The review shown at the top of the homepage form (Sherry's, picked by Mike Dec 30 2026). */
+export const TOP_REVIEW = reviews.find((review) => review.highlight);
 
 /** The short quote for a card: the excerpt, with "…" only where text was cut. */
 export function quoteFor(review: Review): string {

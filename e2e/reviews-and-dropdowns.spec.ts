@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+import { FACEBOOK_REVIEW_COUNT, GOOGLE_REVIEW_COUNT } from "../src/lib/site-pages";
+
+// Review counts, the top review and the dropdown arrows (Mike, Dec 30 2026).
+test("homepage: the same review counts everywhere, and a real review above the form", async ({ page }) => {
+  await page.goto("/");
+  const badges = page.locator("[data-form-badges]:visible");
+  await expect(badges).toContainText(`5.0★ Google${GOOGLE_REVIEW_COUNT} reviews`);
+  await expect(badges).toContainText(`5.0★ Facebook${FACEBOOK_REVIEW_COUNT} reviews`);
+  const totals = page.locator("[data-review-totals]");
+  await expect(totals).toContainText(`5.0 from ${GOOGLE_REVIEW_COUNT} Google reviews`);
+  await expect(totals).toContainText(`5.0 from ${FACEBOOK_REVIEW_COUNT} Facebook reviews`);
+  const top = page.locator("[data-top-review]");
+  await expect(top).toContainText("Sherry Daly");
+  const form = page.locator("[data-project-request]");
+  expect((await top.boundingBox())!.y).toBeLessThan((await form.boundingBox())!.y);
+  await form.getByText("Illinois", { exact: true }).click();
+  await expect(top).toHaveCount(0); // a roofing review never sits above an Illinois request
+  await form.getByText("Missouri", { exact: true }).click();
+  await expect(top).toBeVisible();
+});
+
+test("a Missouri city page shows the full Google count", async ({ page }) => {
+  await page.goto("/roofing-kirkwood-mo");
+  await expect(page.locator("#reviews")).toContainText(`5.0 on Google from ${GOOGLE_REVIEW_COUNT} reviews`);
+});
+
+for (const path of ["/", "/free-inspection", "/siding", "/roof-replacement", "/roofing-kirkwood-mo", "/siding-gutters-waterloo-il", "/blog/roof-replacement-cost-st-louis-mo"]) {
+  test(`${path}: every dropdown has the inset arrow, with room for it`, async ({ page }, info) => {
+    await page.goto(path);
+    const styles = await page.locator("select").evaluateAll((all) => all.map((e) => { const s = getComputedStyle(e); return { appearance: s.appearance, arrow: s.backgroundImage.includes("svg"), room: parseFloat(s.paddingRight) }; }));
+    expect(styles.length).toBeGreaterThan(0);
+    // "Choose one" is never cut off, on a small phone either.
+    if (info.project.name === "phone") await page.setViewportSize({ width: 360, height: 740 });
+    const cut = await page.locator('select[name="best_time"], select[name="best_day"]').evaluateAll((all) => all.filter((e) => {
+      const s = getComputedStyle(e), pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = s.font;
+      return pen.measureText("Choose one").width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    }).length);
+    expect(cut).toBe(0);
+    for (const s of styles) expect(s).toEqual({ appearance: "none", arrow: true, room: info.project.name === "phone" ? 36 : 48 });
+  });
+}

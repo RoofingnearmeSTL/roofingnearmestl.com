@@ -4,15 +4,14 @@
 import ReviewButtons from "./review-buttons";
 import { Stars } from "./reviews-section";
 import { publicTown, quoteFor, reviews, reviewsForCity } from "@/lib/reviews";
-import { GOOGLE_BUSINESS_URL } from "@/lib/site-pages";
+import { GOOGLE_BUSINESS_URL, GOOGLE_REVIEW_COUNT } from "@/lib/site-pages";
 
 export default function CityReviews({ city, state }: { city: string; state: "MO" | "IL" }) {
   // Google reviews only: the section is labelled "Real Google Reviews".
   const google = reviews.filter((review) => review.source === "google");
   const shown = reviewsForCity(city, state, google).slice(0, 3);
   const anyLocal = shown.some((item) => item.local);
-  const googleCount = google.length;
-  const average = googleCount ? (google.reduce((sum, review) => sum + review.rating, 0) / googleCount).toFixed(1) : null;
+  const average = google.length ? (google.reduce((sum, review) => sum + review.rating, 0) / google.length).toFixed(1) : null;
   return (
     <section id="reviews" aria-labelledby="neighbors-heading" className="bg-white py-16 scroll-mt-40">
       <div className="max-w-5xl mx-auto px-6">
@@ -21,7 +20,7 @@ export default function CityReviews({ city, state }: { city: string; state: "MO"
 
         {shown.length > 0 && average ? (
           <>
-            <p className="text-center text-zinc-600 mt-3"><Stars rating={Math.round(Number(average))} /> <b className="text-black">{average}</b> on Google from {googleCount} review{googleCount === 1 ? "" : "s"}. {anyLocal ? `Reviews from ${city} come first; the rest are` : "These are"} from homeowners across the St. Louis Metro Area, quoted word for word. · <a href={GOOGLE_BUSINESS_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-ink underline">Read them all on Google</a></p>
+            <p className="text-center text-zinc-600 mt-3"><Stars rating={Math.round(Number(average))} /> <b className="text-black">{average}</b> on Google from {GOOGLE_REVIEW_COUNT} reviews. {anyLocal ? `Reviews from ${city} come first; the rest are` : "These are"} from homeowners across the St. Louis Metro Area, quoted word for word. · <a href={GOOGLE_BUSINESS_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-ink underline">Read them all on Google</a></p>
             <ul className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10">
               {shown.map(({ review, local }) => {
                 const town = publicTown(review);

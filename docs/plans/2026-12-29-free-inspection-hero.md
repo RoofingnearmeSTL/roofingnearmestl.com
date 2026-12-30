@@ -11,4 +11,16 @@ existing intro line. Phones and tablets show the photo; desktop already shows th
 was removed, no form field changed, and the form still starts on the first screen of a 360x740 phone.
 
 Check one to two weeks after it ships: form starts and leads per visit from `facebook / paid_social`, against the numbers above.
-Does not touch any file in PR 127.
+
+## Added Dec 30 2026 (Mike)
+
+- Review counts: Google 7 (read from the live Google listing Dec 30 2026), Facebook 5 (Mike), both five stars. One place to
+  update them: `GOOGLE_REVIEW_COUNT` and `FACEBOOK_REVIEW_COUNT` in `src/lib/site-pages.ts`. Before, the homepage and city
+  sections counted only the reviews copied into `src/lib/reviews.ts` (3).
+- Homepage form: Sherry Daly's review, word for word, under "Why Your Neighbors Chose Us". It hides when a visitor picks
+  Illinois, because it is about a roof.
+- Every dropdown: one arrow style in `src/app/globals.css`, set in from the right edge.
+- Still to come: Mike will upload a new photo to replace `public/video/mike-owner.webp`.
+
+PR 127 is merged and is included in this branch as it is. None of the files it changed are edited here, except that both add
+tests to `e2e/free-inspection.spec.ts`.
