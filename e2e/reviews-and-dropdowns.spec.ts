@@ -21,6 +21,38 @@ test("homepage: the same review counts everywhere, and a real review above the f
   await expect(top).toBeVisible();
 });
 
+// Codex review of PR 129, Dec 31 2026: hiding the roofing review above the form moved the tapped button up 237px on a phone.
+test("homepage: the state button stays under the finger when the top review hides for Illinois and comes back", async ({ page }, info) => {
+  await page.goto("/");
+  const review = page.locator("[data-top-review]");
+  await expect(page.locator("[data-project-request]")).toHaveAttribute("novalidate"); // the page is ready for taps
+  const pick = (name: string) => page.locator("[data-project-request]").getByText(name, { exact: true });
+  const y = async (name: string) => (await pick(name).boundingBox())!.y;
+  // A real tap where the button is: Playwright's own click() may scroll the page first, which would hide a jump.
+  const tap = async (name: string) => { const box = (await pick(name).boundingBox())!; await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
+  for (const [width, height] of info.project.name === "phone" ? [[360, 740], [390, 664], [412, 915]] : [[768, 1024], [1024, 768], [1280, 900], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    // Low on the screen (on a computer that is the very top of the page, with nothing to scroll back; on a phone, above the
+    // call bar), in the middle, and high up.
+    for (const at of [info.project.name === "phone" ? 0.65 : 0.8, 0.5, 0.3]) {
+      await pick("Illinois").evaluate((el, target) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - target, behavior: "instant" }), height * at);
+      const label = `${width}px, button at ${at} of the screen`;
+      const start = await y("Illinois");
+      await tap("Illinois");
+      await expect(review, label).toHaveCount(0);
+      expect(Math.abs((await y("Illinois")) - start), `${label}: Missouri to Illinois`).toBeLessThanOrEqual(1);
+      // Phones close up; a computer never keeps more room than the review took, and nothing about roofing goes in it.
+      const kept = page.locator("[data-kept-space]");
+      if (info.project.name === "phone") await expect(kept, label).toBeHidden();
+      else if (await kept.isVisible()) await expect(kept, label).not.toContainText(/roof|shingle/i);
+      const back = await y("Missouri");
+      await tap("Missouri");
+      await expect(review).toBeVisible();
+      expect(Math.abs((await y("Missouri")) - back), `${label}: Illinois to Missouri`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("homepage intro starts with Mike: photo, Meet Mike, Owner and his own words, for both states", async ({ page }) => {
   await page.goto("/");
   const mike = page.locator("[data-mike-intro]");

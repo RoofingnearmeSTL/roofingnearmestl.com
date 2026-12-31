@@ -33,3 +33,11 @@ Check one to two weeks after it ships: form starts and leads per visit from `fac
 
 PR 127 is merged and is included in this branch as it is. None of the files it changed are edited here, except that both add
 tests to `e2e/free-inspection.spec.ts`.
+
+## Dec 31 2026: the state button no longer jumps on the homepage
+
+Found in review of PR 129, fix approved by Mike. The review above the homepage form is about a roof, so it hides for Illinois; that moved
+the button the visitor had just tapped up 237px on a phone. `HideForIllinois` (`src/components/project-request.tsx`) now scrolls the page
+by the same amount before the screen is drawn, both ways. At the very top of the page on a big monitor there is nothing to scroll back, so
+only the missing part of the space stays, with our Illinois services in it when they fit (wording from the Illinois pages). Test:
+"the state button stays under the finger" in `e2e/reviews-and-dropdowns.spec.ts`.

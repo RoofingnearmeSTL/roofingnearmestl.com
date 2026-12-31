@@ -13,9 +13,9 @@ import { MIKE_FORM_LINE } from "@/lib/site-media";
 import HomeProjects from "@/components/home-projects";
 import ServiceAreaDirectory from "@/components/service-area-directory";
 import CostFallback from "@/components/cost-fallback";
-import { EstimatePrompt, ProjectPageProvider, ProjectRequest, ShowForState } from "@/components/project-request";
+import { EstimatePrompt, HideForIllinois, ProjectPageProvider, ProjectRequest } from "@/components/project-request";
 import IntakeProof, { ReportLink } from "@/components/intake-proof";
-import { INSURANCE_SHORT } from "@/lib/business";
+import { EXTERIOR_SERVICE_BULLETS, INSURANCE_SHORT } from "@/lib/business";
 import { TWO_WEEK_START_CONDITIONS, TWO_WEEK_START_CONFIRMED, TWO_WEEK_START_TEXT } from "@/lib/free-inspection";
 
 /** Reviews, warranty and same-day evaluation. Desktop: a compact row at the top of the form. Phones: under the form fields.
@@ -43,16 +43,22 @@ function FormBadges({ className }: { className: string }) {
   );
 }
 
-/** One real review under "Why Your Neighbors Chose Us". It's about a roof, so it hides when a visitor picks Illinois. */
+/** One real review under "Why Your Neighbors Chose Us". It's about a roof, so it hides when a visitor picks Illinois, without moving the form.
+ * On a big monitor at the top of the page its space stays, with our Illinois services in it (the wording of our Illinois pages). */
 function TopReview() {
   if (!TOP_REVIEW?.highlight) return null;
   return (
-    <ShowForState illinois={null}>
+    <HideForIllinois illinois={
+      <div className="flex min-h-full flex-col justify-center rounded-xl border border-brand/30 bg-white px-4 py-3 text-sm leading-snug text-zinc-800 shadow-sm">
+        <p className="font-bold text-black">One local crew for the outside of your home:</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">{EXTERIOR_SERVICE_BULLETS.slice(0, 3).map((service) => <li key={service}>{service}</li>)}</ul>
+      </div>
+    }>
       <figure data-top-review className="mb-4 rounded-xl border border-brand/30 bg-white p-4 shadow-sm">
         <blockquote className="text-sm leading-relaxed text-zinc-800">&ldquo;{TOP_REVIEW.highlight}&rdquo;</blockquote>
         <figcaption className="mt-2 text-sm text-zinc-600"><Stars rating={TOP_REVIEW.rating} /> <b className="text-black">{TOP_REVIEW.author}</b> · <span className="whitespace-nowrap">Google review</span></figcaption>
       </figure>
-    </ShowForState>
+    </HideForIllinois>
   );
 }
 
