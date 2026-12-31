@@ -10,6 +10,12 @@ export const IL_REPORT_LABEL = "Example from roofing work in Missouri";
 /** The full Meet Mike Short from our YouTube channel (Mike, Dec 2 2026). Uncropped 9:16 with captions in the picture.
  * The poster is a local copy of the Short's own cover, so nothing loads from YouTube until someone taps play. */
 export const MEET_MIKE = { youtubeId: "gFoph4Q7k_Q", poster: "/video/meet-mike-short-poster.webp", width: 1080, height: 1920, title: "Meet Mike from RoofingnearmeSTL" };
+/** Round photo of Mike on /free-inspection, in the homepage intro and beside the other lead forms: his own photo, sent Dec 30 2026. Keep his zoom. */
+export const MIKE_PHOTO = { src: "/video/mike-owner.webp", width: 384, height: 384 };
+/** Quoted beside the photo: Mike's own words, one unbroken piece of what he wrote (Dec 30 2026). Don't reword it. */
+export const MIKE_STATEMENT = "We do not hide anything. We share all the information and give it to the homeowner so they can make the best decision based on our free photo report from our inspection.";
+/** Second line, beside the homepage form, so the intro and the form don't repeat each other. Also his words (Dec 30 2026). */
+export const MIKE_FORM_LINE = "We share everything we have to offer, even if it's just an honest answer.";
 
 const roof = "/projects/missouri-roof-replacement";
 export type TeachingPhoto = { src: string; width: number; height: number; label: string; alt: string; caption: string };

@@ -8,7 +8,10 @@
 
 export type State = "IL" | "MO";
 
-export const LEGAL_NAME = "Roofing Near Me STL LLC";
+/** The name people see and read everywhere: the DBA, never "LLC" (Mike, Dec 30 2026). */
+export const BUSINESS_NAME = "RoofingnearmeSTL";
+/** Legal name, for the business data search engines read. Never shown on a page, email or report. */
+export const LEGAL_NAME = "RoofingnearmeSTL LLC";
 
 export const PHONES: Record<State, { display: string; href: string; e164: string; label: string }> = {
   IL: { display: "618-612-5192", href: "tel:+16186125192", e164: "+1-618-612-5192", label: "Illinois: 618-612-5192" },
@@ -45,7 +48,7 @@ export const EXTERIOR_SERVICE_BULLETS = [
 // Certificate of liability insurance (ACORD 25) dated 03/17/2026. Workers' compensation is NOT listed on it,
 // so the site does not claim workers' comp until a certificate for it is provided.
 export const INSURANCE = {
-  insured: LEGAL_NAME,
+  insured: BUSINESS_NAME,
   carrier: "Sutton Specialty Insurance Company",
   type: "Commercial general liability (occurrence)",
   eachOccurrence: 1_000_000,

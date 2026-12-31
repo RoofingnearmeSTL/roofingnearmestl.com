@@ -9,7 +9,7 @@
 // The rough-estimate settings (Missouri roof replacement only) come below the address and contact boxes. City, issue,
 // roof age and notes stay in an optional section.
 import Link from "next/link";
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, createContext, createRef, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { attributionFields, useLandingUtm } from "@/components/lead-form";
 import { contactFieldError, suggestEmail, type ContactField } from "@/lib/contact-check";
@@ -792,6 +792,50 @@ export function EstimatePrompt({ headingLevel = "h2", targetId = "estimate", wid
 export function ShowForState({ illinois, children }: { illinois: ReactNode; children: ReactNode }) {
   const { state } = useContext(PageContext);
   return <>{state === "IL" ? illinois : children}</>;
+}
+
+// ── Default content above the form that Illinois visitors don't see, without moving the button they just tapped ────
+// Taking it away (or putting it back) would shift everything below it, so the page scrolls by the same amount before the
+// screen is drawn. Near the top of the page (big monitors) there may not be enough to scroll: only then is the missing part
+// kept, with `illinois` in it when it fits.
+export function HideForIllinois({ illinois, children }: { illinois: ReactNode; children: ReactNode }) {
+  const { state } = useContext(PageContext);
+  return <SteadyHide hidden={state === "IL"} instead={illinois}>{children}</SteadyHide>;
+}
+
+class SteadyHide extends Component<{ hidden: boolean; instead: ReactNode; children: ReactNode }> {
+  space = createRef<HTMLDivElement>();
+
+  /** Where the chosen state button is on the screen, or null when it isn't on the screen (then nothing needs holding). */
+  buttonTop() {
+    const button = document.querySelector('[data-project-request] input[name="property_state"]:checked');
+    if (!button) return null;
+    const { top, bottom } = button.getBoundingClientRect();
+    return bottom > 0 && top < window.innerHeight ? top : null;
+  }
+
+  getSnapshotBeforeUpdate(before: { hidden: boolean }) {
+    return before.hidden === this.props.hidden ? null : this.buttonTop();
+  }
+
+  componentDidUpdate(_props: unknown, _state: unknown, top: number | null) {
+    if (top === null) return;
+    const button = document.querySelector('[data-project-request] input[name="property_state"]:checked')!;
+    const moved = () => button.getBoundingClientRect().top - top;
+    window.scrollBy({ top: moved(), behavior: "instant" });
+    const short = -moved();
+    const space = this.space.current;
+    if (short <= 0.5 || !space) return;
+    space.hidden = false;
+    space.style.height = `${short}px`;
+    // With a height, the space no longer lets the margins above and below it overlap: take that difference back out.
+    space.style.marginBottom = `${-moved()}px`;
+    if (space.scrollHeight > space.clientHeight) space.style.visibility = "hidden";
+  }
+
+  render() {
+    return this.props.hidden ? <div ref={this.space} hidden data-kept-space className="overflow-hidden">{this.props.instead}</div> : this.props.children;
+  }
 }
 
 // ── Three-way version for /free-inspection: Missouri, Illinois, or no state chosen yet (both phone lines) ─────────

@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Project rules for every AI agent (Claude Code, Codex, Copilot, ChatGPT)
 
-Website for **RoofingnearmeSTL** (legal name Roofing Near Me STL LLC, Waterloo, IL), live at
+Website for **RoofingnearmeSTL** (legal name RoofingnearmeSTL LLC, Waterloo, IL), live at
 https://www.roofingnearmestl.com. Owner: Mike Williamson. These rules apply to every change.
 This repo is public: never add anything here you would not publish.
 
@@ -93,7 +93,8 @@ This repo is public: never add anything here you would not publish.
 
 ## 7. Style
 
-- Plain, clear wording for homeowners. Brand name is always "RoofingnearmeSTL".
+- Plain, clear wording for homeowners. Brand name is always "RoofingnearmeSTL": it is the DBA, and the only
+  name people see and read on pages, emails and reports, never "LLC" (Mike, Dec 30 2026).
 - Keep page titles under ~60 characters and meta descriptions under 160 (the build checks this).
 
 ## 8. Check memory before you act (every AI tool)

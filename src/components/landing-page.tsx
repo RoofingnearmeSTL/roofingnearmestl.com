@@ -9,6 +9,7 @@ import HeroBackground from "@/components/hero-background";
 import ProcessSteps from "@/components/process-steps";
 import Certifications from "@/components/certifications";
 import CostFallback from "@/components/cost-fallback";
+import MikeStatement from "@/components/mike-statement";
 import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import SiteProof from "@/components/site-proof";
 import CityReviews from "@/components/city-reviews";
@@ -92,7 +93,8 @@ export default function LandingPage({ model }: { model: LandingModel }) {
 
           <div id="estimate" className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-light border-2 border-brand/30 rounded-2xl p-7 shadow-xl scroll-mt-40">
             <h2 className="text-black font-bold text-2xl leading-tight">Get Your Free Honest {roofing ? "Evaluation" : "Estimate"} in 30 Seconds</h2>
-            <p className="text-zinc-600 text-sm mt-2 mb-6">During business hours, we call as soon as we receive your request{roofing ? " with your free photo-documented options" : ""}.</p>
+            <MikeStatement className="mt-4" />
+            <p className="text-zinc-600 text-sm mt-4 mb-6">During business hours, we call as soon as we receive your request{roofing ? " with your free photo-documented options" : ""}.</p>
             <div className="-mt-4 mb-4"><ReportLink variant={model.scope === "il-exterior" ? "illinois" : "standard"} /></div>
             {/* Illinois pages start on Illinois (exterior only); Missouri roofing and city pages start on Missouri. */}
             <ProjectRequest tone="light" defaultState={state} defaultService={model.defaultService} defaultCity={model.city} footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />

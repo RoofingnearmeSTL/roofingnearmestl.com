@@ -380,6 +380,19 @@ test("?state=MO arrives on the Missouri version: title, headline, one 314 line, 
   await expect(form.locator('input[name="property_state"][value="MO"]')).toBeChecked();
 });
 
+for (const query of ["", "?state=MO", "?state=IL"]) {
+  test(`${query || "no tag"}: Mike and the Google rating are above the form on the first screen`, async ({ page }, info) => {
+    if (info.project.name === "phone") await page.setViewportSize({ width: 360, height: 740 });
+    const form = await open(page, query);
+    const mike = page.locator("[data-hero-mike]");
+    const photo = mike.getByRole("img", { name: "Mike, owner of RoofingnearmeSTL" });
+    if (info.project.name === "phone") await expect(photo).toBeInViewport({ ratio: 1 });
+    else await expect(photo).toHaveCount(0); // desktop: the Meet Mike video beside the form shows him already
+    await expect(mike).toContainText(/Mike, owner · ★ \d\.\d Google rating/);
+    await expect(form.getByLabel("Service needed")).toBeInViewport({ ratio: 1 }); // the form still starts on the first screen
+  });
+}
+
 test("?state=IL arrives on the Illinois version: no Missouri headline or 314 in the first HTML", async ({ page, request }) => {
   const html = await (await request.get("/free-inspection?state=IL")).text();
   const h1 = html.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";

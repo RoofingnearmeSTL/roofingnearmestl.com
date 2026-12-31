@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { publicTown, quoteFor, reviews, reviewsForCity } from "../src/lib/reviews.ts";
+import { publicTown, quoteFor, reviews, reviewsForCity, TOP_REVIEW } from "../src/lib/reviews.ts";
 
 test("every excerpt is copied word for word from its review", () => {
   for (const review of reviews) {
@@ -47,4 +47,22 @@ test("reviews are only marked local for the town they name", () => {
 test("city reviews carry no review schema markup (#23)", () => {
   const source = fs.readFileSync(new URL("../src/components/city-reviews.tsx", import.meta.url), "utf8");
   assert.ok(!/application\/ld\+json|aggregateRating|"Review"/.test(source));
+});
+
+test("the homepage's top review is one real five-star review, quoted word for word", () => {
+  assert.equal(reviews.filter((review) => review.highlight).length, 1);
+  assert.ok(TOP_REVIEW.text.includes(TOP_REVIEW.highlight));
+  assert.equal(TOP_REVIEW.rating, 5);
+  assert.doesNotMatch(TOP_REVIEW.highlight, /insurance|claim/i); // we document damage, we don't negotiate claims
+});
+
+test("review totals come from one place and are never lower than the reviews we quote", () => {
+  const pages = fs.readFileSync(new URL("../src/lib/site-pages.ts", import.meta.url), "utf8");
+  const count = (name) => Number(pages.match(new RegExp(`export const ${name} = (\\d+);`))[1]);
+  assert.ok(count("GOOGLE_REVIEW_COUNT") >= reviews.filter((review) => review.source === "google").length);
+  assert.ok(count("FACEBOOK_REVIEW_COUNT") >= reviews.filter((review) => review.source === "facebook").length);
+  for (const file of ["reviews-section", "city-reviews"]) {
+    const source = fs.readFileSync(new URL(`../src/components/${file}.tsx`, import.meta.url), "utf8");
+    assert.match(source, /from \{GOOGLE_REVIEW_COUNT\}/);
+  }
 });
