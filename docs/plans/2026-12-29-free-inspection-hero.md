@@ -6,7 +6,7 @@ Why: the only ad running is a video of Mike that sends people here. The first ph
 rating. GA4, Dec 10-28: 95 visits from the ad, 17 counted as engaged. People who start the form nearly always finish it, so
 the form is not changed.
 
-What changed: Mike's photo (a mouth-closed still from the opening of his Meet Mike video; he asked for one where he is not mid-sentence) and "Mike, owner · 5.0 Google rating" beside the
+What changed: Mike's photo (his own new photo, sent Dec 30 2026, kept at the zoom he sent) and "Mike, owner · 5.0 Google rating" beside the
 existing intro line. Phones and tablets show the photo; desktop already shows the Meet Mike video next to the form. No wording
 was removed, no form field changed, and the form still starts on the first screen of a 360x740 phone.
 
@@ -20,7 +20,8 @@ Check one to two weeks after it ships: form starts and leads per visit from `fac
 - Homepage form: Sherry Daly's review, word for word, under "Why Your Neighbors Chose Us". It hides when a visitor picks
   Illinois, because it is about a roof.
 - Every dropdown: one arrow style in `src/app/globals.css`, set in from the right edge.
-- Still to come: Mike will upload a new photo to replace `public/video/mike-owner.webp`.
+- New photo in `public/video/mike-owner.webp`, replacing the video still. Trimmed at the bottom to a square and resized, no
+  retouching. Mike wants the zoom kept as he sent it: do not crop tighter.
 
 PR 127 is merged and is included in this branch as it is. None of the files it changed are edited here, except that both add
 tests to `e2e/free-inspection.spec.ts`.
