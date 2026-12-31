@@ -19,6 +19,9 @@ Check one to two weeks after it ships: form starts and leads per visit from `fac
   sections counted only the reviews copied into `src/lib/reviews.ts` (3).
 - Homepage form: Sherry Daly's review, word for word, under "Why Your Neighbors Chose Us". It hides when a visitor picks
   Illinois, because it is about a roof.
+- Homepage form: "Meet Mike, Owner" with his photo and a quote in his own words (`MIKE_STATEMENT` in `src/lib/site-media.ts`).
+  It shows for both states. Component: `src/components/mike-statement.tsx`, ready for other form pages if Mike says yes.
+- Homepage badges on phones and small laptops: reviews get their own row, so "WORKMANSHIP" fits inside its box.
 - Every dropdown: one arrow style in `src/app/globals.css`, set in from the right edge.
 - New photo in `public/video/mike-owner.webp`, replacing the video still. Trimmed at the bottom to a square and resized, no
   retouching. Mike wants the zoom kept as he sent it: do not crop tighter.

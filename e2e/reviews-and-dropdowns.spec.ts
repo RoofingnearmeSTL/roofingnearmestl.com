@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { MIKE_STATEMENT } from "../src/lib/site-media";
 import { FACEBOOK_REVIEW_COUNT, GOOGLE_REVIEW_COUNT } from "../src/lib/site-pages";
 
 // Review counts, the top review and the dropdown arrows (Mike, Dec 30 2026).
@@ -18,6 +19,27 @@ test("homepage: the same review counts everywhere, and a real review above the f
   await expect(top).toHaveCount(0); // a roofing review never sits above an Illinois request
   await form.getByText("Missouri", { exact: true }).click();
   await expect(top).toBeVisible();
+});
+
+test("homepage form: Meet Mike, Owner with his photo and his own words, for both states", async ({ page }) => {
+  await page.goto("/");
+  const mike = page.locator("#estimate [data-mike-statement]");
+  await expect(mike).toContainText("Meet Mike, Owner");
+  await expect(mike).toContainText(MIKE_STATEMENT);
+  const photo = mike.getByAltText("Mike, owner of RoofingnearmeSTL");
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await page.locator("[data-project-request]").getByText("Illinois", { exact: true }).click();
+  await expect(mike).toBeVisible();
+});
+
+test("homepage badges: every word fits inside its box", async ({ page }, info) => {
+  await page.goto("/");
+  for (const width of info.project.name === "phone" ? [320, 360, 390, 412] : [768, 1024, 1152, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const spills = await page.locator("[data-form-badges]:visible > div").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+    expect(spills, `at ${width}px`).toEqual([]);
+  }
 });
 
 test("a Missouri city page shows the full Google count", async ({ page }) => {
