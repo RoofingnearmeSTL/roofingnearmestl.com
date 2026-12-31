@@ -154,7 +154,7 @@ test('homeowner: builds the sample-style report from the arguments and returns t
     assert.ok(html.includes(v), `shows ${v}`)
   }
   // fixed wording from the sample and report-sections.ts
-  for (const v of ['What this report covers', 'It does not interpret an insurance policy or decide coverage', 'Telling similar marks apart', 'Roof diagram', 'Shingles by slope', 'Other items', 'Weather records', 'Code items to check', 'Removal of existing roof covering', 'Attic ventilation', 'Repair or replace: three questions', 'Every home gets its own written quote', '10-Year Workmanship Warranty', 'Roofing Near Me STL LLC', '314-202-7663', '618-612-5192']) {
+  for (const v of ['What this report covers', 'It does not interpret an insurance policy or decide coverage', 'Telling similar marks apart', 'Roof diagram', 'Shingles by slope', 'Other items', 'Weather records', 'Code items to check', 'Removal of existing roof covering', 'Attic ventilation', 'Repair or replace: three questions', 'Every home gets its own written quote', '10-Year Workmanship Warranty', '<strong>RoofingnearmeSTL</strong><br>Serving the St. Louis Metro', '314-202-7663', '618-612-5192']) {
     assert.ok(html.includes(v), `has ${v}`)
   }
   // ice barrier: the sample's own numbers (5:12, 13 in overhang, 5.75 in wall -> 42.75 in level, 46.31 in sloped, 2 courses)

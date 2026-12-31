@@ -2,7 +2,7 @@
 // diagram with test-square counts, the repair-or-replace questions, the pricing line, warranty and financing, and the
 // contact block with the legal name. Pure HTML strings; every dynamic value is escaped. Wording follows the public sample
 // report; nothing here states a price, a discount or an unverified claim.
-import { LEGAL_NAME, PHONES } from '../business'
+import { BUSINESS_NAME, PHONES } from '../business'
 import type { TestSquare } from './model'
 
 const esc = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -59,7 +59,7 @@ export function warrantyFinancingHtml(): string {
 
 /** Both phones by state; for an Illinois property only the Illinois line (no Missouri roofing number on an Illinois report). */
 export function contactBlockHtml(illinois = false): string {
-  return `<div class="contact"><p><strong>${esc(LEGAL_NAME)}</strong> (RoofingnearmeSTL)<br>Serving the St. Louis Metro<br>` +
+  return `<div class="contact"><p><strong>${esc(BUSINESS_NAME)}</strong><br>Serving the St. Louis Metro<br>` +
     (illinois ? '' : `Missouri: roofing, siding, gutters, soffit, fascia and wraps. ${esc(PHONES.MO.display)}<br>`) +
     `Illinois: siding, gutters, soffit, fascia and wraps. ${esc(PHONES.IL.display)}</p></div>`
 }

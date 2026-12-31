@@ -585,7 +585,7 @@ ${ROOF_PRICE_GET}
 Final price depends on pitch, decking condition, tear-off layers, code related items pertaining to your area, and location. That's why we do a Free 12-pt Photo Inspection.`],
   ["Do you offer financing?", "Yes. Financing is available for retail roof, siding and gutter projects. Ask during your free evaluation."],
   ["What roofing materials do you install?", "Architectural and 3-tab asphalt shingles from Owens Corning, CertainTeed, TAMKO and IKO, plus metal roofing. Clay and slate tile projects are priced after an in-person evaluation."],
-  ["Are you insured?", `Yes. Roofing Near Me STL LLC carries commercial general liability insurance with ${INSURANCE.carrier}: $1,000,000 per occurrence and $2,000,000 aggregate. Ask and we'll send a current certificate of insurance. See our accreditation page for details.`],
+  ["Are you insured?", `Yes. RoofingnearmeSTL carries commercial general liability insurance with ${INSURANCE.carrier}: $1,000,000 per occurrence and $2,000,000 aggregate. Ask and we'll send a current certificate of insurance. See our accreditation page for details.`],
   ["Do you do gutters and siding too?", "Yes. Siding, gutters, soffit and fascia in Missouri and Illinois, and roofing in Missouri. One local crew."],
   ["What happens during the free evaluation?", "We inspect and photograph every slope, identify your shingle, and document any damage. Then we walk you through honest Repair vs Replace options with the photos in front of you."],
   ["Do I have to hire you after the free report?", "No. The Free Photo-Documented Report is yours to keep, whether you hire us, get other quotes, or share it with your insurance carrier."],

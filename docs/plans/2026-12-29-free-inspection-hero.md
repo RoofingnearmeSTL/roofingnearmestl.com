@@ -22,6 +22,8 @@ Check one to two weeks after it ships: form starts and leads per visit from `fac
 - Homepage form: "Meet Mike, Owner" with his photo and a quote in his own words (`MIKE_STATEMENT` in `src/lib/site-media.ts`).
   It shows for both states. Component: `src/components/mike-statement.tsx`, ready for other form pages if Mike says yes.
 - Homepage badges on phones and small laptops: reviews get their own row, so "WORKMANSHIP" fits inside its box.
+- Business name: people see the DBA, RoofingnearmeSTL, everywhere (Mike, Dec 30 2026). `LEGAL_NAME` is only in the data search
+  engines read.
 - Every dropdown: one arrow style in `src/app/globals.css`, set in from the right edge.
 - New photo in `public/video/mike-owner.webp`, replacing the video still. Trimmed at the bottom to a square and resized, no
   retouching. Mike wants the zoom kept as he sent it: do not crop tighter.

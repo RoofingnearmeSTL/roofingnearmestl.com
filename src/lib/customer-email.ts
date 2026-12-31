@@ -140,7 +140,7 @@ export function buildCustomerEmail(input: CustomerEmailInput): { subject: string
       ],
     },
     { kind: 'p', text: `Questions about your ${topic}? Just reply to this email.` },
-    { kind: 'p', text: 'Thank you,\nRoofingnearmeSTL (Roofing Near Me STL LLC)' },
+    { kind: 'p', text: 'Thank you,\nRoofingnearmeSTL' },
   ]
 
   // Illinois license note: small print, like a disclaimer (Mike, Oct 29).
@@ -193,11 +193,11 @@ export function buildEstimateUpdateEmail(input: { firstName: string; estimate: R
   const book = `To arrange your free inspection, reply to this email or call ${input.moPhone}. Your inspection determines the final quote.`
   const footer = `RoofingnearmeSTL · 421 Janice Dr, Waterloo, IL 62298 · Illinois ${input.ilPhone} · Missouri ${input.moPhone} · roofingnearmestl.com\n` +
     "You're getting this because you asked for an updated estimate at roofingnearmestl.com. If that wasn't you, reply and let us know."
-  const text = [hello, intro, estimateText(input.estimate), book, 'Thank you,\nRoofingnearmeSTL (Roofing Near Me STL LLC)', '', footer].join('\n\n')
+  const text = [hello, intro, estimateText(input.estimate), book, 'Thank you,\nRoofingnearmeSTL', '', footer].join('\n\n')
   const p = (t: string) => `<p style="font-size:16px;line-height:1.5">${escapeHtml(t).replace(/\n/g, '<br>')}</p>`
   const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#111">
             <img src="https://www.roofingnearmestl.com/logo.png" alt="RoofingnearmeSTL" width="180" />
-            ${p(hello)}${p(intro)}${estimateHtml(input.estimate)}${p(book)}${p('Thank you,\nRoofingnearmeSTL (Roofing Near Me STL LLC)')}
+            ${p(hello)}${p(intro)}${estimateHtml(input.estimate)}${p(book)}${p('Thank you,\nRoofingnearmeSTL')}
             <p style="font-size:12px;color:#666;line-height:1.5;border-top:1px solid #ddd;padding-top:12px">${escapeHtml(footer).replace(/\n/g, '<br>')}</p>
           </div>`
   return { subject: UPDATED_ESTIMATE_SUBJECT, text, html }

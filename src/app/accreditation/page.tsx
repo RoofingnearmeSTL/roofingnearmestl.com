@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ContentShell, { crumbSchema } from "@/components/content-shell";
 import { GOOGLE_BUSINESS_URL, SITE_URL, businessSchema, certifications } from "@/lib/site-pages";
-import { INSURANCE, LEGAL_NAME, PHONES } from "@/lib/business";
+import { BUSINESS_NAME, INSURANCE, PHONES } from "@/lib/business";
 import { usd } from "@/lib/pricing";
 import { PhoneLink } from "@/components/phone-link";
 
@@ -46,7 +46,7 @@ export default function Accreditation() {
   return (
     <ContentShell breadcrumbs={crumbs} schema={schema}>
       <h1 className="text-4xl font-black tracking-tight text-black">Insurance, Certifications &amp; Licensing</h1>
-      <p className="mt-3 text-lg text-zinc-700">{LEGAL_NAME}, doing business as RoofingnearmeSTL, is a local crew based in Waterloo, IL. Here is exactly what protects you when we work on your home.</p>
+      <p className="mt-3 text-lg text-zinc-700">{BUSINESS_NAME} is a local crew based in Waterloo, IL. Here is exactly what protects you when we work on your home.</p>
 
       <section className="mt-10">
         <h2 className="text-2xl font-extrabold text-black">General liability insurance</h2>

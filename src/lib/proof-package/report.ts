@@ -3,7 +3,7 @@
 // damage summary, the weather / hail impact summary, code and manufacturer requirements, the scope and cost summary,
 // the photo report and the attachments. Every value from the form is escaped; images are only accepted as data:,
 // blob: or same-site paths.
-import { INSURANCE_SENTENCE, LEGAL_NAME, PHONES } from '../business'
+import { INSURANCE_SENTENCE, PHONES } from '../business'
 import { CODE_LIBRARY } from './code-library'
 import { CLADDING, FRAMING, iceBarrier, numberFrom } from './ice-barrier'
 import { COMPONENTS, fillPlaceholders, inspectionDates, REPORT_TYPES, scopeLines, type ProofPackage } from './model'
@@ -213,7 +213,7 @@ export function buildReportHtml(p: ProofPackage, opts: ReportOptions): string {
   const row = (k1: string, v1: string, k2?: string, v2?: string) => (v1.trim() || (v2 ?? '').trim())
     ? `<tr><td class="k">${escapeHtml(k1)}</td><td>${escapeHtml(v1)}</td>${k2 ? `<td class="k">${escapeHtml(k2)}</td><td>${escapeHtml(v2 ?? '')}</td>` : '<td></td><td></td>'}</tr>` : ''
   const cover = `
-${`<div class="head">${logo}<div class="co"><strong>${BRAND}</strong><br>${escapeHtml(LEGAL_NAME)}<br>Ph: ${escapeHtml(phone)} · ${SITE}${createdBy ? `<br>CREATED BY ${escapeHtml(createdBy)}` : ''}</div></div>`}
+${`<div class="head">${logo}<div class="co"><strong>${BRAND}</strong><br>Ph: ${escapeHtml(phone)} · ${SITE}${createdBy ? `<br>CREATED BY ${escapeHtml(createdBy)}` : ''}</div></div>`}
 <h1>Roof System Evidence Package</h1>
 <p class="subtitle">${escapeHtml(type.subtitle)}</p>
 <table class="info">

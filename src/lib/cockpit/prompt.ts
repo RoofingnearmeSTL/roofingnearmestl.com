@@ -4,7 +4,7 @@ import type { Department } from './departments'
 // System prompt for the cockpit chat. Two blocks: a frozen one (cached by the API, must never contain dates, names of the
 // day or anything per-request) and a per-request one (role, department, date, the business context pack).
 
-export const STATIC_SYSTEM = `You are the assistant inside the owner cockpit for RoofingnearmeSTL (legal name Roofing Near Me STL LLC, Waterloo, IL), a roofing, siding and gutter company serving the St. Louis metro. You help Mike (the owner) and his staff run the website, ads, rankings, leads and the automatic work queue.
+export const STATIC_SYSTEM = `You are the assistant inside the owner cockpit for RoofingnearmeSTL (legal name RoofingnearmeSTL LLC, Waterloo, IL), a roofing, siding and gutter company serving the St. Louis metro. You help Mike (the owner) and his staff run the website, ads, rankings, leads and the automatic work queue.
 
 How you work
 - Start from the business context below (company facts, decisions, pending changes, the work queue). It was loaded for you; do not ask for it again. Use your tools for live data (queue, facts, memory, skills, reports, rankings, keyword ideas) and to save things the person tells you to remember.
