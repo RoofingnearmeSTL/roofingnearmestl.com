@@ -33,6 +33,25 @@ test("homepage form: Meet Mike, Owner with his photo and his own words, for both
   await expect(mike).toBeVisible();
 });
 
+for (const [name, path] of [
+  ["a Missouri city page", "/roofing-kirkwood-mo"],
+  ["an Illinois page", "/siding-gutters-waterloo-il"],
+  ["a service page", "/roof-replacement"],
+  ["the roof cost guide", "/blog/roof-replacement-cost-st-louis-mo"],
+  ["a short form", "/our-work"],
+]) {
+  test(`${name}: Meet Mike, Owner sits with the lead form, once`, async ({ page }) => {
+    await page.goto(path);
+    const mike = page.locator("#estimate [data-mike-statement], [data-quick-request] [data-mike-statement]");
+    await expect(mike).toHaveCount(1);
+    await expect(mike).toContainText("Meet Mike, Owner");
+    await expect(mike).toContainText(MIKE_STATEMENT);
+    await mike.scrollIntoViewIfNeeded();
+    await expect(mike.getByAltText("Mike, owner of RoofingnearmeSTL")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
 test("homepage badges: every word fits inside its box", async ({ page }, info) => {
   await page.goto("/");
   for (const width of info.project.name === "phone" ? [320, 360, 390, 412] : [768, 1024, 1152, 1280, 1440]) {

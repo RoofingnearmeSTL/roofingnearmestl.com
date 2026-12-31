@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ContentShell, { crumbSchema } from "@/components/content-shell";
+import MikeStatement from "@/components/mike-statement";
 import IntakeProof, { ReportLink } from "@/components/intake-proof";
 import { EstimatePrompt, ProjectPageProvider, ProjectRequest } from "@/components/project-request";
 import { SITE_URL, businessSchema, faqSchema } from "@/lib/site-pages";
@@ -97,7 +98,8 @@ export default function RoofCostGuide() {
         <div className="mt-12 grid items-start gap-6 xl:-mx-32 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div id="estimate" className="scroll-mt-40 rounded-2xl border-2 border-brand/30 bg-brand-light p-7">
           <h2 className="text-2xl font-bold text-black">Get your preliminary estimate: free photo-documented inspection</h2>
-          <p className="mt-2 mb-6 text-sm text-zinc-600">Missouri roofing. During business hours, we call as soon as your request comes in.</p>
+          <MikeStatement className="mt-4" />
+          <p className="mt-4 mb-6 text-sm text-zinc-600">Missouri roofing. During business hours, we call as soon as your request comes in.</p>
           <div className="-mt-4 mb-4"><ReportLink /></div>
           <ProjectRequest tone="light" defaultState="MO" defaultService="Roof Replacement" footer={<p className="text-sm text-zinc-600 text-center">No spam. ★★★★★ 5.0 Google Rated</p>} />
         </div>

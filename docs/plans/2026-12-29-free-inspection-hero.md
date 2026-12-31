@@ -20,7 +20,9 @@ Check one to two weeks after it ships: form starts and leads per visit from `fac
 - Homepage form: Sherry Daly's review, word for word, under "Why Your Neighbors Chose Us". It hides when a visitor picks
   Illinois, because it is about a roof.
 - Homepage form: "Meet Mike, Owner" with his photo and a quote in his own words (`MIKE_STATEMENT` in `src/lib/site-media.ts`).
-  It shows for both states. Component: `src/components/mike-statement.tsx`, ready for other form pages if Mike says yes.
+  It shows for both states. Component: `src/components/mike-statement.tsx`.
+- Same block beside the form on city and service pages, the roof cost guide and every short form (Our Work, projects, questions and
+  info pages) (Mike, Dec 30 2026). /free-inspection keeps its shorter version, so the ad's form stays on the first phone screen.
 - Homepage badges on phones and small laptops: reviews get their own row, so "WORKMANSHIP" fits inside its box.
 - Business name: people see the DBA, RoofingnearmeSTL, everywhere (Mike, Dec 30 2026). `LEGAL_NAME` is only in the data search
   engines read.
