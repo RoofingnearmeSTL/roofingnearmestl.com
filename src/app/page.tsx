@@ -8,7 +8,8 @@ import Link from "next/link";
 import { FACEBOOK_REVIEWS_URL, FACEBOOK_REVIEW_COUNT, GOOGLE_REVIEWS_URL, GOOGLE_REVIEW_COUNT, businessSchema, faqSchema, homeFaqs, jsonLd, sitePages, websiteSchema } from "@/lib/site-pages";
 import ReviewsSection, { Stars } from "@/components/reviews-section";
 import { TOP_REVIEW } from "@/lib/reviews";
-import MikeStatement from "@/components/mike-statement";
+import MikeStatement, { MikeIntro } from "@/components/mike-statement";
+import { MIKE_FORM_LINE } from "@/lib/site-media";
 import HomeProjects from "@/components/home-projects";
 import ServiceAreaDirectory from "@/components/service-area-directory";
 import CostFallback from "@/components/cost-fallback";
@@ -79,14 +80,16 @@ export default function Home() {
         <HeroBackground />
         <div className="max-w-[90rem] mx-auto px-6 py-6 lg:py-12 grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-6 lg:gap-8 items-start">
         <div className="lg:col-start-1 lg:row-start-1">
+          <MikeIntro>
           <div className="inline-flex bg-brand-light text-black border border-brand/20 px-4 py-1.5 rounded-full text-sm font-bold mb-4">✓ RoofingnearmeSTL · St. Louis Metro Area</div>
           <h1 className="text-white tracking-tight leading-[1.1]">
             <span className="font-extrabold text-4xl sm:text-5xl">Don&apos;t Replace Yet!</span><br/>
             <span className="font-bold text-2xl sm:text-3xl">Get a Free Photo-Documented</span><br/>
             <span className="font-bold text-2xl sm:text-3xl">Roof Report.</span>
           </h1>
+          </MikeIntro>
           {TWO_WEEK_START_CONFIRMED && (
-            <div data-start-line className="mt-3">
+            <div data-start-line className="mt-4">
               <p className="text-lg font-extrabold leading-snug text-[#FFD400] sm:text-[1.35rem]">{TWO_WEEK_START_TEXT}</p>
               <p className="text-base leading-snug text-zinc-100 sm:text-lg">{TWO_WEEK_START_CONDITIONS}</p>
             </div>
@@ -97,7 +100,7 @@ export default function Home() {
         <div id="estimate" className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-light border-2 border-brand/30 rounded-2xl p-7 shadow-xl scroll-mt-40">
           <FormBadges className="mb-5 hidden lg:grid" />
           <h2 className="text-black font-bold text-2xl leading-tight">Get Your Free Honest Evaluation in 30 Seconds</h2>
-          <MikeStatement className="mt-4" />
+          <MikeStatement className="mt-4" quote={MIKE_FORM_LINE} />
           <p className="text-zinc-600 text-sm mt-4 mb-3"><span className="text-brand-ink font-bold">★★★★★ 5.0 Google Reviews</span> - Why Your Neighbors Chose Us</p>
           <TopReview />
           <div className="mb-4"><ReportLink /></div>

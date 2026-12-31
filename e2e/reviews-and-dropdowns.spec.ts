@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MIKE_STATEMENT } from "../src/lib/site-media";
+import { MIKE_FORM_LINE, MIKE_STATEMENT } from "../src/lib/site-media";
 import { FACEBOOK_REVIEW_COUNT, GOOGLE_REVIEW_COUNT } from "../src/lib/site-pages";
 
 // Review counts, the top review and the dropdown arrows (Mike, Dec 30 2026).
@@ -21,16 +21,30 @@ test("homepage: the same review counts everywhere, and a real review above the f
   await expect(top).toBeVisible();
 });
 
-test("homepage form: Meet Mike, Owner with his photo and his own words, for both states", async ({ page }) => {
+test("homepage intro starts with Mike: photo, Meet Mike, Owner and his own words, for both states", async ({ page }) => {
   await page.goto("/");
-  const mike = page.locator("#estimate [data-mike-statement]");
+  const mike = page.locator("[data-mike-intro]");
+  const beside = page.locator("#estimate [data-mike-statement]"); // beside the form too, with a different line
+  await expect(beside).toContainText("Meet Mike, Owner");
+  await expect(beside).toContainText(MIKE_FORM_LINE);
+  await expect(beside).not.toContainText(MIKE_STATEMENT);
   await expect(mike).toContainText("Meet Mike, Owner");
   await expect(mike).toContainText(MIKE_STATEMENT);
   const photo = mike.getByAltText("Mike, owner of RoofingnearmeSTL");
   await expect(photo).toBeVisible();
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const headline = page.getByRole("heading", { level: 1 });
+  const at = async () => ({ photo: (await photo.boundingBox())!, head: (await headline.boundingBox())! });
+  for (const width of [360, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const { photo: p, head: h } = await at();
+    if (width >= 1280) expect(p.x + p.width < h.x && p.y < h.y, `${width}px: photo to the left of the headline`).toBe(true);
+    else expect(p.y >= h.y + h.height, `${width}px: photo under the headline`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px: nothing runs off the side`).toBe(true);
+  }
   await page.locator("[data-project-request]").getByText("Illinois", { exact: true }).click();
-  await expect(mike).toBeVisible();
+  await expect(photo).toBeVisible();
+  await expect(beside).toBeVisible();
 });
 
 for (const [name, path] of [

@@ -19,7 +19,8 @@ Check one to two weeks after it ships: form starts and leads per visit from `fac
   sections counted only the reviews copied into `src/lib/reviews.ts` (3).
 - Homepage form: Sherry Daly's review, word for word, under "Why Your Neighbors Chose Us". It hides when a visitor picks
   Illinois, because it is about a roof.
-- Homepage form: "Meet Mike, Owner" with his photo and a quote in his own words (`MIKE_STATEMENT` in `src/lib/site-media.ts`).
+- Homepage intro starts with Mike: his photo beside the headline on wide screens (under it on phones), "Meet Mike, Owner" and his
+  quote (`MIKE_STATEMENT` in `src/lib/site-media.ts`). The form has him too, with a different line (`MIKE_FORM_LINE`).
   It shows for both states. Component: `src/components/mike-statement.tsx`.
 - Same block beside the form on city and service pages, the roof cost guide and every short form (Our Work, projects, questions and
   info pages) (Mike, Dec 30 2026). /free-inspection keeps its shorter version, so the ad's form stays on the first phone screen.
